@@ -46,7 +46,7 @@ const LEFT_HOME_X = 700;
 const MID_X = 800;
 const RIGHT_HOME_X = 900;
 const RETAKE_WINDOW = 14;
-const RETAKE_BONUS = 200;
+const RETAKE_BONUS = 500;
 const ALL_OTHER_IDS = ['bhashan', 'dashboard', 'dumdaar', 'chhote', 'ilaka', 'filebabu', 'canteen'];
 
 /** Fight-phase match with fighters 0 and 1 placed GAP apart around the given centre. */
@@ -110,7 +110,7 @@ describe('roster tuning values', () => {
     expect(getFighterDef('bhashan').specialRecharge).toBe(2);
   });
 
-  it('gives Retake a 14 tick window and a 200 super bonus; others keep 8 and 100', () => {
+  it('gives Retake a 14 tick window and a 500 super bonus; others keep 8 and 250', () => {
     const retake = getFighterDef('retake');
     expect([retake.perfectWindowTicks, retake.perfectSuperBonus]).toEqual([
       RETAKE_WINDOW,
@@ -181,6 +181,25 @@ describe('Thick Skin', () => {
     expect(idle.fighters[1].passive.armorCooldown).toBe(0);
   });
 
+  it('takes full reduced damage and stays blocking when a guard-break finisher lands on ready armour', () => {
+    const start = guarding(placed(['bhashan', 'dumdaar']));
+    const finisher = getMove('bhashan_finisher_a');
+    start.fighters[0].action = 'attack';
+    start.fighters[0].attack = {
+      moveId: finisher.id,
+      frame: finisher.startup - 1,
+      hasHit: false,
+      connected: false,
+    };
+    const { state, events } = strike(start, 0, NO_INPUT, PARRY);
+    const defender = state.fighters[1];
+    expect(hitDamages(events)).toEqual([finisher.damage]);
+    expect(defender.health).toBe(defender.maxHealth - Math.trunc((finisher.damage * 85) / 100));
+    expect(defender.action).toBe('block');
+    expect(events.some((event) => event.type === 'guardBreak')).toBe(false);
+    expect(defender.passive.armorCooldown).toBeGreaterThan(0);
+  });
+
   it('does not spend the armour on a blocked punch', () => {
     const blocked = strike(guarding(placed(['bhashan', 'dumdaar'])), 0, PUNCH, PARRY);
     expect(blocked.events.some((event) => event.type === 'block')).toBe(true);
@@ -198,7 +217,7 @@ describe('Family Seat', () => {
     [40, 40],
     [20, 40],
     [1, 500],
-  ])('survives a lethal hit at %i health taking %i and wakes at 150', (health, damage) => {
+  ])('survives a lethal hit at %i health taking %i and wakes at 450', (health, damage) => {
     const result = applyIncoming(heir(health), damage);
     expect(result.fighter.health).toBe(FAMILY_SEAT_HEALTH);
     expect(result.fighter.passive.usedFamilySeat).toBe(true);
@@ -373,7 +392,7 @@ describe('Retake', () => {
     return { state, events };
   }
 
-  it('perfect-blocks a parry pressed 14 ticks early and pays 200 super', () => {
+  it('perfect-blocks a parry pressed 14 ticks early and pays 500 super', () => {
     const { state, events } = kickIntoParry('retake', RETAKE_WINDOW);
     expect(events.some((event) => event.type === 'perfectBlock')).toBe(true);
     expect(state.fighters[1].super).toBe(RETAKE_BONUS);
@@ -384,7 +403,7 @@ describe('Retake', () => {
     expect(events.some((event) => event.type === 'perfectBlock')).toBe(false);
   });
 
-  it('keeps the 8 tick window and 100 super for other fighters', () => {
+  it('keeps the 8 tick window and 250 super for other fighters', () => {
     const late = kickIntoParry('dumdaar', PERFECT_BLOCK_WINDOW_TICKS + 1);
     expect(late.events.some((event) => event.type === 'perfectBlock')).toBe(false);
     const exact = kickIntoParry('dumdaar', PERFECT_BLOCK_WINDOW_TICKS);

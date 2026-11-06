@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../../src/core/ai/difficulty';
 import { TICKS_PER_SECOND } from '../../src/core/constants';
 import { type AiMatchResult, median, playAiMatch } from './balanceHarness';
@@ -31,13 +31,12 @@ const RING_PAIRS: Array<[string, string]> = ROSTER_IDS.flatMap((first, index) =>
   ] as Array<[string, string]>;
 });
 
-describe(
-  'cm round robin',
-  () => {
-    const wins = new Map<string, number>();
-    const played = new Map<string, number>();
-    const results: AiMatchResult[] = [];
+describe('cm round robin', () => {
+  const wins = new Map<string, number>();
+  const played = new Map<string, number>();
+  const results: AiMatchResult[] = [];
 
+  beforeAll(() => {
     for (const ids of ORDERED_PAIRS) {
       for (let match = 0; match < MATCHES_PER_PAIR; match++) {
         const result = playAiMatch(ids, 'cm', SEED + match);
@@ -49,24 +48,23 @@ describe(
         }
       }
     }
+  }, SUITE_TIMEOUT_MS);
 
-    it('plays the full schedule of 6 matches for each of the 56 ordered pairs', () => {
-      expect(ORDERED_PAIRS).toHaveLength(56);
-      expect(results).toHaveLength(ORDERED_PAIRS.length * MATCHES_PER_PAIR);
-    });
+  it('plays the full schedule of 6 matches for each of the 56 ordered pairs', () => {
+    expect(ORDERED_PAIRS).toHaveLength(56);
+    expect(results).toHaveLength(ORDERED_PAIRS.length * MATCHES_PER_PAIR);
+  });
 
-    it('finishes every match', () => {
-      expect(results.filter((result) => !result.finished)).toHaveLength(0);
-    });
+  it('finishes every match', () => {
+    expect(results.filter((result) => !result.finished)).toHaveLength(0);
+  });
 
-    it.each(ROSTER_IDS)('keeps the win rate of %s between 25 and 75 percent', (id) => {
-      const rate = ((wins.get(id) ?? 0) * PERCENT) / (played.get(id) ?? 1);
-      expect(rate).toBeGreaterThanOrEqual(MIN_WIN_PCT);
-      expect(rate).toBeLessThanOrEqual(MAX_WIN_PCT);
-    });
-  },
-  SUITE_TIMEOUT_MS,
-);
+  it.each(ROSTER_IDS)('keeps the win rate of %s between 25 and 75 percent', (id) => {
+    const rate = ((wins.get(id) ?? 0) * PERCENT) / (played.get(id) ?? 1);
+    expect(rate).toBeGreaterThanOrEqual(MIN_WIN_PCT);
+    expect(rate).toBeLessThanOrEqual(MAX_WIN_PCT);
+  });
+});
 
 describe('round length', () => {
   it.each(['mla', 'cm'] as DifficultyId[])(

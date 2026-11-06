@@ -14,7 +14,6 @@ import {
   PERFECT_SUPER_BONUS,
   RETAKE_SUPER_BONUS,
   RETAKE_WINDOW_TICKS,
-  THICK_SKIN_HEALTH_PCT,
   THICK_SKIN_WALK_SPEED,
   WALK_SPEED,
 } from '../constants';
@@ -100,7 +99,6 @@ const DUMDAAR: FighterDef = {
   passive: 'thickSkin',
   ...DEFAULT_TUNING,
   walkSpeed: THICK_SKIN_WALK_SPEED,
-  maxHealth: Math.trunc((MAX_HEALTH * THICK_SKIN_HEALTH_PCT) / PERCENT_SCALE),
   combos: [
     { sequence: ['kick', 'punch', 'kick'], finisherMoveId: 'dumdaar_finisher_a' },
     { sequence: ['kick', 'kick', 'kick'], finisherMoveId: 'dumdaar_finisher_b' },
@@ -288,7 +286,7 @@ const RETAKE: FighterDef = {
       shoes: 0xb0a090,
     },
     moustache: false,
-    spectacles: true,
+    spectacles: false,
   },
 };
 

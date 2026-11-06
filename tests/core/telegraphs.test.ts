@@ -96,7 +96,7 @@ describe('move definitions', () => {
       startup: 60,
       active: 8,
       recovery: 30,
-      damage: 300,
+      damage: 750,
       hitstun: 45,
       blockstun: 30,
       knockback: 24,
@@ -369,7 +369,7 @@ describe('interrupting and armour', () => {
     expect(state.telegraphs).toHaveLength(1);
   });
 
-  it('then lands the super for 300 on the opponent', () => {
+  it('then lands the super for 750 on the opponent', () => {
     const totalTicks = ACTIVE_END(SUPER_MOVE) + 2;
     const { state } = playMove(
       readyFight(NEAR_X),

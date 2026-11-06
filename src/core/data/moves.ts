@@ -45,16 +45,16 @@ interface DamageTuning {
 }
 
 /** Damage every fighter without its own entry in DAMAGE_TUNING deals. */
-const BASE_DAMAGE: DamageTuning = { finisher: 110, special: 120, super: 300 };
+const BASE_DAMAGE: DamageTuning = { finisher: 110, special: 120, super: 750 };
 
 /**
  * Per-fighter damage, tuned by the balance test. Each fighter keeps the order
  * super > special > finisher > kick (60) > punch (40).
  */
 const DAMAGE_TUNING: Readonly<Record<string, DamageTuning>> = {
-  dumdaar: { finisher: 80, special: 90, super: 225 },
-  canteen: { finisher: 130, special: 140, super: 340 },
-  retake: { finisher: 120, special: 130, super: 320 },
+  dumdaar: { finisher: 80, special: 90, super: 560 },
+  canteen: { finisher: 130, special: 140, super: 850 },
+  retake: { finisher: 120, special: 130, super: 800 },
 };
 
 /** Damage of a move of the given kind for the fighter whose id starts the move id. */
@@ -98,7 +98,7 @@ const FINISHERS: ReadonlyArray<readonly [string, string]> = [
   ['canteen_finisher_a', 'Tray Bash'],
   ['canteen_finisher_b', 'Proxy Attendance'],
   ['retake_finisher_a', 'Dramatic Pause'],
-  ['retake_finisher_b', 'Directors Cut'],
+  ['retake_finisher_b', 'Final Cut'],
 ];
 
 /** Builds a special or super that lands on a floor zone fixed at the start of the move. */

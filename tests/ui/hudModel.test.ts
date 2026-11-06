@@ -53,7 +53,7 @@ describe('hudModel percentages', () => {
 
   it.each([
     [0, 0],
-    [250, 25],
+    [SUPER_MAX / 4, 25],
     [SUPER_MAX, 100],
     [SUPER_MAX + 300, 100],
   ])('shows %i super meter as %i percent', (meter, percent) => {

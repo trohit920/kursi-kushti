@@ -73,7 +73,7 @@ describe('constants', () => {
     expect(CHIP_DIVISOR).toBe(4);
     expect(PERFECT_BLOCK_WINDOW_TICKS).toBe(8);
     expect(PERFECT_STUN_TICKS).toBe(30);
-    expect(PERFECT_SUPER_BONUS).toBe(100);
+    expect(PERFECT_SUPER_BONUS).toBe(250);
     expect(GUARD_BROKEN_TICKS).toBe(40);
   });
 });

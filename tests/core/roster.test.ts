@@ -2,17 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import { getMove } from '../../src/core/data/moves';
 import type { FighterDef } from '../../src/core/types';
+import { ROSTER_IDS } from './helpers';
 
-const ROSTER_IDS = [
-  'bhashan',
-  'dashboard',
-  'dumdaar',
-  'chhote',
-  'ilaka',
-  'filebabu',
-  'canteen',
-  'retake',
-];
 const ROSTER_SIZE = 8;
 
 /** Words that must never appear in a fighter or move name: party names, religions, real people. */
@@ -108,7 +99,7 @@ describe('roster', () => {
   const defs = Object.values(FIGHTERS);
 
   it('has the 8 fighters with unique ids', () => {
-    expect(Object.keys(FIGHTERS).sort()).toEqual([...ROSTER_IDS].sort());
+    expect(Object.keys(FIGHTERS)).toEqual([...ROSTER_IDS]);
     expect(new Set(defs.map((def) => def.id)).size).toBe(ROSTER_SIZE);
   });
 
@@ -156,8 +147,27 @@ describe('roster', () => {
       const def = getFighterDef(id);
       expect(getMove(def.combos[0].finisherMoveId).damage).toBe(110);
       expect(getMove(def.specialMoveId).damage).toBe(120);
-      expect(getMove(def.superMoveId).damage).toBe(300);
+      expect(getMove(def.superMoveId).damage).toBe(750);
     }
+  });
+
+  it.each(ROSTER_IDS)('makes the super of %s out-damage its best chain per tick', (id) => {
+    const def = getFighterDef(id);
+    const perTick = (moveId: string): number => {
+      const move = getMove(moveId);
+      return move.damage / (move.startup + move.active + move.recovery);
+    };
+    const chainPerTick = (sequence: readonly string[], finisherId: string): number => {
+      const moves = [sequence[0], sequence[1]].map((button) => getMove(button ?? 'punch'));
+      const all = [...moves, getMove(finisherId)];
+      const damage = all.reduce((sum, move) => sum + move.damage, 0);
+      const ticks = all.reduce((sum, move) => sum + move.startup + move.active + move.recovery, 0);
+      return damage / ticks;
+    };
+    const bestChain = Math.max(
+      ...def.combos.map((combo) => chainPerTick(combo.sequence, combo.finisherMoveId)),
+    );
+    expect(perTick(def.superMoveId)).toBeGreaterThan(bestChain);
   });
 
   it('keeps archetypes unique', () => {

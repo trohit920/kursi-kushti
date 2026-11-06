@@ -58,7 +58,7 @@ export const SPECIAL_MAX = 1200;
 export const DEFAULT_SPECIAL_RECHARGE = 2;
 
 /** Super meter value at which a super is ready. */
-export const SUPER_MAX = 1000;
+export const SUPER_MAX = 2500;
 
 /** Idle ticks after a connected hit before the chain is dropped. */
 export const CHAIN_WINDOW_TICKS = 20;
@@ -97,7 +97,7 @@ export const PERFECT_BLOCK_WINDOW_TICKS = 8;
 export const PERFECT_STUN_TICKS = 30;
 
 /** Super meter a defender gains for a perfect block. */
-export const PERFECT_SUPER_BONUS = 100;
+export const PERFECT_SUPER_BONUS = 250;
 
 /**
  * After a fresh parry press, another press within this many ticks makes a normal block with no
@@ -138,14 +138,8 @@ export const ARMOR_COOLDOWN_TICKS = 360;
 /** Thick Skin: walking speed in world units per tick (slower than the default). */
 export const THICK_SKIN_WALK_SPEED = 5;
 
-/**
- * Thick Skin: maximum health as a percent of MAX_HEALTH. The no-flinch armour is worth about twenty
- * win-rate points in AI self-play, so the Strongman gives some health back to stay inside the balance band.
- */
-export const THICK_SKIN_HEALTH_PCT = 90;
-
 /** Family Seat: health a fighter wakes up with after surviving a lethal hit. */
-export const FAMILY_SEAT_HEALTH = 150;
+export const FAMILY_SEAT_HEALTH = 450;
 
 /** Home Turf: extra outgoing damage while standing on the home half, in percent of base damage. */
 export const HOME_TURF_BONUS_PCT = 20;
@@ -172,4 +166,4 @@ export const HOSTEL_HEALTH_PCT = 90;
 export const RETAKE_WINDOW_TICKS = 14;
 
 /** Retake: super meter earned for a perfect block (the default is PERFECT_SUPER_BONUS). */
-export const RETAKE_SUPER_BONUS = 200;
+export const RETAKE_SUPER_BONUS = 500;
