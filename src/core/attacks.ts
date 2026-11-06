@@ -51,10 +51,16 @@ export interface HitAdjust {
   reachBonus: readonly [number, number];
   /** Extra damage, in percent. */
   damageBonusPct: readonly [number, number];
+  /** Seats no hit can land on this tick. */
+  immune: readonly [boolean, boolean];
 }
 
 /** Hits exactly as the moves define them. */
-export const NO_HIT_ADJUST: HitAdjust = { reachBonus: [0, 0], damageBonusPct: [0, 0] };
+export const NO_HIT_ADJUST: HitAdjust = {
+  reachBonus: [0, 0],
+  damageBonusPct: [0, 0],
+  immune: [false, false],
+};
 
 /** True when the fighter is free to walk, jump or start an attack. */
 export function canAct(fighter: FighterState): boolean {
@@ -304,7 +310,8 @@ export function findHits(
   for (const attacker of [0, 1] as const) {
     const defender = attacker === 0 ? 1 : 0;
     const source = fighters[attacker];
-    if (!isLive(source) || source.attack === null || fighters[defender].action === 'ko') continue;
+    if (!isLive(source) || source.attack === null) continue;
+    if (fighters[defender].action === 'ko' || adjust.immune[defender]) continue;
     const move = getMove(source.attack.moveId);
     const landed =
       move.zone === null

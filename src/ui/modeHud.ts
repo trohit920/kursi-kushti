@@ -9,7 +9,14 @@ import { LASTMAN_FALLS_TO_LOSE, risePressesNeeded } from '../core/modes/lastMan'
 import type { HeldItem, LastManRules, LastManSide, NoMansRules } from '../core/modes/modeTypes';
 import { isOutside } from '../core/modes/noMans';
 import type { MatchState } from '../core/types';
-import { fallsLine, ITEM_LABELS, OUTSIDE_LINE, shrinkBanner } from './copy';
+import {
+  COUNT_FINAL_LABEL,
+  COUNT_MASH_LABEL,
+  fallsLine,
+  ITEM_LABELS,
+  OUTSIDE_LINE,
+  shrinkBanner,
+} from './copy';
 
 /** The count over one downed fighter. */
 export interface CountModel {
@@ -19,6 +26,27 @@ export interface CountModel {
   mashPct: number;
   /** True on the fall that always loses. */
   final: boolean;
+}
+
+/** The fields of the panel that shows a count. */
+export interface CountPanelView {
+  number: string;
+  label: string;
+  /** Scale of the mash bar's fill, 0..1. */
+  fillScale: number;
+  showTrack: boolean;
+  final: boolean;
+}
+
+/** Works out what the count panel writes for a count. */
+export function countPanelView(model: CountModel): CountPanelView {
+  return {
+    number: String(model.seconds),
+    label: model.final ? COUNT_FINAL_LABEL : COUNT_MASH_LABEL,
+    fillScale: model.mashPct / PERCENT_SCALE,
+    showTrack: !model.final,
+    final: model.final,
+  };
 }
 
 /** What a mode adds to the HUD. */

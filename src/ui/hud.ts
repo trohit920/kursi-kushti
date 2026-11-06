@@ -10,7 +10,7 @@ import { isNoManStanding } from '../core/modes/noMans';
 import type { GameEvent, MatchState } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
 import { CalloutClock } from './calloutClock';
-import { COUNT_FINAL_LABEL, COUNT_MASH_LABEL, NO_MAN_STANDING_TITLE } from './copy';
+import { NO_MAN_STANDING_TITLE } from './copy';
 import { calloutsForEvents, type EventCallout } from './eventCallouts';
 import {
   type FighterHudModel,
@@ -20,7 +20,7 @@ import {
   timerSeconds,
 } from './hudModel';
 import { controlsHint } from './keyNames';
-import { type CountModel, modeHudModel } from './modeHud';
+import { type CountModel, countPanelView, modeHudModel } from './modeHud';
 
 export { healthFraction, timerSeconds };
 
@@ -172,8 +172,8 @@ class CountPanel {
   private readonly label = element('div', 'count-label');
   private readonly fill = element('div', 'count-fill');
   private readonly track = element('div', 'count-track');
-  private lastSeconds = -1;
-  private lastPct = -1;
+  private lastNumber = '';
+  private lastScale = -1;
   private lastFinal: boolean | null = null;
 
   constructor(side: 0 | 1) {
@@ -183,23 +183,24 @@ class CountPanel {
     this.node.hidden = true;
   }
 
-  /** Shows a count, or hides the panel when there is none. */
+  /** Shows a count, or hides the panel when there is none; touches only what changed. */
   update(model: CountModel | null): void {
     this.node.hidden = model === null;
     if (model === null) return;
-    if (model.seconds !== this.lastSeconds) {
-      this.lastSeconds = model.seconds;
-      this.number.textContent = String(model.seconds);
+    const view = countPanelView(model);
+    if (view.number !== this.lastNumber) {
+      this.lastNumber = view.number;
+      this.number.textContent = view.number;
     }
-    if (model.mashPct !== this.lastPct) {
-      this.lastPct = model.mashPct;
-      this.fill.style.transform = `scaleX(${model.mashPct / PERCENT_SCALE})`;
+    if (view.fillScale !== this.lastScale) {
+      this.lastScale = view.fillScale;
+      this.fill.style.transform = `scaleX(${view.fillScale})`;
     }
-    if (model.final !== this.lastFinal) {
-      this.lastFinal = model.final;
-      this.label.textContent = model.final ? COUNT_FINAL_LABEL : COUNT_MASH_LABEL;
-      this.track.hidden = model.final;
-      this.node.classList.toggle('final', model.final);
+    if (view.final !== this.lastFinal) {
+      this.lastFinal = view.final;
+      this.label.textContent = view.label;
+      this.track.hidden = !view.showTrack;
+      this.node.classList.toggle('final', view.final);
     }
   }
 }

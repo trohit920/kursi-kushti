@@ -56,6 +56,10 @@ describe('rulesOfMatchType', () => {
 });
 
 describe('matchTypeBlock', () => {
+  it('has no type left that is not open to a single player', () => {
+    for (const id of MATCH_TYPE_ORDER) expect(matchTypeBlock(id, 'ai')).toBeNull();
+  });
+
   it.each(['lastman', 'nomans', 'tlc'] as const)('%s opens in both modes', (id) => {
     expect(matchTypeBlock(id, 'ai')).toBeNull();
     expect(matchTypeBlock(id, 'hotseat')).toBeNull();

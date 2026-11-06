@@ -5,25 +5,27 @@ import { getMove } from '../../src/core/data/moves';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { type InputFrame, type MatchState, NO_INPUT, type Telegraph } from '../../src/core/types';
 import {
-  CAMERA_MAX_BACK,
-  CAMERA_MAX_YAW,
-  CAMERA_MIN_BACK,
   CAMERA_RATE,
   CAMERA_REDUCED_RATE,
   CAMERA_REDUCED_ZONE_MAX_STEP,
-  CAMERA_TILT_DEGREES,
   CAMERA_ZONE_MAX_STEP,
+  followPose,
+  holdInFrame,
+  stepCamera,
+} from '../../src/render/cameraFollow';
+import {
+  CAMERA_MAX_BACK,
+  CAMERA_MAX_YAW,
+  CAMERA_MIN_BACK,
+  CAMERA_TILT_DEGREES,
   type CameraPose,
   FIGHTER_TOP,
   FrameSubjects,
-  followPose,
   frameCamera,
-  holdInFrame,
   projectPoint,
   type SafeFrame,
   SCREEN_KEY_CSS,
   safeFrameFor,
-  stepCamera,
   viewRay,
   zoneOnFloor,
 } from '../../src/render/cameraFraming';

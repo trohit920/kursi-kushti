@@ -209,7 +209,14 @@ describe('ModeView', () => {
   it('keeps the whole of a fighter flat on the floor in view', () => {
     const view = new ModeView(new THREE.Scene(), fists(), () => false);
     const wanted = new FrameSubjects();
-    const standing = { falls: 0, countTicks: 0, downTicks: 0, presses: 0, riseTicks: 0 };
+    const standing = {
+      falls: 0,
+      countTicks: 0,
+      downTicks: 0,
+      presses: 0,
+      riseTicks: 0,
+      graceTicks: 0,
+    };
     const down = { ...standing, falls: 1, countTicks: 300, downTicks: 300 };
     const fighters = [
       { x: 800, z: 450, facingX: 1000, facingZ: 0, action: 'idle' },
@@ -227,8 +234,8 @@ describe('ModeView', () => {
       {
         kind: 'lastman',
         sides: [
-          { falls: 0, countTicks: 0, downTicks: 0, presses: 0, riseTicks: 0 },
-          { falls: 0, countTicks: 0, downTicks: 0, presses: 0, riseTicks: 0 },
+          { falls: 0, countTicks: 0, downTicks: 0, presses: 0, riseTicks: 0, graceTicks: 0 },
+          { falls: 0, countTicks: 0, downTicks: 0, presses: 0, riseTicks: 0, graceTicks: 0 },
         ],
       },
       1,

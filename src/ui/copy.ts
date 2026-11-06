@@ -74,13 +74,11 @@ export const MATCH_TYPE_HEADING = 'Pick your battle';
 
 /** Tags on a match type that cannot be started. */
 export const MATCH_TYPE_TAGS = {
-  comingSoon: 'Coming soon',
   onePlayerOnly: '1 player only',
 } as const;
 
 /** Said after a type's name when a blocked match type is pressed. */
 export const MATCH_TYPE_BLOCKED_LINES = {
-  comingSoon: 'is coming soon. The paperwork is pending.',
   onePlayerOnly: 'is one player only for now. Try Versus AI.',
 } as const;
 

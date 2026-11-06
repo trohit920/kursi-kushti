@@ -13,7 +13,6 @@ import type { Telegraph } from '../core/types';
 import {
   CAMERA_FOV_DEGREES,
   lerp,
-  smoothingFactor,
   WORLD_UNITS_PER_SCENE_UNIT,
   worldToSceneX,
   worldToSceneZ,
@@ -27,19 +26,6 @@ export const CAMERA_MIN_BACK = 13;
 export const CAMERA_MAX_BACK = 90;
 /** Largest yaw, in radians: small enough that W is always up the screen and D always right. */
 export const CAMERA_MAX_YAW = 0.14;
-/** Share of the gap to its target the camera closes per tick. */
-export const CAMERA_RATE = 0.09;
-/** The gentler follow used under reduced motion. */
-export const CAMERA_REDUCED_RATE = 0.04;
-/**
- * While a zone is live the camera closes on a framing that includes it this much faster, so it is in
- * view by the zone's first active tick (the shortest startup is well over 20 ticks).
- */
-export const CAMERA_ZONE_RATE = 0.2;
-export const CAMERA_REDUCED_ZONE_RATE = 0.14;
-/** Most any one pose coordinate moves per tick while a zone is live, in scene units: never a cut. */
-export const CAMERA_ZONE_MAX_STEP = 0.42;
-export const CAMERA_REDUCED_ZONE_MAX_STEP = 0.3;
 /** Height of the tallest fighter's head above its feet, in scene units. */
 export const FIGHTER_TOP = 2.5;
 
@@ -261,7 +247,7 @@ export class FrameSubjects {
 }
 
 /** The range of poses that keep every subject in the safe frame, at some fixed `back`. */
-interface FrameLimits {
+export interface FrameLimits {
   /** Least `back` that can frame them all. */
   back: number;
   /** side + tanRight * back must be at least this, and tanLeft * back - side at least leftLimit. */
@@ -277,7 +263,7 @@ interface FrameLimits {
 }
 
 /** Works out the limits every subject puts on a camera with this yaw. */
-function limitsFor(
+export function limitsFor(
   subjects: FrameSubjects,
   yaw: number,
   aspect: number,
@@ -324,7 +310,7 @@ function limitsFor(
 }
 
 /** Keeps a value between two ends. */
-function clamp(value: number, low: number, high: number): number {
+export function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
 }
 
@@ -344,78 +330,6 @@ export function frameCamera(subjects: FrameSubjects, aspect: number, safe: SafeF
   const highRise = limits.tanBottom * back - limits.bottomLimit;
   const side = clamp(lerp(lowSide, highSide, HALF) * (1 - ARENA_CENTER_PULL), lowSide, highSide);
   return { yaw, side, rise: lerp(lowRise, highRise, HALF), back };
-}
-
-/** Eases a pose toward a target by a share from smoothingFactor; changes the pose in place. */
-export function followPose(pose: CameraPose, target: CameraPose, amount: number): void {
-  pose.yaw = lerp(pose.yaw, target.yaw, amount);
-  pose.side = lerp(pose.side, target.side, amount);
-  pose.rise = lerp(pose.rise, target.rise, amount);
-  pose.back = lerp(pose.back, target.back, amount);
-}
-
-/** What decides how fast the camera moves this frame. */
-export interface CameraStepMode {
-  /** True while any zone is on the floor, warning or live. */
-  zonesLive: boolean;
-  reduced: boolean;
-}
-
-/** One coordinate's move toward a target by a share, no further than a limit. */
-function cappedStep(from: number, to: number, amount: number, limit: number): number {
-  const step = (to - from) * amount;
-  return from + Math.min(limit, Math.max(-limit, step));
-}
-
-/**
- * Moves the camera one frame. Zones arrive only through the target, at their own faster capped rate,
- * so a zone starting is a quick pull back and never a cut. `held` is what must never leave the frame:
- * the fighters, plus any zone already at its active tick.
- */
-export function stepCamera(
-  pose: CameraPose,
-  target: CameraPose,
-  held: FrameSubjects,
-  aspect: number,
-  safe: SafeFrame,
-  elapsedTicks: number,
-  mode: CameraStepMode,
-): void {
-  if (mode.zonesLive) {
-    const rate = mode.reduced ? CAMERA_REDUCED_ZONE_RATE : CAMERA_ZONE_RATE;
-    const perTick = mode.reduced ? CAMERA_REDUCED_ZONE_MAX_STEP : CAMERA_ZONE_MAX_STEP;
-    const amount = smoothingFactor(rate, elapsedTicks);
-    const limit = perTick * Math.max(0, elapsedTicks);
-    pose.yaw = lerp(pose.yaw, target.yaw, amount);
-    pose.side = cappedStep(pose.side, target.side, amount, limit);
-    pose.rise = cappedStep(pose.rise, target.rise, amount, limit);
-    pose.back = cappedStep(pose.back, target.back, amount, limit);
-  } else {
-    const rate = mode.reduced ? CAMERA_REDUCED_RATE : CAMERA_RATE;
-    followPose(pose, target, smoothingFactor(rate, elapsedTicks));
-  }
-  holdInFrame(pose, held, aspect, safe);
-}
-
-/** Moves a lagging pose only as far as needed to keep every subject in the safe frame. */
-export function holdInFrame(
-  pose: CameraPose,
-  subjects: FrameSubjects,
-  aspect: number,
-  safe: SafeFrame,
-): void {
-  const limits = limitsFor(subjects, pose.yaw, aspect, safe);
-  pose.back = Math.max(pose.back, limits.back);
-  pose.side = clamp(
-    pose.side,
-    limits.rightLimit - limits.tanRight * pose.back,
-    limits.tanLeft * pose.back - limits.leftLimit,
-  );
-  pose.rise = clamp(
-    pose.rise,
-    limits.topLimit - limits.tanTop * pose.back,
-    limits.tanBottom * pose.back - limits.bottomLimit,
-  );
 }
 
 /** Scene position of the camera for a pose. */

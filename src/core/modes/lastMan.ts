@@ -4,7 +4,9 @@
  * presses. A failed count loses, the fourth fall cannot be beaten, and a hard tick limit ends anything.
  */
 
+import { type HitAdjust, NO_HIT_ADJUST } from '../attacks';
 import { PERCENT_SCALE, TICKS_PER_SECOND } from '../constants';
+import { advancePassive } from '../passives';
 import { applyKnockback, integrate, stopWalking } from '../physics';
 import { endRound, winnerByHealth } from '../rounds';
 import type { FighterState, InputFrame, MatchState } from '../types';
@@ -24,7 +26,20 @@ export const LASTMAN_MIN_DOWN_TICKS = 90;
 /** Ticks of getting up, in which a fighter can neither be hit nor act. */
 export const LASTMAN_RISE_TICKS = 40;
 
-const STANDING: LastManSide = { falls: 0, countTicks: 0, downTicks: 0, presses: 0, riseTicks: 0 };
+/**
+ * Ticks after getting up in which a fighter cannot be hit, though it may act. A blow timed for the
+ * first free tick would otherwise land before anyone could react (ruling R43); attacking ends it.
+ */
+export const WAKEUP_GRACE_TICKS = 12;
+
+const STANDING: LastManSide = {
+  falls: 0,
+  countTicks: 0,
+  downTicks: 0,
+  presses: 0,
+  riseTicks: 0,
+  graceTicks: 0,
+};
 const SIDES = [0, 1] as const;
 const PRESS_KEYS = ['punch', 'kick', 'special', 'super', 'jump'] as const;
 
@@ -71,12 +86,36 @@ export function countRisePresses(
   }
 }
 
-/** One tick of a fighter on the floor: it slides and lands, but does nothing else. */
-export function stepDownedFighter(fighter: FighterState, input: InputFrame): void {
+/** One tick of a fighter on the floor: it slides and lands and its timers run, and it does nothing else. */
+export function stepDownedFighter(state: MatchState, side: 0 | 1, input: InputFrame): void {
+  const fighter = state.fighters[side];
+  advancePassive(state, side);
+  fighter.parryLockoutTicks = Math.max(0, fighter.parryLockoutTicks - 1);
   stopWalking(fighter);
   if (!fighter.grounded) integrate(fighter);
   applyKnockback(fighter);
   fighter.previousInput = { ...input };
+}
+
+/** What the wake-up grace does to this tick's hits; a fighter who has started an attack gives it up. */
+export function wakeupHitAdjust(state: MatchState): HitAdjust {
+  if (state.rules.kind !== 'lastman') return NO_HIT_ADJUST;
+  for (const side of SIDES) {
+    const entry = rulesOf(state).sides[side];
+    if (entry.graceTicks > 0 && state.fighters[side].attack !== null) {
+      setSide(state, side, { ...entry, graceTicks: 0 });
+    }
+  }
+  const { sides } = rulesOf(state);
+  return { ...NO_HIT_ADJUST, immune: [sides[0].graceTicks > 0, sides[1].graceTicks > 0] };
+}
+
+/** Takes the tick just played off every wake-up grace. */
+function runDownGrace(state: MatchState): void {
+  for (const side of SIDES) {
+    const entry = rulesOf(state).sides[side];
+    if (entry.graceTicks > 0) setSide(state, side, { ...entry, graceTicks: entry.graceTicks - 1 });
+  }
 }
 
 /** Drops every fighter who has just reached zero health and starts their count. */
@@ -100,6 +139,7 @@ function applyNewFalls(state: MatchState): void {
       downTicks: 0,
       presses: 0,
       riseTicks: 0,
+      graceTicks: 0,
     });
     state.events.push({ type: 'ko', fighter: side });
   }
@@ -112,7 +152,8 @@ function advanceDown(state: MatchState, side: 0 | 1): void {
   const entry = rulesOf(state).sides[side];
   if (entry.riseTicks > 0) {
     const riseTicks = entry.riseTicks - 1;
-    setSide(state, side, { ...entry, riseTicks });
+    const graceTicks = riseTicks === 0 ? WAKEUP_GRACE_TICKS : 0;
+    setSide(state, side, { ...entry, riseTicks, graceTicks });
     if (riseTicks === 0) fighter.action = 'idle';
     return;
   }
@@ -182,6 +223,7 @@ function applyCountOuts(state: MatchState): boolean {
 
 /** Runs falls, counts, rises and the hard limit at the end of a fight tick. */
 export function settleLastMan(state: MatchState): void {
+  runDownGrace(state);
   applyNewFalls(state);
   for (const side of SIDES) advanceDown(state, side);
   if (applyRises(state) || applyCountOuts(state)) return;

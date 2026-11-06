@@ -8,14 +8,21 @@ import { ITEM_HITS } from '../../src/core/modes/tlc';
 import type { MatchState } from '../../src/core/types';
 import { eventCalloutFor } from '../../src/ui/eventCallouts';
 import { calloutFor } from '../../src/ui/hud';
-import { modeHudModel } from '../../src/ui/modeHud';
+import { countPanelView, modeHudModel } from '../../src/ui/modeHud';
 
 /** A match of a mode in the fight phase. */
 function fight(rules: 'classic' | 'lastman' | 'nomans' | 'tlc'): MatchState {
   return { ...createMatch({ fighterIds: ['mody', 'kejri'], seed: 1, rules }), phase: 'fight' };
 }
 
-const STANDING: LastManSide = { falls: 0, countTicks: 0, downTicks: 0, presses: 0, riseTicks: 0 };
+const STANDING: LastManSide = {
+  falls: 0,
+  countTicks: 0,
+  downTicks: 0,
+  presses: 0,
+  riseTicks: 0,
+  graceTicks: 0,
+};
 
 /** A last man fight with the second fighter down on some fall. */
 function downed(side: Partial<LastManSide>): MatchState {
@@ -98,6 +105,32 @@ describe('modeHudModel', () => {
       nextItemId: 1,
     };
     expect(modeHudModel(state).lines).toEqual(['Chair x3', 'Ladder x1']);
+  });
+});
+
+describe('countPanelView', () => {
+  it('shows the seconds, the call to mash and the bar', () => {
+    expect(countPanelView({ seconds: 7, mashPct: 40, final: false })).toEqual({
+      number: '7',
+      label: 'MASH!',
+      fillScale: 0.4,
+      showTrack: true,
+      final: false,
+    });
+  });
+
+  it('shows the final count with no bar to fill', () => {
+    expect(countPanelView({ seconds: 3, mashPct: 0, final: true })).toEqual({
+      number: '3',
+      label: 'FINAL COUNT',
+      fillScale: 0,
+      showTrack: false,
+      final: true,
+    });
+  });
+
+  it('fills the bar at 100 percent', () => {
+    expect(countPanelView({ seconds: 1, mashPct: 100, final: false }).fillScale).toBe(1);
   });
 });
 

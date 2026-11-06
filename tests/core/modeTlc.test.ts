@@ -322,6 +322,81 @@ describe('tables', () => {
   });
 });
 
+describe('table damage goes through the passive path', () => {
+  /** A fighter of an id flying from a hit straight at a table right behind it. */
+  function flying(id: string): MatchState {
+    const start = skipIntro(createMatch({ fighterIds: ['palti', id], seed: SEED, rules: 'tlc' }));
+    const table: FloorItem = { id: 9, kind: 'table', x: 900, z: 450 };
+    const state = withItems({ ...start, rules: { ...rulesOf(start), ticksToSpawn: LONG_WAIT } }, [
+      table,
+    ]);
+    place(state, 0, 400, 450);
+    place(state, 1, 830, 450);
+    const fighter = state.fighters[1];
+    fighter.action = 'hitstun';
+    fighter.actionTicks = 20;
+    fighter.knockbackSpeed = 6;
+    fighter.knockbackDirX = 1000;
+    fighter.knockbackDirZ = 0;
+    fighter.knockbackX = 6;
+    fighter.knockbackZ = 0;
+    return state;
+  }
+
+  it('trims it by Thick Skin and spends a ready armour, which is never a free pass', () => {
+    const state = flying('gavel');
+    expect(state.fighters[1].passive.armorCooldown).toBe(0);
+    const after = stepMatch(state, [NO_INPUT, NO_INPUT]);
+    expect(state.fighters[1].health - after.fighters[1].health).toBe(85);
+    expect(after.fighters[1].passive.armorCooldown).toBeGreaterThan(0);
+    expect(rulesOf(after).items).toEqual([]);
+  });
+
+  it('trims it by Thick Skin with the armour already spent', () => {
+    const state = flying('gavel');
+    state.fighters[1].passive.armorCooldown = 200;
+    const after = stepMatch(state, [NO_INPUT, NO_INPUT]);
+    expect(state.fighters[1].health - after.fighters[1].health).toBe(85);
+    expect(after.fighters[1].action).toBe('hitstun');
+  });
+
+  it('soaks it into a Firewall shield first', () => {
+    const state = flying('cyber');
+    const after = stepMatch(state, [NO_INPUT, NO_INPUT]);
+    const shield = state.fighters[1].passive.shieldHp;
+    expect(after.fighters[1].passive.shieldHp).toBe(0);
+    expect(state.fighters[1].health - after.fighters[1].health).toBe(TABLE_DAMAGE - shield);
+    expect(after.fighters[1].passive.shieldCooldown).toBeGreaterThan(0);
+  });
+
+  it('pays super meter to the other fighter and to the one it hurt', () => {
+    const state = flying('kejri');
+    const after = stepMatch(state, [NO_INPUT, NO_INPUT]);
+    expect(after.fighters[0].super).toBeGreaterThan(state.fighters[0].super);
+    expect(after.fighters[1].super).toBeGreaterThan(state.fighters[1].super);
+  });
+});
+
+describe('where items land', () => {
+  /** World units from an item's centre to the edge of a table's ring, the widest thing drawn. */
+  const WIDEST_EXTENT = 100;
+
+  it('puts every item, ring and all, fully on the floor', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+      let state = skipIntro(createMatch({ fighterIds: ['mody', 'kejri'], seed, rules: 'tlc' }));
+      for (let tick = 0; tick < ITEM_SPAWN_INTERVAL_TICKS * ITEM_FLOOR_CAP; tick++) {
+        state = stepMatch(state, [NO_INPUT, NO_INPUT]);
+        for (const { x, z } of rulesOf(state).items) {
+          expect(x - WIDEST_EXTENT).toBeGreaterThanOrEqual(0);
+          expect(x + WIDEST_EXTENT).toBeLessThanOrEqual(ARENA_WIDTH);
+          expect(z - WIDEST_EXTENT).toBeGreaterThanOrEqual(0);
+          expect(z + WIDEST_EXTENT).toBeLessThanOrEqual(ARENA_DEPTH);
+        }
+      }
+    }
+  });
+});
+
 describe('the AI and items', () => {
   /** How many of the seeds a tier fetches an item from across the floor within its time. */
   function fetches(tier: keyof typeof DIFFICULTIES): number {

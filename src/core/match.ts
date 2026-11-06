@@ -24,6 +24,7 @@ import {
   createLastManRules,
   settleLastMan,
   stepDownedFighter,
+  wakeupHitAdjust,
 } from './modes/lastMan';
 import type { MatchRules, RulesKind } from './modes/modeTypes';
 import { createNoMansRules, stepNoMans } from './modes/noMans';
@@ -169,7 +170,7 @@ function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame, foe: Flo
 /** One fighter's tick: a fighter on the floor only slides and lands. */
 function stepSeat(state: MatchState, side: 0 | 1, input: InputFrame, foe: FloorPoint): void {
   const fighter = state.fighters[side];
-  if (fighter.action === 'ko') stepDownedFighter(fighter, input);
+  if (fighter.action === 'ko') stepDownedFighter(state, side, input);
   else stepFighter(state, side, input, foe);
 }
 
@@ -191,11 +192,12 @@ function stepFight(state: MatchState, inputs: [InputFrame, InputFrame]): void {
   resetStaleCombos(state.fighters);
   stepNoMans(state);
   stepTlcFloor(state);
-  const hits = resolveHits(state, itemHitAdjust(state));
+  const lastMan = state.rules.kind === 'lastman';
+  const hits = resolveHits(state, lastMan ? wakeupHitAdjust(state) : itemHitAdjust(state));
   wearHeldItems(state, hits);
   breakTables(state);
   pruneTelegraphs(state);
-  if (state.rules.kind === 'lastman') settleLastMan(state);
+  if (lastMan) settleLastMan(state);
   else checkRoundEnd(state);
 }
 

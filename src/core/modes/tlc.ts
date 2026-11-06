@@ -163,6 +163,7 @@ export function itemHitAdjust(state: MatchState): HitAdjust {
   if (state.rules.kind !== 'tlc') return NO_HIT_ADJUST;
   const [first, second] = state.rules.held;
   return {
+    ...NO_HIT_ADJUST,
     reachBonus: [
       first?.kind === 'ladder' ? LADDER_REACH_BONUS : 0,
       second?.kind === 'ladder' ? LADDER_REACH_BONUS : 0,

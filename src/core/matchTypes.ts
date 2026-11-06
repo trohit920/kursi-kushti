@@ -25,15 +25,13 @@ export type ArenaId = (typeof ARENA_IDS)[number];
 export type MatchMode = 'ai' | 'hotseat';
 
 /** Why a match type cannot be started right now. */
-export type MatchTypeBlock = 'comingSoon' | 'onePlayerOnly';
+export type MatchTypeBlock = 'onePlayerOnly';
 
 /** One line of the match type menu. */
 export interface MatchTypeDef {
   name: string;
   rule: string;
   arena: ArenaId;
-  /** False until the type's rules exist. */
-  playable: boolean;
   /** True when two people can play it on one keyboard. */
   hotseat: boolean;
 }
@@ -54,51 +52,43 @@ export const MATCH_TYPES: Readonly<Record<MatchTypeId, MatchTypeDef>> = {
     name: 'Classic',
     rule: 'Best of three. Loudest podium wins.',
     arena: 'rallyGround',
-    playable: true,
     hotseat: true,
   },
   rally: {
     name: 'Rally Rumble',
     rule: 'Five rivals in a row. The bruises carry over.',
     arena: 'packedRally',
-    playable: true,
     hotseat: false,
   },
   lastman: {
     name: 'Last Man Standing',
     rule: 'No clock. Stay down for ten and lose your seat.',
     arena: 'countingHall',
-    playable: true,
     hotseat: true,
   },
   nomans: {
     name: 'No Man Standing',
     rule: 'One fall. The floor shrinks like a budget.',
     arena: 'monsoonStage',
-    playable: true,
     hotseat: true,
   },
   tlc: {
     name: 'TLC',
     rule: 'Tables, ladders, chairs. Standard session procedure.',
     arena: 'assemblyHall',
-    playable: true,
     hotseat: true,
   },
   tournament: {
     name: 'Tournament',
     rule: 'Eight netas, three rounds, one very small trophy.',
     arena: 'debateStudio',
-    playable: true,
     hotseat: false,
   },
 };
 
 /** Why a type cannot be started in a mode, or null when it can. */
 export function matchTypeBlock(id: MatchTypeId, mode: MatchMode): MatchTypeBlock | null {
-  const type = MATCH_TYPES[id];
-  if (!type.playable) return 'comingSoon';
-  return mode === 'hotseat' && !type.hotseat ? 'onePlayerOnly' : null;
+  return mode === 'hotseat' && !MATCH_TYPES[id].hotseat ? 'onePlayerOnly' : null;
 }
 
 /** The rules a match type runs its fights under; runs of fights are classic fights. */

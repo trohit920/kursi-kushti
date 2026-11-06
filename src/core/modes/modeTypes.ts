@@ -24,6 +24,8 @@ export interface LastManSide {
   presses: number;
   /** Ticks left of getting up; 0 unless rising. */
   riseTicks: number;
+  /** Ticks left in which a fighter just up cannot be hit, though it can act; 0 otherwise. */
+  graceTicks: number;
 }
 
 /** One continuous fight: falls, counts and comebacks. */
