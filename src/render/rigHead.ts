@@ -27,9 +27,9 @@ const EYE_WHITE_COLOR = 0xfbf6e9;
 const PUPIL_RADIUS = 0.105;
 const PUPIL_FORWARD = 0.13;
 const BROW_YAW = 0.36;
-const BROW_PITCH = 0.42;
-/** Brows take after the hair, a shade darker, so white hair has pale brows. */
-const BROW_DARKEN = 0.4;
+const BROW_PITCH = 0.38;
+/** Brows take after the hair but stay well darker, so pale ones never read as bars on the forehead. */
+const BROW_DARKEN = 0.72;
 const NOSE_RADIUS = 0.16;
 const NOSE_PITCH = -0.14;
 const MOUTH_PITCH = -0.55;
@@ -120,6 +120,11 @@ function addEye(part: PartBuilder, radius: number, side: 1 | -1): void {
   });
 }
 
+/** Roll of a brow on a side: a positive tilt lifts the outer end, sloping it down toward the nose. */
+export function browRoll(side: 1 | -1, tilt: number): number {
+  return side * tilt;
+}
+
 /** Adds one brow of a style. */
 function addBrow(
   part: PartBuilder,
@@ -134,7 +139,7 @@ function addBrow(
     .getHex();
   part.unlit(barGeometry(brow.length * radius, brow.radius * radius), color, {
     position: onSphere(radius, side * BROW_YAW, BROW_PITCH + brow.lift),
-    rotation: [0, side * BROW_YAW, -side * brow.tilt],
+    rotation: [0, side * BROW_YAW, browRoll(side, brow.tilt)],
   });
 }
 

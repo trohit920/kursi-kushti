@@ -7,7 +7,6 @@
 import * as THREE from 'three';
 import type { HairStyle } from '../core/types';
 import {
-  barGeometry,
   type PartBuilder,
   type Placement,
   RADIAL_SEGMENTS,
@@ -113,6 +112,9 @@ function addLocks(part: PartBuilder, radius: number, color: number, locks: reado
 }
 
 const COMMON_CAP_SHARE = 0.52;
+/** A cap set further back, leaving the forehead clear for a hairline of locks. */
+const HIGH_CAP_SHARE = 0.5;
+const HIGH_CAP_TILT = -0.62;
 const COMMON_CAP_TILT = -0.42;
 
 const FLOPPY_BLOBS: readonly Blob[] = [
@@ -179,11 +181,11 @@ const QUIFF_LOCKS: readonly Lock[] = [
 
 /** A few thin locks combed across the crown of a receding hairline. */
 const RECEDING_LOCKS: readonly Lock[] = [
-  { yaw: 1.1, pitch: 0.86, lean: -1.2, long: 0.26, wide: 0.09, thick: 0.05 },
-  { yaw: 0.56, pitch: 1.02, lean: -1.2, long: 0.28, wide: 0.09, thick: 0.05 },
-  { yaw: 0, pitch: 1.1, lean: -1.2, long: 0.28, wide: 0.09, thick: 0.05 },
-  { yaw: -0.56, pitch: 1.04, lean: -1.2, long: 0.28, wide: 0.09, thick: 0.05 },
-  { yaw: 2.2, pitch: 1.0, lean: 1.2, long: 0.3, wide: 0.1, thick: 0.05 },
+  { yaw: 1.6, pitch: 0.92, lean: -1.2, long: 0.26, wide: 0.09, thick: 0.05 },
+  { yaw: 0.56, pitch: 1.26, lean: -1.2, long: 0.28, wide: 0.09, thick: 0.05 },
+  { yaw: 0, pitch: 1.24, lean: -1.2, long: 0.28, wide: 0.09, thick: 0.05 },
+  { yaw: -0.56, pitch: 1.26, lean: -1.2, long: 0.28, wide: 0.09, thick: 0.05 },
+  { yaw: 2.2, pitch: 1, lean: 1.2, long: 0.3, wide: 0.1, thick: 0.05 },
 ];
 
 /** Thin locks falling from a centre-left parting over the top of a bob. */
@@ -191,6 +193,17 @@ const BOB_LOCKS: readonly Lock[] = [
   { yaw: -0.5, pitch: 0.92, lean: 1.1, long: 0.46, wide: 0.13, thick: 0.08 },
   { yaw: -0.08, pitch: 0.96, lean: -1, long: 0.5, wide: 0.14, thick: 0.09 },
   { yaw: 0.46, pitch: 0.82, lean: -0.9, long: 0.5, wide: 0.14, thick: 0.09 },
+];
+
+/** Short locks along the front of the hair: a jagged hairline, with no straight rim to read as a hat. */
+const HAIRLINE_LOCKS: readonly Lock[] = [
+  { yaw: -1.08, pitch: 0.54, lean: 2.8, long: 0.16, wide: 0.11, thick: 0.07 },
+  { yaw: -0.72, pitch: 0.68, lean: 3.5, long: 0.16, wide: 0.12, thick: 0.08 },
+  { yaw: -0.36, pitch: 0.62, lean: 2.8, long: 0.18, wide: 0.13, thick: 0.08 },
+  { yaw: 0, pitch: 0.74, lean: 3.5, long: 0.17, wide: 0.13, thick: 0.08 },
+  { yaw: 0.36, pitch: 0.62, lean: 2.8, long: 0.18, wide: 0.13, thick: 0.08 },
+  { yaw: 0.72, pitch: 0.68, lean: 3.5, long: 0.16, wide: 0.12, thick: 0.08 },
+  { yaw: 1.08, pitch: 0.54, lean: 2.8, long: 0.16, wide: 0.11, thick: 0.07 },
 ];
 
 /** Locks falling down the back and sides, so no style leaves a smooth dome with a clean rim. */
@@ -254,7 +267,7 @@ const COTTON_BLOBS: readonly Blob[] = [
 
 /** A short flat brush cut. */
 const CREW_CAP_SHARE = 0.46;
-const CREW_CAP_TILT = -0.42;
+const CREW_CAP_TILT = -0.62;
 const CREW_BLOBS: readonly Blob[] = [
   { size: 0.26, at: [0.5, 0.74, 0.32] },
   { size: 0.28, at: [0.02, 0.86, 0.42] },
@@ -330,9 +343,12 @@ export function addHair(part: PartBuilder, style: HairStyle, radius: number, col
       return;
     case 'tousled': {
       const grey = new THREE.Color(color).lerp(new THREE.Color(GREY_TARGET), GREY_MIX).getHex();
-      addCap(part, radius, color, COMMON_CAP_SHARE, COMMON_CAP_TILT);
+      addCap(part, radius, color, HIGH_CAP_SHARE, HIGH_CAP_TILT);
       addBlobs(part, radius, color, TOUSLED_BLOBS);
       addBlobs(part, radius, grey, TOUSLED_GREY_BLOBS);
+      addBlobs(part, radius, color, SIDEBURN_BLOBS);
+      addLocks(part, radius, color, HAIRLINE_LOCKS);
+      addLocks(part, radius, color, BACK_LOCKS);
       return;
     }
     case 'cotton':
@@ -343,6 +359,9 @@ export function addHair(part: PartBuilder, style: HairStyle, radius: number, col
     case 'crew':
       addCap(part, radius, color, CREW_CAP_SHARE, CREW_CAP_TILT);
       addBlobs(part, radius, color, CREW_BLOBS);
+      addBlobs(part, radius, color, SIDEBURN_BLOBS);
+      addLocks(part, radius, color, HAIRLINE_LOCKS);
+      addLocks(part, radius, color, BACK_LOCKS);
       return;
     case 'underCap':
       addBlobs(part, radius, color, UNDER_CAP_BLOBS);
@@ -350,8 +369,9 @@ export function addHair(part: PartBuilder, style: HairStyle, radius: number, col
     case 'hooded':
       return;
     case 'quiff':
-      addCap(part, radius, color, COMMON_CAP_SHARE, COMMON_CAP_TILT);
+      addCap(part, radius, color, HIGH_CAP_SHARE, HIGH_CAP_TILT);
       addBlobs(part, radius, color, SIDEBURN_BLOBS);
+      addLocks(part, radius, color, HAIRLINE_LOCKS);
       addLocks(part, radius, color, QUIFF_LOCKS);
       addLocks(part, radius, color, BACK_LOCKS);
       return;

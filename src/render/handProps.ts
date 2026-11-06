@@ -1,7 +1,6 @@
 /**
  * Hand-held comic props of specials and supers, each one generic and blank: walking stick, road sign,
- * whiteboard, toy van, gavel, bench, chair, microphone, lectern, cricket bat, camera, photo book and
- * long scarf. Each extends from the fist along the forearm (local -y), so the arm aims it. None has
+ * whiteboard, toy van, gavel, bench, chair, microphone, lectern, cricket bat and photo book. Each extends from the fist along the forearm (local -y), so the arm aims it. None has
  * words, symbols or flags; the whiteboard holds only dots and lines.
  */
 
@@ -19,7 +18,6 @@ import {
 const HALF = 0.5;
 const WOOD = 0x8a5a33;
 const DARK_WOOD = 0x5f3a20;
-const STEEL = 0xc9cdd6;
 const DARK = 0x2a2c3a;
 const BRASS = 0xc99a3c;
 const CYLINDER_SEGMENTS = 12;
@@ -31,23 +29,24 @@ export interface BuiltMoveProp {
 }
 
 const STICK_LENGTH = 1.7;
+const WALKING_STICK_WOOD = 0x7a5230;
 const STICK_RADIUS = 0.05;
 const STICK_ABOVE_FIST = 0.28;
 const STICK_GRIP_LENGTH = 0.22;
 const STICK_GRIP_RADIUS = 0.066;
-const STICK_FERRULE_RADIUS = 0.066;
-const STICK_FERRULE_LENGTH = 0.1;
+const STICK_TIP_RADIUS = 0.032;
+const STICK_TIP_LENGTH = 0.16;
 
-/** Builds a plain long walking staff with a grip and a metal tip. */
+/** Builds a plain long walking staff with a grip, narrowing to a small dark rubber tip. */
 export function buildWalkingStick(materials: RigMaterials): THREE.Group {
   const part = new PartBuilder();
   const far = -(STICK_LENGTH - STICK_ABOVE_FIST);
-  part.outlined(capsuleOf(STICK_RADIUS, STICK_LENGTH), WOOD, {
+  part.outlined(capsuleOf(STICK_RADIUS, STICK_LENGTH), WALKING_STICK_WOOD, {
     position: [0, STICK_ABOVE_FIST - STICK_LENGTH * HALF, 0],
   });
   part.outlined(capsuleOf(STICK_GRIP_RADIUS, STICK_GRIP_LENGTH), DARK);
-  part.outlined(capsuleOf(STICK_FERRULE_RADIUS, STICK_FERRULE_LENGTH), STEEL, {
-    position: [0, far, 0],
+  part.outlined(taperOf(STICK_RADIUS, STICK_TIP_RADIUS, STICK_TIP_LENGTH), DARK, {
+    position: [0, far - STICK_RADIUS - STICK_TIP_LENGTH * HALF, 0],
   });
   return part.build(materials);
 }
@@ -96,6 +95,7 @@ const WB_DOT_COLOR = 0xc23a4a;
 const WB_LINE_COLOR = 0x3a6ac2;
 const WB_DOT_RADIUS = 0.055;
 const WB_LINE_RADIUS = 0.016;
+const WB_LINE_SEGMENTS = 6;
 /** Booth map on the board, from its centre in scene units: dots joined by plain lines. */
 const WB_DOTS: ReadonlyArray<readonly [number, number]> = [
   [-0.42, 0.24],
@@ -127,7 +127,12 @@ function addBoardLink(
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   part.unlit(
-    new THREE.CylinderGeometry(WB_LINE_RADIUS, WB_LINE_RADIUS, Math.hypot(dx, dy), 6),
+    new THREE.CylinderGeometry(
+      WB_LINE_RADIUS,
+      WB_LINE_RADIUS,
+      Math.hypot(dx, dy),
+      WB_LINE_SEGMENTS,
+    ),
     WB_LINE_COLOR,
     {
       position: [(from[0] + to[0]) * HALF, y + (from[1] + to[1]) * HALF, z],
@@ -387,55 +392,6 @@ export function buildCricketBat(materials: RigMaterials): THREE.Group {
   return part.build(materials);
 }
 
-const BIG_CAMERA_COLOR = 0x23232b;
-const BIG_CAMERA_WIDTH = 0.86;
-const BIG_CAMERA_DEPTH = 0.5;
-const BIG_CAMERA_HEIGHT = 0.4;
-const BIG_CAMERA_Y = -0.3;
-const BIG_LENS_RADIUS = 0.22;
-const BIG_LENS_LENGTH = 0.46;
-const BIG_LENS_COLOR = 0x6d7282;
-const BIG_LENS_GLASS = 0x3d6d8f;
-const BIG_GLASS_SHARE = 0.78;
-const BIG_GLASS_DEPTH = 0.02;
-const FLASH_COLOR = 0xfff6c8;
-const FLASH_RADIUS = 0.2;
-const FLASH_AT: readonly [number, number, number] = [0.26, -0.86, 0.14];
-const FLASH_START = 0.32;
-const FLASH_END = 0.52;
-const FLASH_GROWTH = 3.2;
-
-/** Builds a big camera with its lens out along the arm; its flash bursts as the move lands. */
-export function buildBigCamera(materials: RigMaterials): BuiltMoveProp {
-  const part = new PartBuilder();
-  part.outlined(boxOf(BIG_CAMERA_WIDTH, BIG_CAMERA_HEIGHT, BIG_CAMERA_DEPTH), BIG_CAMERA_COLOR, {
-    position: [0, BIG_CAMERA_Y, 0],
-  });
-  const lensY = BIG_CAMERA_Y - BIG_CAMERA_HEIGHT * HALF - BIG_LENS_LENGTH * HALF;
-  part.outlined(taperOf(BIG_LENS_RADIUS, BIG_LENS_RADIUS, BIG_LENS_LENGTH), BIG_LENS_COLOR, {
-    position: [0, lensY, 0],
-  });
-  const glassRadius = BIG_LENS_RADIUS * BIG_GLASS_SHARE;
-  part.lit(
-    new THREE.CylinderGeometry(glassRadius, glassRadius, BIG_GLASS_DEPTH, CYLINDER_SEGMENTS),
-    BIG_LENS_GLASS,
-    { position: [0, lensY - BIG_LENS_LENGTH * HALF, 0] },
-  );
-  const group = part.build(materials);
-  const flash = new PartBuilder().unlit(dotGeometry(FLASH_RADIUS), FLASH_COLOR).build(materials);
-  flash.position.set(...FLASH_AT);
-  group.add(flash);
-  return {
-    group,
-    update: (progress) => {
-      const age = (progress - FLASH_START) / (FLASH_END - FLASH_START);
-      const burst = age > 0 && age < 1 ? Math.sin(age * Math.PI) : 0;
-      flash.visible = burst > 0;
-      flash.scale.setScalar(burst * FLASH_GROWTH);
-    },
-  };
-}
-
 const BOOK_WIDTH = 1.15;
 const BOOK_HEIGHT = 0.86;
 const BOOK_THICK = 0.2;
@@ -461,38 +417,4 @@ export function buildPhotoBook(materials: RigMaterials): THREE.Group {
     { position: [0, BOOK_Y, 0] },
   );
   return part.build(materials);
-}
-
-const SCARF_BLACK = 0x121216;
-const SCARF_RED = 0xd6282e;
-const SCARF_LINKS = 8;
-const SCARF_LINK_LENGTH = 0.27;
-const SCARF_WIDTH = 0.3;
-const SCARF_THICK = 0.035;
-const SCARF_CURL = 0.2;
-const SCARF_SWAY_RADIANS = 14;
-const SCARF_SWAY_SIZE = 0.3;
-
-/** Builds a long black-and-red scarf that snaps about as it swings. */
-export function buildLongScarf(materials: RigMaterials): BuiltMoveProp {
-  const part = new PartBuilder();
-  let x = 0;
-  let y = 0;
-  for (let i = 0; i < SCARF_LINKS; i++) {
-    const bend = Math.sin(i * SCARF_CURL * Math.PI) * SCARF_CURL * (i + 1) * HALF;
-    x -= Math.sin(bend) * SCARF_LINK_LENGTH;
-    y -= Math.cos(bend) * SCARF_LINK_LENGTH;
-    part.outlined(
-      boxOf(SCARF_WIDTH, SCARF_LINK_LENGTH * 1.08, SCARF_THICK),
-      i % 2 === 0 ? SCARF_BLACK : SCARF_RED,
-      { position: [x, y, 0], rotation: [0, 0, bend] },
-    );
-  }
-  const group = part.build(materials);
-  return {
-    group,
-    update: (progress) => {
-      group.rotation.z = Math.sin(progress * SCARF_SWAY_RADIANS) * SCARF_SWAY_SIZE;
-    },
-  };
 }

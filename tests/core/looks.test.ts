@@ -24,6 +24,13 @@ const RIVAL_DIFFERENCES = 4;
 /** Fewest look features any two fighters must differ in. */
 const ANY_PAIR_DIFFERENCES = 2;
 
+const CREAM_SATURATION_CEILING = 0.25;
+const CREAM_FLOOR = 0xb8;
+const TILE_GAP_FLOOR = 60;
+const OUTLINE_HEIGHT_GAP = 10;
+const STOCKY_LIMB_CEILING = 14;
+const HAIR_LIFT_FLOOR = 0x2a;
+
 /** Colour families a fighter's clothes can dominate in, by hue in degrees with a minimum saturation. */
 const PARTY_HUES: Readonly<Record<string, readonly [number, number, number]>> = {
   orange: [10, 45, 0.3],
@@ -91,6 +98,8 @@ const FORBIDDEN_LOOK_WORDS: readonly string[] = [
   'torch',
   'flag',
   'clapperboard',
+  'backpack',
+  'bag',
 ];
 
 /** Splits a colour into its channels. */
@@ -125,6 +134,12 @@ function inFamily(colour: number, family: string): boolean {
 /** Darkest channel of a colour, for telling white and grey hair from dark. */
 function floorOf(colour: number): number {
   return Math.min(...channels(colour));
+}
+
+/** Largest gap between two colours in any one channel. */
+function colourGap(first: number, second: number): number {
+  const b = channels(second);
+  return Math.max(...channels(first).map((channel, index) => Math.abs(channel - (b[index] ?? 0))));
 }
 
 /** Rough class of a build, so a small tweak in width does not count as a different body. */
@@ -282,6 +297,65 @@ describe('caricature looks', () => {
     expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(0xe0);
     expect(inFamily(visual.palette.accent, 'red')).toBe(true);
     expect(Math.max(...channels(visual.palette.drape))).toBeLessThanOrEqual(DARK_HAIR_CEILING);
+  });
+
+  it.each(ROSTER_IDS)(
+    'gives %s a moustache with any beard, so no beard reads as a bare-lip style',
+    (id) => {
+      const { visual } = getFighterDef(id);
+      if (visual.beard !== 'none') expect(visual.moustache).not.toBe('none');
+    },
+  );
+
+  it('dresses Mody in a cream kurta under the orange jacket, not orange from chin to knee', () => {
+    const { palette } = getFighterDef('mody').visual;
+    expect(hueOf(palette.shirt).saturation).toBeLessThanOrEqual(CREAM_SATURATION_CEILING);
+    expect(floorOf(palette.shirt)).toBeGreaterThanOrEqual(CREAM_FLOOR);
+    expect(inFamily(palette.vest, 'orange')).toBe(true);
+  });
+
+  it('keeps Mody and Camera apart on the select tiles', () => {
+    const mody = getFighterDef('mody').visual.palette;
+    const camera = getFighterDef('camera').visual.palette;
+    expect(colourGap(mody.shirt, camera.shirt)).toBeGreaterThanOrEqual(TILE_GAP_FLOOR);
+    expect(colourGap(mody.vest, camera.vest)).toBeGreaterThanOrEqual(TILE_GAP_FLOOR);
+  });
+
+  it('dresses Tez as a sportsman: short sleeves, no white with the green, and a stole not green', () => {
+    const { visual } = getFighterDef('tez');
+    expect(visual.sleeves).toBe('half');
+    expect(visual.hem).toBe('none');
+    expect(floorOf(visual.palette.trousers)).toBeLessThan(WHITE_HAIR_FLOOR);
+    expect(inFamily(visual.palette.trousers, 'green')).toBe(false);
+    expect(inFamily(visual.palette.drape, 'green')).toBe(false);
+    expect(floorOf(visual.palette.drape)).toBeLessThan(WHITE_HAIR_FLOOR);
+  });
+
+  it('gives Palti a firm face and a build that is slim, not diminished', () => {
+    const { visual } = getFighterDef('palti');
+    expect(visual.brows).toBe('bushy');
+    expect(visual.mouth).toBe('smirk');
+    expect(visual.limbRadius).toBe(8);
+    expect(visual.torsoWidth).toBeGreaterThanOrEqual(46);
+    expect(visual.torsoWidth).toBeLessThanOrEqual(SLIM_TORSO);
+  });
+
+  it('gives Shaw and Ribbon different outlines, neither a body joke', () => {
+    const shaw = getFighterDef('shaw').visual;
+    const ribbon = getFighterDef('ribbon').visual;
+    expect(shaw.torsoWidth).toBeLessThanOrEqual(STOCKY_TORSO + 2);
+    expect(ribbon.torsoHeight - shaw.torsoHeight).toBeGreaterThanOrEqual(OUTLINE_HEIGHT_GAP);
+    expect(ribbon.limbRadius).toBeLessThanOrEqual(STOCKY_LIMB_CEILING);
+    expect(shaw.limbRadius).toBeLessThanOrEqual(STOCKY_LIMB_CEILING);
+  });
+
+  it('gives Rahool a water bottle at the belt and no bag of any kind', () => {
+    expect(worn('rahool')).toContain('beltBottle');
+  });
+
+  it.each(ROSTER_IDS)('lifts the hair of %s enough for its strands to show', (id) => {
+    const { palette } = getFighterDef(id).visual;
+    expect(Math.max(...channels(palette.hair))).toBeGreaterThanOrEqual(HAIR_LIFT_FLOOR);
   });
 
   it.each(Object.entries(PARTY_OF))('dresses %s mainly in the %s party colour', (id, family) => {

@@ -6,18 +6,18 @@
 
 import { type FighterPoses, pose } from './signaturePoseKit';
 
-/** Ribbon cutter: wide planted stance, scissors out to the side, then a lunge at the ribbon. */
+/** Ribbon cutter: upright with elbows out, scissors out to the side, then a lunge at the ribbon. */
 export const POSES_CUTTER: FighterPoses = {
   stance: pose({
-    spineBend: 0.12,
-    headPitch: 0.04,
-    legSpread: 0.2,
-    rightShoulder: 0.5,
-    rightElbow: 1.6,
-    rightArmSpread: 0.5,
-    leftShoulder: 0.5,
-    leftElbow: 1.6,
-    leftArmSpread: 0.5,
+    spineBend: -0.04,
+    headPitch: -0.08,
+    legSpread: 0.14,
+    rightShoulder: -0.25,
+    rightElbow: 1.75,
+    rightArmSpread: 0.72,
+    leftShoulder: -0.25,
+    leftElbow: 1.75,
+    leftArmSpread: 0.72,
     leftHip: 0.28,
     rightHip: 0.02,
     leftKnee: 0.36,

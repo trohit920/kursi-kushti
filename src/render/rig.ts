@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { FighterVisual } from '../core/types';
 import type { AnimationFrame } from './animations';
 import { addLaptop, addTorsoWear, bodySizeOf, buildCostume, type Costume } from './costumes';
-import { addHem } from './garments';
+import { addHem, placketStations, torsoFlatten } from './garments';
 import { type JointAngles, pelvisHeight } from './poses';
 import { buildHead } from './rigHead';
 import {
@@ -36,8 +36,6 @@ const PERCENT = 100;
 const NECK_OVERLAP = 0.07;
 const NECK_RADIUS_SHARE = 0.34;
 const TORSO_DEPTH_SCALE = 0.82;
-/** A torso wider than tall is flattened to stay under the chin, with this much extra height kept. */
-const WIDE_TORSO_ROUNDING = 0.12;
 const HIP_SPREAD_SHARE = 0.27;
 const SHOULDER_DROP = 0.1;
 const FIST_RADIUS_SCALE = 1.5;
@@ -62,10 +60,12 @@ const CHEST_STRIP_WIDTH = 0.34;
 const CHEST_STRIP_DEPTH = 0.86;
 const CHEST_STRIP_HEIGHT = 0.78;
 const CHEST_STRIP_RISE = 0.1;
-const VEST_BUTTON_COUNT = 3;
 const VEST_BUTTON_RADIUS = 0.024;
-const VEST_BUTTON_SPACING = 0.13;
-const VEST_BUTTON_OFFSET = 0.13;
+/** A plain shirt front: a slightly darker strip down the middle, carrying its buttons. */
+const PLACKET_WIDTH = 0.1;
+const PLACKET_SEGMENT = 0.15;
+const PLACKET_THICK = 0.02;
+const PLACKET_SHADE = 0.84;
 const BELT_HEIGHT_SHARE = 0.16;
 const BELT_RADIUS_SCALE = 1.03;
 const COLLAR_RADIUS = 0.17;
@@ -222,26 +222,31 @@ function addTorsoBody(part: PartBuilder, visual: FighterVisual): void {
   const height = visual.torsoHeight / UNITS;
   const radius = width * HALF;
   const straight = Math.max(0, height - width);
-  const flatten = Math.min(1, height / width + WIDE_TORSO_ROUNDING);
+  const flatten = torsoFlatten(width, height);
   part.outlined(capsuleOf(radius, straight), palette.vest, {
     position: [0, height * HALF, 0],
     scale: [1, flatten, TORSO_DEPTH_SCALE],
   });
-  part.lit(
-    capsuleOf(radius, straight)(0),
-    visual.sleeves === 'none' ? palette.skin : palette.shirt,
-    {
-      position: [0, height * (HALF + CHEST_STRIP_RISE), radius * TORSO_DEPTH_SCALE * HALF * HALF],
-      scale: [CHEST_STRIP_WIDTH, CHEST_STRIP_HEIGHT * flatten, CHEST_STRIP_DEPTH],
-    },
-  );
-  for (let i = 0; i < VEST_BUTTON_COUNT; i++) {
+  const noJacket = palette.vest === palette.shirt;
+  if (!noJacket || visual.sleeves === 'none') {
+    part.lit(
+      capsuleOf(radius, straight)(0),
+      visual.sleeves === 'none' ? palette.skin : palette.shirt,
+      {
+        position: [0, height * (HALF + CHEST_STRIP_RISE), radius * TORSO_DEPTH_SCALE * HALF * HALF],
+        scale: [CHEST_STRIP_WIDTH, CHEST_STRIP_HEIGHT * flatten, CHEST_STRIP_DEPTH],
+      },
+    );
+  }
+  const placketColor = new THREE.Color(palette.shirt).multiplyScalar(PLACKET_SHADE).getHex();
+  for (const { y, z } of placketStations(visual)) {
+    if (noJacket) {
+      part.lit(new THREE.BoxGeometry(PLACKET_WIDTH, PLACKET_SEGMENT, PLACKET_THICK), placketColor, {
+        position: [0, y, z],
+      });
+    }
     part.unlit(sphereOf(VEST_BUTTON_RADIUS)(0), DARK_FEATURE_COLOR, {
-      position: [
-        0,
-        height * HALF + VEST_BUTTON_OFFSET - i * VEST_BUTTON_SPACING,
-        radius * TORSO_DEPTH_SCALE,
-      ],
+      position: [0, y, z + PLACKET_THICK * HALF],
     });
   }
 }

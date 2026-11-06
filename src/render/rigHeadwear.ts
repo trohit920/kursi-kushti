@@ -29,11 +29,11 @@ const BEARDS: Readonly<Record<Exclude<BeardStyle, 'none'>, BeardShape>> = {
     chinStretch: [1.3, 0.72, 0.8],
   },
   full: {
-    share: 0.33,
-    tilt: 0.4,
-    chinSize: 0.42,
-    chinAt: [0, -0.92, 0.4],
-    chinStretch: [1.1, 0.86, 0.82],
+    share: 0.28,
+    tilt: 0.46,
+    chinSize: 0.27,
+    chinAt: [0, -0.92, 0.38],
+    chinStretch: [1.25, 0.74, 0.82],
   },
 };
 const BEARD_STRAP_SIZE = 0.12;

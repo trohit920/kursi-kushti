@@ -7,9 +7,15 @@
 import * as THREE from 'three';
 import type { FighterVisual, HemStyle, WornProp } from '../core/types';
 import { boxOf, capsuleOf, type PartBuilder, sphereOf, taperOf } from './rigParts';
+import { WORLD_UNITS_PER_SCENE_UNIT as UNITS } from './viewMath';
 
 const HALF = 0.5;
 const TORSO_DEPTH_SCALE = 0.82;
+/** A torso wider than tall is flattened to stay under the chin, with this much extra height kept. */
+const WIDE_TORSO_ROUNDING = 0.12;
+const BUTTON_COUNT = 3;
+const BUTTON_SPACING = 0.13;
+const BUTTON_TOP_OFFSET = 0.13;
 const TORUS_RADIAL_SEGMENTS = 8;
 const TORUS_TUBULAR_SEGMENTS = 18;
 const LENS_SEGMENTS = 12;
@@ -18,6 +24,38 @@ const LENS_SEGMENTS = 12;
 export interface BodySize {
   torsoWidth: number;
   torsoHeight: number;
+}
+
+/** Height scale that keeps a torso under the chin, 1 for any torso at least as tall as wide. */
+export function torsoFlatten(width: number, height: number): number {
+  return Math.min(1, height / width + WIDE_TORSO_ROUNDING);
+}
+
+/** How far the front of a torso stands from its centre at a height, on its flattened capsule. */
+function torsoFrontAt(width: number, height: number, y: number): number {
+  const radius = width * HALF;
+  const halfStraight = Math.max(0, height - width) * HALF;
+  const offset = Math.abs(y - height * HALF) / torsoFlatten(width, height);
+  const beyond = Math.max(0, offset - halfStraight);
+  const share = Math.min(1, beyond / radius);
+  return radius * TORSO_DEPTH_SCALE * Math.sqrt(1 - share * share);
+}
+
+/** One button on a shirt front: its height and how far forward the cloth is there. */
+export interface PlacketStation {
+  y: number;
+  z: number;
+}
+
+/** Where the buttons of a shirt front sit on the torso's surface; a T-shirt has none. */
+export function placketStations(visual: FighterVisual): PlacketStation[] {
+  if (visual.worn.includes('teeShirt')) return [];
+  const width = visual.torsoWidth / UNITS;
+  const height = visual.torsoHeight / UNITS;
+  return Array.from({ length: BUTTON_COUNT }, (_, i) => {
+    const y = height * HALF + BUTTON_TOP_OFFSET - i * BUTTON_SPACING;
+    return { y, z: torsoFrontAt(width, height, y) };
+  });
 }
 
 /** Length as a share of the leg, and the flare at the bottom as a share of the hips. */
@@ -83,8 +121,8 @@ const NECK_CLOTHS: readonly NeckCloth[] = [
     ringCount: 1,
     thickness: 0.035,
     tails: [
-      { x: 0.46, length: 1.02, width: 0.17, tilt: 0.02 },
-      { x: -0.46, length: 1.02, width: 0.17, tilt: -0.02 },
+      { x: 0.46, length: 0.8, width: 0.17, tilt: 0.02 },
+      { x: -0.46, length: 0.8, width: 0.17, tilt: -0.02 },
     ],
     bands: 1,
   },
@@ -297,9 +335,35 @@ function addBugShell(part: PartBuilder, visual: FighterVisual, body: BodySize): 
   }
 }
 
+const BOTTLE_COLOR = 0xc9cdd6;
+const BOTTLE_CAP_COLOR = 0x2a2c3a;
+const BOTTLE_RADIUS = 0.08;
+const BOTTLE_LENGTH = 0.2;
+const BOTTLE_CAP_RADIUS = 0.05;
+const BOTTLE_CAP_HEIGHT = 0.06;
+const BOTTLE_X_SHARE = 0.56;
+const BOTTLE_Y = 0.1;
+const BOTTLE_Z = 0.1;
+
+/** Adds a plain water bottle clipped to the belt. */
+function addBeltBottle(part: PartBuilder, body: BodySize): void {
+  const x = -body.torsoWidth * BOTTLE_X_SHARE;
+  part.outlined(capsuleOf(BOTTLE_RADIUS, BOTTLE_LENGTH), BOTTLE_COLOR, {
+    position: [x, BOTTLE_Y, BOTTLE_Z],
+  });
+  part.outlined(
+    taperOf(BOTTLE_CAP_RADIUS, BOTTLE_CAP_RADIUS, BOTTLE_CAP_HEIGHT),
+    BOTTLE_CAP_COLOR,
+    {
+      position: [x, BOTTLE_Y + BOTTLE_LENGTH * HALF + BOTTLE_RADIUS, BOTTLE_Z],
+    },
+  );
+}
+
 /** Adds the worn pieces in this file that merge into the torso part. */
 export function addGarments(part: PartBuilder, visual: FighterVisual, body: BodySize): void {
   addNeckCloth(part, visual, body);
   if (visual.worn.includes('neckCamera')) addNeckCamera(part, body);
+  if (visual.worn.includes('beltBottle')) addBeltBottle(part, body);
   if (visual.worn.includes('bugShell')) addBugShell(part, visual, body);
 }

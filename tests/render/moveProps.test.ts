@@ -5,8 +5,10 @@ import { getMove } from '../../src/core/data/moves';
 import { createFighter } from '../../src/core/rounds';
 import type { MoveProp } from '../../src/core/types';
 import { animationFor } from '../../src/render/animations';
+import { placketStations } from '../../src/render/garments';
 import { buildMoveProp } from '../../src/render/moveProps';
 import { createRig } from '../../src/render/rig';
+import { browRoll } from '../../src/render/rigHead';
 import { createMaterials } from '../../src/render/rigParts';
 import { createToonGradient } from '../../src/render/toon';
 
@@ -50,6 +52,31 @@ function inMove(id: string, moveId: string, frame: number) {
   const attack = { moveId, frame, hasHit: false, connected: false };
   return { ...createFighter(id, 800, 1), action: 'attack' as const, attack };
 }
+
+describe('faces and fronts', () => {
+  it.each([1, -1] as const)('slopes an angry brow down toward the nose on side %s', (side) => {
+    const roll = browRoll(side, 0.42);
+    const outerEndRise = side * Math.sin(roll);
+    expect(outerEndRise).toBeGreaterThan(0);
+  });
+
+  it.each(ROSTER)('seats every shirt button of %s on the front of its torso', (id) => {
+    const { visual } = getFighterDef(id);
+    const stations = placketStations(visual);
+    if (visual.worn.includes('teeShirt')) {
+      expect(stations).toEqual([]);
+      return;
+    }
+    expect(stations.length).toBeGreaterThan(0);
+    const halfDepth = (visual.torsoWidth / 100) * 0.5 * 0.82;
+    for (const { y, z } of stations) {
+      expect(z).toBeGreaterThan(halfDepth * 0.5);
+      expect(z).toBeLessThanOrEqual(halfDepth + 0.001);
+      expect(y).toBeLessThan(visual.torsoHeight / 100);
+      expect(y).toBeGreaterThan(0);
+    }
+  });
+});
 
 describe('move props', () => {
   it.each(USED_PROPS)('builds %s within its draw calls', (prop) => {

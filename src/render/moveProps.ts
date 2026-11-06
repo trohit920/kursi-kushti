@@ -10,12 +10,10 @@ import type { CostumeAnchors } from './costumes';
 import {
   type BuiltMoveProp,
   buildBench,
-  buildBigCamera,
   buildChair,
   buildCricketBat,
   buildGavel,
   buildLectern,
-  buildLongScarf,
   buildPhotoBook,
   buildPressMic,
   buildRoadSign,
@@ -23,6 +21,7 @@ import {
   buildWalkingStick,
   buildWhiteboard,
 } from './handProps';
+import { buildBigCamera, buildLongScarf } from './handPropsMoving';
 import { boxOf, capsuleOf, PartBuilder, type RigMaterials, sphereOf, taperOf } from './rigParts';
 
 const HALF = 0.5;

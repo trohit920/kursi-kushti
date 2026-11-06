@@ -1,6 +1,6 @@
 /**
- * Costumes: the worn props that give each fighter a silhouette (cape, shawl, blazer, backpack, file
- * stack, laptop, belt tools), and the showing and hiding of the move props built in moveProps.ts.
+ * Costumes: the worn props that give each fighter a silhouette (cape, shawl, blazer, file stack,
+ * laptop, belt tools), and the showing and hiding of the move props built in moveProps.ts.
  * Every prop is a neutral everyday object with no symbols, flags or text; static pieces merge into the
  * body parts they ride on.
  */
@@ -32,26 +32,6 @@ const FILE_STACK_Z = -0.08;
 const FILE_STACK_BASE_Y = 0.42;
 const TAPE_THICKNESS = 0.018;
 const TAPE_SHARE = 0.34;
-
-const BACKPACK_COLOR = 0x8a4b2d;
-const BACKPACK_POCKET_COLOR = 0x6f3b22;
-const BEDROLL_COLOR = 0x8c8fa8;
-const BACKPACK_WIDTH = 0.38;
-const BACKPACK_LENGTH = 0.42;
-const BACKPACK_DEPTH_SCALE = 0.86;
-const BACKPACK_BEHIND = 0.56;
-const BACKPACK_Y_SHARE = 0.74;
-const POCKET_RADIUS = 0.18;
-const POCKET_LENGTH = 0.1;
-const POCKET_DROP = 0.12;
-const POCKET_BEHIND = 0.3;
-const BEDROLL_RADIUS = 0.115;
-const BEDROLL_LENGTH = 0.58;
-const BEDROLL_RISE = 0.56;
-const STRAP_RADIUS = 0.025;
-const STRAP_LENGTH_SHARE = 0.72;
-const STRAP_X_SHARE = 0.52;
-const STRAP_FRONT_SHARE = 0.82;
 
 const BLAZER_WIDTH_SCALE = 1.95;
 const BLAZER_DEPTH_SCALE = 1.5;
@@ -155,37 +135,6 @@ function buildFileStack(materials: RigMaterials): THREE.Group {
     { position: [0, tall * HALF, TAPE_THICKNESS] },
   );
   return part.build(materials);
-}
-
-/** Adds a bulging backpack with a bedroll on top and straps over the chest, to the torso part. */
-function addBackpack(part: PartBuilder, body: BodySize): void {
-  const y = body.torsoHeight * BACKPACK_Y_SHARE;
-  const behind = -(body.torsoWidth * HALF + BACKPACK_BEHIND * HALF);
-  part.outlined(capsuleOf(BACKPACK_WIDTH, BACKPACK_LENGTH), BACKPACK_COLOR, {
-    position: [0, y, behind],
-    scale: [1, 1, BACKPACK_DEPTH_SCALE],
-  });
-  part.outlined(capsuleOf(POCKET_RADIUS, POCKET_LENGTH), BACKPACK_POCKET_COLOR, {
-    position: [0, y - POCKET_DROP, behind - POCKET_BEHIND],
-    scale: [1, 1, BACKPACK_DEPTH_SCALE],
-  });
-  part.outlined(capsuleOf(BEDROLL_RADIUS, BEDROLL_LENGTH), BEDROLL_COLOR, {
-    position: [0, y + BEDROLL_RISE, behind],
-    rotation: [0, 0, Math.PI * HALF],
-  });
-  for (const side of [1, -1]) {
-    part.lit(
-      new THREE.CapsuleGeometry(STRAP_RADIUS, body.torsoHeight * STRAP_LENGTH_SHARE),
-      BACKPACK_POCKET_COLOR,
-      {
-        position: [
-          side * body.torsoWidth * STRAP_X_SHARE * HALF,
-          body.torsoHeight * HALF,
-          body.torsoWidth * HALF * STRAP_FRONT_SHARE,
-        ],
-      },
-    );
-  }
 }
 
 /** Adds the wide padded shoulders, open front and lapels of a too-big blazer. */
@@ -321,7 +270,6 @@ function buildBeltMegaphone(body: BodySize, materials: RigMaterials): THREE.Grou
 
 /** Adds worn pieces that merge into the torso. */
 export function addTorsoWear(part: PartBuilder, visual: FighterVisual, body: BodySize): void {
-  if (wears(visual, 'backpack')) addBackpack(part, body);
   if (wears(visual, 'blazer')) addBlazer(part, visual, body);
   if (wears(visual, 'shawl')) addShawlTail(part, visual, body);
   addGarments(part, visual, body);
