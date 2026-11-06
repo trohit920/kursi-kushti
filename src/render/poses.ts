@@ -111,6 +111,82 @@ const KICK_STRIKE: JointAngles = {
   rightKnee: 0.04,
 };
 
+/** Special windup: both arms thrown overhead and the body bent back, like a speaker winding up. */
+const SPECIAL_WINDUP: JointAngles = {
+  ...GUARD,
+  bodyPitch: -0.2,
+  bodyTurn: 0.3,
+  spineBend: -0.4,
+  headPitch: -0.3,
+  leftShoulder: 2.95,
+  rightShoulder: 2.75,
+  leftArmSpread: 0.55,
+  rightArmSpread: 0.55,
+  leftElbow: 0.35,
+  rightElbow: 0.45,
+  leftHip: 0.55,
+  rightHip: -0.2,
+  leftKnee: 0.85,
+  rightKnee: 0.45,
+};
+
+/** Special release: both fists slammed forward and down with the whole body behind them. */
+const SPECIAL_STRIKE: JointAngles = {
+  ...GUARD,
+  bodyPitch: 0.38,
+  bodyTurn: 0.35,
+  spineBend: 0.6,
+  headPitch: -0.25,
+  leftShoulder: 1.55,
+  rightShoulder: 1.6,
+  leftArmSpread: 0.12,
+  rightArmSpread: 0.12,
+  leftElbow: 0.1,
+  rightElbow: 0.1,
+  leftHip: 0.9,
+  rightHip: -0.4,
+  leftKnee: 0.9,
+  rightKnee: 0.15,
+};
+
+/** Super windup: a deep crouch with arms flung wide and the head thrown back. */
+const SUPER_WINDUP: JointAngles = {
+  ...GUARD,
+  bodyPitch: -0.1,
+  bodyTurn: 0.1,
+  spineBend: -0.55,
+  headPitch: -0.55,
+  leftShoulder: 0.5,
+  rightShoulder: 0.5,
+  leftArmSpread: 1.7,
+  rightArmSpread: 1.7,
+  leftElbow: 0.25,
+  rightElbow: 0.25,
+  leftHip: 0.85,
+  rightHip: 0.45,
+  leftKnee: 1.55,
+  rightKnee: 1.35,
+};
+
+/** Super release: a leaping lunge with both arms driven forward and spread. */
+const SUPER_STRIKE: JointAngles = {
+  ...GUARD,
+  bodyPitch: 0.45,
+  bodyTurn: 0.3,
+  spineBend: 0.4,
+  headPitch: -0.35,
+  leftShoulder: 2.15,
+  rightShoulder: 2.15,
+  leftArmSpread: 0.75,
+  rightArmSpread: 0.75,
+  leftElbow: 0.1,
+  rightElbow: 0.1,
+  leftHip: 1.1,
+  rightHip: -0.55,
+  leftKnee: 0.4,
+  rightKnee: 0.1,
+};
+
 const JUMP_RISING: JointAngles = {
   ...GUARD,
   spineBend: 0.06,
@@ -315,14 +391,22 @@ function strikePose(
   return blendPose(strike, GUARD, (attack.frame - recoveryStart + 1) / move.recovery);
 }
 
-/** Attack pose; moves without their own key poses use the punch for now. */
+/** Key poses of an attack: where it winds up and where it strikes. */
+function keyPosesFor(move: MoveDef): { windup: JointAngles; strike: JointAngles } {
+  if (move.kind === 'special') return { windup: SPECIAL_WINDUP, strike: SPECIAL_STRIKE };
+  if (move.kind === 'super') return { windup: SUPER_WINDUP, strike: SUPER_STRIKE };
+  return move.id === 'kick'
+    ? { windup: KICK_WINDUP, strike: KICK_STRIKE }
+    : { windup: PUNCH_WINDUP, strike: PUNCH_STRIKE };
+}
+
+/** Attack pose: specials and supers get their own exaggerated poses; other moves use punch or kick. */
 function attackPose(fighter: FighterState): JointAngles {
   const attack = fighter.attack;
   if (attack === null) return GUARD;
   const move = getMove(attack.moveId);
-  return attack.moveId === 'kick'
-    ? strikePose(attack, move, KICK_WINDUP, KICK_STRIKE)
-    : strikePose(attack, move, PUNCH_WINDUP, PUNCH_STRIKE);
+  const { windup, strike } = keyPosesFor(move);
+  return strikePose(attack, move, windup, strike);
 }
 
 /** Recoil scaled by the stun left, with a fast head shake. */

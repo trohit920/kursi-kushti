@@ -5,6 +5,7 @@ import {
   frameCamera,
   interpolatePosition,
   smoothingFactor,
+  telegraphProgress,
   worldToSceneX,
   worldToSceneY,
 } from '../../src/render/viewMath';
@@ -103,5 +104,18 @@ describe('frameCamera', () => {
 
   it('looks above the ground so the floor sits low in the frame', () => {
     expect(frameCamera(500, 1100, WIDE).lookY).toBeGreaterThan(0);
+  });
+});
+
+describe('telegraphProgress', () => {
+  it.each([
+    [70, 100, 30, 0],
+    [85, 100, 30, 0.5],
+    [100, 100, 30, 1],
+    [120, 100, 30, 1],
+    [50, 100, 30, 0],
+    [10, 10, 0, 1],
+  ])('tick %f with active %f and startup %f gives %f', (tick, activeTick, startup, progress) => {
+    expect(telegraphProgress(tick, activeTick, startup)).toBeCloseTo(progress);
   });
 });

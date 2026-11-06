@@ -18,6 +18,12 @@ export type ScreenKeySlot =
   | 'faceBottom'
   | 'shoulder';
 
+/** Which meter keys are ready to use; they glow while true and stay dim otherwise. */
+export interface ReadyKeys {
+  special: boolean;
+  super: boolean;
+}
+
 /** One on-screen key: its code, large label, action, small caption and slot (CSS places it). */
 export interface ScreenKeyDef {
   code: string;
@@ -62,6 +68,9 @@ const SHIFT_CODE_PREFIX = 'Shift';
 const SHIFT_LABEL = 'Shift';
 const PRIMARY_MOUSE_BUTTON = 0;
 const DOWN_CLASS = 'down';
+const READY_CLASS = 'ready';
+const METER_KEY_CLASS = 'meter-key';
+const READY_SUFFIX = ', ready';
 const SINGLE_LETTER_LENGTH = 1;
 
 /** Short label for a key code: KeyJ gives J, ShiftLeft gives Shift, anything else is unchanged. */
@@ -85,6 +94,11 @@ export function screenKeyLayout(layout: KeyLayout): ScreenKeyDef[] {
   });
 }
 
+/** Accessible name of a key, such as "Punch, key J" or "Special, key L, ready". */
+function keyLabel(def: ScreenKeyDef, ready: boolean): string {
+  return `${def.caption}, key ${def.label}${ready ? READY_SUFFIX : ''}`;
+}
+
 /** Builds one key button; the accessible name reads like "Punch, key J". */
 function buildButton(def: ScreenKeyDef): HTMLButtonElement {
   const button = document.createElement('button');
@@ -93,7 +107,9 @@ function buildButton(def: ScreenKeyDef): HTMLButtonElement {
   button.tabIndex = -1;
   button.dataset.code = def.code;
   button.dataset.slot = def.slot;
-  button.setAttribute('aria-label', `${def.caption}, key ${def.label}`);
+  button.dataset.action = def.action;
+  button.setAttribute('aria-label', keyLabel(def, false));
+  if (def.action === 'special' || def.action === 'super') button.classList.add(METER_KEY_CLASS);
   const letter = document.createElement('span');
   letter.className = 'screen-key-letter';
   letter.textContent = def.label;
@@ -121,6 +137,8 @@ export class ScreenKeys {
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private readonly pointerCodes = new Map<number, string>();
   private readonly lastDown = new Map<string, boolean>();
+  private readonly defs = new Map<string, ScreenKeyDef>();
+  private readonly lastReady = new Map<string, boolean>();
   private shown = true;
 
   constructor(parent: HTMLElement, keyboard: KeyboardInput, layout: KeyLayout) {
@@ -145,8 +163,8 @@ export class ScreenKeys {
     });
   }
 
-  /** Shows or hides the keys and lights each one that is held, physically or on screen. */
-  update(visible: boolean): void {
+  /** Shows or hides the keys, lights each one held and makes ready meter keys glow. */
+  update(visible: boolean, ready: ReadyKeys = { special: false, super: false }): void {
     if (visible !== this.shown) {
       this.shown = visible;
       this.root.hidden = !visible;
@@ -159,6 +177,18 @@ export class ScreenKeys {
       this.lastDown.set(code, down);
       button.classList.toggle(DOWN_CLASS, down);
     }
+    for (const [code, button] of this.buttons) this.syncReady(code, button, ready);
+  }
+
+  /** Toggles the glow and the spoken state of a special or super key when readiness changes. */
+  private syncReady(code: string, button: HTMLButtonElement, ready: ReadyKeys): void {
+    const def = this.defs.get(code);
+    if (def === undefined || (def.action !== 'special' && def.action !== 'super')) return;
+    const isReady = ready[def.action];
+    if (this.lastReady.get(code) === isReady) return;
+    this.lastReady.set(code, isReady);
+    button.classList.toggle(READY_CLASS, isReady);
+    button.setAttribute('aria-label', keyLabel(def, isReady));
   }
 
   /** Builds a labelled group of buttons and wires their pointer events. */
@@ -173,6 +203,7 @@ export class ScreenKeys {
   private buildKey(def: ScreenKeyDef): HTMLButtonElement {
     const button = buildButton(def);
     this.buttons.set(def.code, button);
+    this.defs.set(def.code, def);
     this.wire(button, def.code);
     return button;
   }

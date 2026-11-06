@@ -14,6 +14,7 @@ function recordingGame(held: ReadonlySet<string> = new Set()) {
   const events: GameEvent[] = [];
   const synced: Array<{ state: MatchState; alpha: number }> = [];
   const hudStates: MatchState[] = [];
+  const hudEvents: GameEvent[] = [];
   const game = new Game({
     fighterIds: ['bhashan', 'dashboard'],
     seed: SEED,
@@ -22,10 +23,13 @@ function recordingGame(held: ReadonlySet<string> = new Set()) {
       consume: (batch) => events.push(...batch),
       sync: (state, alpha) => synced.push({ state, alpha }),
     },
-    hud: { update: (state) => hudStates.push(state) },
+    hud: {
+      update: (state) => hudStates.push(state),
+      consume: (batch) => hudEvents.push(...batch),
+    },
     readHeld: () => held,
   });
-  return { game, events, synced, hudStates };
+  return { game, events, synced, hudStates, hudEvents };
 }
 
 describe('Game', () => {
@@ -90,5 +94,13 @@ describe('Game', () => {
     const { game } = recordingGame();
     game.advance(MS_PER_SECOND);
     expect(game.getState().tick).toBe(MAX_STEPS_PER_FRAME);
+  });
+
+  it('hands the HUD the same events as the view, step by step', () => {
+    const { game, events, hudEvents } = recordingGame();
+    game.advance(ONE_STEP_MS);
+    for (let i = 0; i < INTRO_TICKS + 2; i++) game.advance(ONE_STEP_MS);
+    expect(events).toContainEqual({ type: 'roundStart' });
+    expect(hudEvents).toEqual(events);
   });
 });

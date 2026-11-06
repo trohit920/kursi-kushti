@@ -5,10 +5,13 @@
  */
 
 import * as THREE from 'three';
+import { SHIELD_HP } from '../core/constants';
 import type { FighterVisual, GameEvent, MatchState } from '../core/types';
 import { type Arena, createArena } from './arena';
+import { Fx, type ShakeOffset } from './fx';
 import { blendPose, fighterAtRest, type JointAngles, poseFor } from './poses';
 import { createRig, type FighterRig } from './rig';
+import { TelegraphView } from './telegraphView';
 import { disposeTree } from './toon';
 import {
   CAMERA_FOV_DEGREES,
@@ -38,6 +41,7 @@ const FACING_RATE = 0.3;
 /** Yaw of a fighter away from facing the camera, in radians: a three-quarter view. */
 const BASE_YAW = 0.95;
 const FLASH_TICKS = 9;
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const FLASH_STRENGTH = 0.42;
 
 const SHADOW_RADIUS = 0.85;
@@ -142,6 +146,9 @@ export class MatchView {
   private current: MatchState | null = null;
   private renderTime = 0;
   private frame: CameraFrame | null = null;
+  private readonly fx: Fx;
+  private readonly telegraphs: TelegraphView;
+  private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
 
   constructor(canvas: HTMLCanvasElement, visuals: readonly [FighterVisual, FighterVisual]) {
     this.renderer = createRenderer(canvas);
@@ -151,15 +158,22 @@ export class MatchView {
     this.scene.background = this.arena.background;
     this.scene.add(this.arena.group);
     this.slots = [createSlot(this.scene, visuals[0]), createSlot(this.scene, visuals[1])];
+    const reduceMotion = (): boolean => this.reducedMotion.matches;
+    this.fx = new Fx(this.scene, {
+      fighterPoint: (side) => ({ x: this.slots[side].worldX, y: 0 }),
+      flash: (side) => {
+        this.slots[side].flashTicksLeft = FLASH_TICKS;
+      },
+      reduceMotion,
+    });
+    this.telegraphs = new TelegraphView(this.scene, reduceMotion);
     this.resize();
     window.addEventListener('resize', this.onResize);
   }
 
-  /** Reacts to one step's events: hits flash the defender. */
+  /** Reacts to one step's events: hits, blocks and breaks spawn effects. */
   consume(events: readonly GameEvent[]): void {
-    for (const event of events) {
-      if (event.type === 'hit') this.slots[event.defender].flashTicksLeft = FLASH_TICKS;
-    }
+    this.fx.consume(events);
   }
 
   /** Draws the state; alpha is how far this frame sits between the previous and current ticks. */
@@ -167,8 +181,15 @@ export class MatchView {
     const elapsedTicks = this.trackState(state, alpha);
     const previous = this.previous ?? state;
     for (const side of FIGHTER_SIDES) this.syncFighter(side, previous, state, alpha, elapsedTicks);
+    this.telegraphs.sync(state.telegraphs, state.tick + alpha);
+    this.fx.update(Math.max(0, elapsedTicks));
     this.syncCamera(elapsedTicks);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Current camera shake offset in scene units, zero under reduced motion. */
+  shakeOffset(): ShakeOffset {
+    return this.fx.shakeOffset();
   }
 
   /** Releases all GPU resources and listeners. */
@@ -178,6 +199,8 @@ export class MatchView {
       slot.rig.dispose();
       disposeTree(slot.shadow);
     }
+    this.fx.dispose();
+    this.telegraphs.dispose();
     this.arena.dispose();
     this.renderer.dispose();
   }
@@ -236,6 +259,8 @@ export class MatchView {
 
     slot.flashTicksLeft = Math.max(0, slot.flashTicksLeft - elapsedTicks);
     slot.rig.setFlash((slot.flashTicksLeft / FLASH_TICKS) * FLASH_STRENGTH);
+    const shieldHp = after.action === 'ko' ? 0 : after.passive.shieldHp;
+    slot.rig.setShield(shieldHp / SHIELD_HP, state.tick);
 
     const lift = Math.min(1, sceneY / SHADOW_FADE_HEIGHT);
     const scale = lerp(1, SHADOW_MIN_SCALE, lift);
@@ -258,7 +283,12 @@ export class MatchView {
             lookY: lerp(this.frame.lookY, target.lookY, amount),
           };
     this.frame = frame;
-    this.camera.position.set(frame.centerX, frame.lookY + CAMERA_TILT_HEIGHT, frame.distance);
+    const shake = this.fx.shakeOffset();
+    this.camera.position.set(
+      frame.centerX + shake.x,
+      frame.lookY + CAMERA_TILT_HEIGHT + shake.y,
+      frame.distance,
+    );
     this.camera.lookAt(frame.centerX, frame.lookY, 0);
   }
 

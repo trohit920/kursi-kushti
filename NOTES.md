@@ -16,3 +16,13 @@
 - Core behaviour kept: pressing a move button locks out walking and jumping until recovery ends, and a step with both a walk and an attack press does not move.
 - Known limit: only KO'd fighters fall during roundEnd, per the ruling. A surviving fighter in the air at round end, or both at a timeout, stays frozen mid-air until the reset.
 - Next: Task 7 (meters and combo chains). Hit sparks and camera shake belong to Task 11, auto-pause to Task 19.
+
+## Task 11 checkpoint (render combat depth)
+- Shipped: ground telegraph bands (`telegraphView.ts`), pooled sparks, rings and camera shake (`fx.ts`, planned by pure `fxPlan.ts`), exaggerated special and super poses, Firewall Patch shield bubble on the rig, meter bars and passive text in the HUD, ready glow on the L and I on-screen keys, event callouts (move name, PERFECT!, GUARD BREAK!, N HIT COMBO), a Rematch arm delay, and a small two-card fighter pick overlay (Task 15 replaces it).
+- Pure and tested: `hudModel`, `eventCallouts`, `rematchGuard` (600 ms), `fxPlan`, `telegraphProgress`, special and super key poses, `fighterChoice` and `opponentFor`.
+- Telegraph look: dark floor tint, a fill that grows centre-out with the startup, bright border, and a light curtain with end posts that rise with the fill so the zone reads from the side camera. Gold is a super, hot magenta a special; the growing fill and rising curtain are the non-colour cue.
+- Reduced motion: no camera shake, no body flash, no telegraph pulse, CSS animations off. Particles and rings still show.
+- Dev only (`import.meta.env.DEV`): `window.__neta` gains `eventLog`, `setState` and `shake()`. `Game.debugReplaceState` is the only production-code addition for it.
+- Rematch fix: the button is disabled and unfocused for 600 ms after the end panel shows, and the click handler checks the same guard.
+- Known limits: the Hud event-callout timers use real time, so they keep running while the game is paused (no pause exists until Task 19). Special and super meter bars show only the player 1 key glow; hotseat player 2 keys do not exist yet.
+- Next: Task 12 onward.

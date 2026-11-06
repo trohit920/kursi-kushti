@@ -187,3 +187,32 @@ describe('poseFor specials and supers', () => {
     },
   );
 });
+
+describe('poseFor special and super key poses', () => {
+  it.each(['bhashan_special', 'bhashan_super'])(
+    'differs between startup and active frames of %s',
+    (moveId) => {
+      const move = getMove(moveId);
+      const startup = poseFor(attacking(moveId, move.startup - 1), TICK);
+      const active = poseFor(attacking(moveId, move.startup), TICK);
+      expect(startup).not.toEqual(active);
+    },
+  );
+
+  it('winds up differently for a special, a super and a plain punch', () => {
+    const special = getMove('bhashan_special');
+    const superMove = getMove('bhashan_super');
+    const specialWind = poseFor(attacking('bhashan_special', special.startup - 1), TICK);
+    const superWind = poseFor(attacking('bhashan_super', superMove.startup - 1), TICK);
+    const punchWind = poseFor(attacking('punch', PUNCH.startup - 1), TICK);
+    expect(specialWind).not.toEqual(superWind);
+    expect(specialWind).not.toEqual(punchWind);
+  });
+
+  it('raises the arms higher in a special windup than in a punch windup', () => {
+    const special = getMove('bhashan_special');
+    const windup = poseFor(attacking('bhashan_special', special.startup - 1), TICK);
+    const punch = poseFor(attacking('punch', PUNCH.startup - 1), TICK);
+    expect(windup.leftShoulder).toBeGreaterThan(punch.leftShoulder + 0.5);
+  });
+});

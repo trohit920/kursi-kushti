@@ -85,3 +85,9 @@ export function frameCamera(firstX: number, secondX: number, aspect: number): Ca
   const visibleHeight = 2 * distance * halfTangent;
   return { centerX, distance, lookY: visibleHeight * (HALF - GROUND_SCREEN_FRACTION) };
 }
+
+/** How full a ground warning is: 0 when the move starts, 1 from its first active tick on. */
+export function telegraphProgress(tick: number, activeTick: number, startup: number): number {
+  if (startup <= 0) return 1;
+  return Math.min(1, Math.max(0, (tick - (activeTick - startup)) / startup));
+}

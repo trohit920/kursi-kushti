@@ -27,6 +27,8 @@ export interface GameView {
 /** What the game needs from the HUD. */
 export interface GameHud {
   update(state: MatchState): void;
+  /** Receives the events of one simulation step, with the state after that step. */
+  consume(events: readonly GameEvent[], state: MatchState): void;
 }
 
 /** Everything a game is built from. */
@@ -71,6 +73,11 @@ export class Game {
     this.config.hud.update(this.state);
   }
 
+  /** Replaces the match state; for dev and test hooks only, never called by normal play. */
+  debugReplaceState(state: MatchState): void {
+    this.state = state;
+  }
+
   /** Starts a fresh match with the next seed. */
   rematch(): void {
     this.seed += 1;
@@ -104,5 +111,6 @@ export class Game {
     this.memory = decision.memory;
     this.state = stepMatch(this.state, [human, decision.input]);
     this.config.view.consume(this.state.events);
+    this.config.hud.consume(this.state.events, this.state);
   }
 }
