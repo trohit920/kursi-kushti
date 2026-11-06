@@ -1,12 +1,13 @@
 /**
  * Static move definitions: the basic attacks and each fighter's guard-breaking finishers.
- * Durations are in ticks and distances in world units; specials and supers arrive in Task 9.
+ * Each fighter also has a zone-based special and super. Durations are in ticks and distances in world units.
  */
 
 import type { MoveDef } from '../types';
 
 const PUNCH: MoveDef = {
   id: 'punch',
+  name: 'Punch',
   kind: 'light',
   startup: 5,
   active: 3,
@@ -22,6 +23,7 @@ const PUNCH: MoveDef = {
 
 const KICK: MoveDef = {
   id: 'kick',
+  name: 'Kick',
   kind: 'finisher',
   startup: 8,
   active: 4,
@@ -36,9 +38,10 @@ const KICK: MoveDef = {
 };
 
 /** Builds a guard-breaking finisher; every finisher shares the same tuning. */
-function finisher(id: string): MoveDef {
+function finisher(id: string, name: string): MoveDef {
   return {
     id,
+    name,
     kind: 'finisher',
     startup: 10,
     active: 4,
@@ -53,17 +56,58 @@ function finisher(id: string): MoveDef {
   };
 }
 
-const FINISHER_IDS = [
-  'bhashan_finisher_a',
-  'bhashan_finisher_b',
-  'dashboard_finisher_a',
-  'dashboard_finisher_b',
-] as const;
+const FINISHERS: ReadonlyArray<readonly [string, string]> = [
+  ['bhashan_finisher_a', 'Closing Speech'],
+  ['bhashan_finisher_b', 'Walkout'],
+  ['dashboard_finisher_a', 'Pie Chart'],
+  ['dashboard_finisher_b', 'Final Slide'],
+];
+
+/** Builds a special or super that lands on a floor zone fixed at the start of the move. */
+function zoneMove(
+  id: string,
+  name: string,
+  kind: 'special' | 'super',
+  tuning: Pick<MoveDef, 'startup' | 'active' | 'recovery' | 'damage' | 'hitstun' | 'blockstun'> &
+    Pick<MoveDef, 'knockback' | 'zone'>,
+): MoveDef {
+  return { id, name, kind, reach: 0, guardBreak: true, ...tuning };
+}
+
+const SPECIAL_TUNING = {
+  startup: 30,
+  active: 6,
+  recovery: 20,
+  damage: 120,
+  hitstun: 30,
+  blockstun: 20,
+  knockback: 16,
+  zone: { offset: 40, width: 300 },
+};
+
+const SUPER_TUNING = {
+  startup: 60,
+  active: 8,
+  recovery: 30,
+  damage: 300,
+  hitstun: 45,
+  blockstun: 30,
+  knockback: 24,
+  zone: { offset: -100, width: 700 },
+};
+
+const ZONE_MOVES: ReadonlyArray<MoveDef> = [
+  zoneMove('bhashan_special', 'Point of Order', 'special', SPECIAL_TUNING),
+  zoneMove('bhashan_super', 'Non-Stop Bhashan', 'super', SUPER_TUNING),
+  zoneMove('dashboard_special', 'White Paper', 'special', SPECIAL_TUNING),
+  zoneMove('dashboard_super', 'Live Dashboard', 'super', SUPER_TUNING),
+];
 
 const MOVES: Readonly<Record<string, MoveDef>> = {
   punch: PUNCH,
   kick: KICK,
-  ...Object.fromEntries(FINISHER_IDS.map((id) => [id, finisher(id)])),
+  ...Object.fromEntries(FINISHERS.map(([id, name]) => [id, finisher(id, name)])),
+  ...Object.fromEntries(ZONE_MOVES.map((move) => [move.id, move])),
 };
 
 /** Raised when a move id has no definition. */

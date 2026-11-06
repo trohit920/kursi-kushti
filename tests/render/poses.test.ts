@@ -173,3 +173,17 @@ describe('pelvisHeight', () => {
     expect(pelvisHeight(flat, THIGH, SHIN, FLAT_CLEARANCE)).toBe(FLAT_CLEARANCE);
   });
 });
+
+describe('poseFor specials and supers', () => {
+  it.each(['bhashan_special', 'bhashan_super'])(
+    'gives finite poses through every phase of %s',
+    (moveId) => {
+      const move = getMove(moveId);
+      const total = move.startup + move.active + move.recovery;
+      for (let frame = 0; frame < total; frame++) {
+        const pose = poseFor(attacking(moveId, frame), TICK);
+        for (const angle of Object.values(pose)) expect(Number.isFinite(angle)).toBe(true);
+      }
+    },
+  );
+});

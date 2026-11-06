@@ -140,6 +140,7 @@ function startNextRound(state: MatchState): void {
   state.phase = 'intro';
   state.phaseTicks = 0;
   state.roundTicksLeft = ROUND_TICKS;
+  state.telegraphs = [];
   resetFighters(state);
 }
 

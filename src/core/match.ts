@@ -11,6 +11,7 @@ import {
   resolveHits,
   startAttack,
   tickActionTimers,
+  tryStartZoneMove,
 } from './attacks';
 import { resetStaleCombos, tickChainWindow } from './combos';
 import { ROUND_TICKS, START_X } from './constants';
@@ -25,6 +26,7 @@ import {
   updateMovementAction,
 } from './physics';
 import { advanceIntro, advanceRoundEnd, checkRoundEnd, createFighter } from './rounds';
+import { pruneTelegraphs } from './telegraphs';
 import { type FighterState, type InputFrame, type MatchState, NO_INPUT } from './types';
 
 /** Match setup: fighter ids and the seed for the random generator. */
@@ -50,6 +52,7 @@ export function createMatch(config: MatchConfig): MatchState {
       createFighter(config.fighterIds[0], START_X[0], 1),
       createFighter(config.fighterIds[1], START_X[1], -1),
     ],
+    telegraphs: [],
     events: [],
   };
 }
@@ -70,12 +73,14 @@ function cloneMatch(state: MatchState): MatchState {
     ...state,
     roundWins: [state.roundWins[0], state.roundWins[1]],
     fighters: [cloneFighter(state.fighters[0]), cloneFighter(state.fighters[1])],
+    telegraphs: state.telegraphs.map((entry) => ({ ...entry })),
     events: [],
   };
 }
 
 /** Runs one fighter's timers, input handling and movement for the tick. */
-function stepFighter(fighter: FighterState, input: InputFrame): void {
+function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame): void {
+  const fighter = state.fighters[side];
   fighter.special = rechargedSpecial(fighter);
   tickActionTimers(fighter);
   tickChainWindow(fighter);
@@ -84,7 +89,7 @@ function stepFighter(fighter: FighterState, input: InputFrame): void {
   if (canAct(fighter)) {
     applyWalkInput(fighter, input);
     applyJumpInput(fighter, input);
-    startAttack(fighter, input);
+    if (!tryStartZoneMove(state, side, input)) startAttack(fighter, input);
   } else {
     fighter.velocityX = 0;
     chainCancel(fighter, input);
@@ -97,13 +102,12 @@ function stepFighter(fighter: FighterState, input: InputFrame): void {
 
 /** Runs one fight tick: movement, attacks, separation, hits, then the round-end check. */
 function stepFight(state: MatchState, inputs: [InputFrame, InputFrame]): void {
-  state.fighters.forEach((fighter, index) => {
-    stepFighter(fighter, inputs[index] ?? NO_INPUT);
-  });
+  for (const side of [0, 1] as const) stepFighter(state, side, inputs[side] ?? NO_INPUT);
   separateFighters(state.fighters);
   updateFacing(state.fighters);
   resetStaleCombos(state.fighters);
   resolveHits(state);
+  pruneTelegraphs(state);
   checkRoundEnd(state);
 }
 

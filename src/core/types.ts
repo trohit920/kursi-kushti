@@ -42,7 +42,7 @@ export type FighterAction =
   | 'guardBroken'
   | 'ko';
 
-/** Ground warning zone of a special or super; Task 9 fills in the zone logic. */
+/** Ground warning zone of a special or super: where on the floor the move will land. */
 export interface ZoneDef {
   /** Offset from the attacker centre along facing, in world units. */
   offset: number;
@@ -53,6 +53,8 @@ export interface ZoneDef {
 /** Static definition of one attack; durations are in ticks, distances in world units. */
 export interface MoveDef {
   id: string;
+  /** Comic display name shown to players. */
+  name: string;
   kind: 'light' | 'finisher' | 'special' | 'super';
   startup: number;
   active: number;
@@ -182,6 +184,20 @@ export interface FighterDef {
   visual: FighterVisual;
 }
 
+/** A ground warning: the floor span a special or super will hit, fixed when the move starts. */
+export interface Telegraph {
+  owner: 0 | 1;
+  moveId: string;
+  /** Left edge of the zone in world units, clipped to the arena. */
+  x0: number;
+  /** Right edge of the zone in world units, clipped to the arena. */
+  x1: number;
+  /** Absolute match tick of the first active frame. */
+  activeTick: number;
+  /** Absolute match tick after the last active frame; the warning is gone from this tick on. */
+  endTick: number;
+}
+
 /** Something that happened during a step, for audio and visual feedback; later tasks add members. */
 export type GameEvent =
   | { type: 'roundStart' }
@@ -209,7 +225,10 @@ export type GameEvent =
       y: number;
     }
   | { type: 'perfectBlock'; defender: 0 | 1 }
-  | { type: 'guardBreak'; defender: 0 | 1 };
+  | { type: 'guardBreak'; defender: 0 | 1 }
+  | { type: 'specialStart'; fighter: 0 | 1 }
+  | { type: 'superStart'; fighter: 0 | 1 }
+  | ({ type: 'telegraph' } & Telegraph);
 
 /** High-level stage of a match. */
 export type MatchPhase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
@@ -227,5 +246,7 @@ export interface MatchState {
   winner: 0 | 1 | null;
   isDraw: boolean;
   fighters: [FighterState, FighterState];
+  /** Ground warnings of specials and supers in progress. */
+  telegraphs: Telegraph[];
   events: GameEvent[];
 }

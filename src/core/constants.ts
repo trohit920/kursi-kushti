@@ -107,3 +107,6 @@ export const GUARD_BROKEN_TICKS = 40;
 
 /** A blocked hit pushes the defender back by the move knockback divided by this. */
 export const BLOCK_KNOCKBACK_DIVISOR = 2;
+
+/** A special or super zone only hits targets whose feet are below this height, in world units. */
+export const ZONE_MAX_HIT_Y = 120;
