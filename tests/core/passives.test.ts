@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHIELD_COOLDOWN_TICKS, SHIELD_HP } from '../../src/core/constants';
+import { SHIELD_COOLDOWN_TICKS, SHIELD_HP, SPECIAL_MAX, SUPER_MAX } from '../../src/core/constants';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { applyIncoming, outgoingDamage, tickPassive } from '../../src/core/passives';
 import { randomInt } from '../../src/core/rng';
@@ -199,6 +199,24 @@ describe('Firewall Patch in real play', () => {
     expect(state.fighters[1].passive.shieldHp).toBe(SHIELD_HP);
   });
 
+  it('lets 10 through when a 50 damage hit meets 40 shield left', () => {
+    const start = place(setup(versus));
+    const attacker = { ...start.fighters[0] };
+    attacker.passive = { ...attacker.passive, rollStacks: 5 };
+    const defender = { ...start.fighters[1] };
+    defender.passive = { ...defender.passive, shieldHp: 40 };
+    let state: MatchState = { ...start, fighters: [attacker, defender] };
+    const events: GameEvent[] = [];
+    for (let i = 0; i < SETTLE_TICKS; i++) {
+      state = stepMatch(state, [i === 0 ? PUNCH : NO_INPUT, NO_INPUT]);
+      events.push(...state.events);
+    }
+    expect(damages(events, 'hit')).toEqual([50]);
+    expect(state.fighters[1].health).toBe(state.fighters[1].maxHealth - 10);
+    expect(state.fighters[1].passive.shieldHp).toBe(0);
+    expect(events).toContainEqual({ type: 'passive', player: 1, passive: 'firewallPatch' });
+  });
+
   it('absorbs chip damage from a block', () => {
     const shielded = exchange(setup(['dashboard', 'bhashan']), 1, PARRY);
     const defender = shielded.state.fighters[0];
@@ -212,12 +230,21 @@ describe('mirror matches', () => {
   const CHOICES: InputFrame[] = [
     NO_INPUT,
     { ...NO_INPUT, right: true },
+    { ...NO_INPUT, left: true },
+    { ...NO_INPUT, jump: true },
+    { ...NO_INPUT, special: true },
+    { ...NO_INPUT, super: true },
     PUNCH,
     { ...NO_INPUT, kick: true },
     PARRY,
   ];
   const BLOCK_TICKS = 10;
   const BLOCKS = 120;
+  const REFILL_EVERY = 20;
+
+  function fullMeters(fighter: FighterState): FighterState {
+    return { ...fighter, special: SPECIAL_MAX, super: SUPER_MAX };
+  }
 
   function mirrored(input: InputFrame): InputFrame {
     return { ...input, left: input.right, right: input.left };
@@ -240,18 +267,28 @@ describe('mirror matches', () => {
       let state = skipIntro(createMatch({ fighterIds: [id, id], seed: SEED }));
       let rng = SEED;
       let hits = 0;
+      let zoneMoves = 0;
       for (let block = 0; block < BLOCKS; block++) {
+        if (block % REFILL_EVERY === 0) {
+          state = {
+            ...state,
+            fighters: [fullMeters(state.fighters[0]), fullMeters(state.fighters[1])],
+          };
+        }
         const draw = randomInt(rng, CHOICES.length);
         rng = draw.state;
         const input = CHOICES[draw.value] ?? NO_INPUT;
         for (let i = 0; i < BLOCK_TICKS; i++) {
           state = stepMatch(state, [input, mirrored(input)]);
           hits += state.events.filter((event) => event.type === 'hit').length;
+          zoneMoves += state.events.filter(
+            (event) => event.type === 'specialStart' || event.type === 'superStart',
+          ).length;
         }
       }
       expect(hits).toBeGreaterThan(0);
-      const serialised = (fighter: FighterState): unknown => JSON.parse(JSON.stringify(fighter));
-      expect(serialised(state.fighters[0])).toEqual(serialised(mirrorFighter(state.fighters[1])));
+      expect(zoneMoves).toBeGreaterThan(0);
+      expect(state.fighters[0]).toEqual(mirrorFighter(state.fighters[1]));
     },
   );
 });

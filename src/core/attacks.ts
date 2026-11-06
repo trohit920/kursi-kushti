@@ -164,7 +164,8 @@ export function applyKnockback(fighter: FighterState): void {
   fighter.x = Math.min(MAX_X, Math.max(MIN_X, target));
   const hitWall = fighter.x !== target;
   const decayed = Math.max(0, Math.abs(fighter.knockbackX) - KNOCKBACK_DECAY);
-  fighter.knockbackX = hitWall ? 0 : Math.sign(fighter.knockbackX) * decayed;
+  const stops = hitWall || decayed === 0;
+  fighter.knockbackX = stops ? 0 : Math.sign(fighter.knockbackX) * decayed;
 }
 
 /** True when the attack is in its active frames and has not yet hit. */
