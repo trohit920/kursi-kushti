@@ -8,7 +8,7 @@ const NAMES: [string, string] = ['Red', 'Blue'];
 
 /** Builds a match with phase and field overrides. */
 function matchWith(overrides: Partial<MatchState>): MatchState {
-  return { ...createMatch({ fighterIds: ['a', 'b'], seed: 1 }), ...overrides };
+  return { ...createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: 1 }), ...overrides };
 }
 
 /** Builds a round-end match with the given fighters KO'd. */

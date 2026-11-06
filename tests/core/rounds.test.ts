@@ -19,7 +19,7 @@ const HIGHER_HEALTH = 600;
 const LOWER_HEALTH = 300;
 const AIRBORNE_Y = 150;
 
-const fresh = () => createMatch({ fighterIds: ['a', 'b'], seed: SEED });
+const fresh = () => createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED });
 const fighting = () => skipIntro(fresh());
 
 /** Steps through one tick that ends the round with the given winner. */
@@ -220,5 +220,53 @@ describe('round-end freeze', () => {
     const ended = finishRoundWith(fighting(), 0);
     const later = run(ended, [RIGHT, RIGHT], ARBITRARY_TICKS);
     expect(later.fighters).toEqual(ended.fighters);
+  });
+});
+
+describe('round end physics', () => {
+  const DRIFT_SPEED = 6;
+  const KNOCKBACK_START = 6;
+  const KNOCKBACK_TOTAL = 21;
+
+  /** Ends the round on timeout with both fighters airborne and fighter 0 drifting sideways. */
+  function timeoutInAir(): MatchState {
+    const start = fighting();
+    start.roundTicksLeft = 1;
+    for (const fighter of start.fighters) {
+      fighter.y = AIRBORNE_Y;
+      fighter.grounded = false;
+      fighter.action = 'jump';
+    }
+    start.fighters[0].velocityX = DRIFT_SPEED;
+    return stepMatch(start, IDLE);
+  }
+
+  it('lets every airborne fighter fall until landing, survivor or not', () => {
+    const ended = timeoutInAir();
+    expect(ended.phase).toBe('roundEnd');
+    const landed = run(ended, IDLE, ROUND_END_TICKS - 1);
+    for (const fighter of landed.fighters) {
+      expect(fighter.y).toBe(0);
+      expect(fighter.grounded).toBe(true);
+      expect(fighter.velocityY).toBe(0);
+    }
+    expect(landed.fighters[0].action).toBe('idle');
+  });
+
+  it('holds horizontal velocity at zero during round end', () => {
+    const ended = timeoutInAir();
+    const landed = run(ended, IDLE, ROUND_END_TICKS - 1);
+    expect(landed.fighters[0].velocityX).toBe(0);
+    expect(landed.fighters[0].x).toBe(ended.fighters[0].x);
+  });
+
+  it('lets knockback of a KOd fighter decay and stop', () => {
+    const start = fighting();
+    start.fighters[1].health = 0;
+    const ended = stepMatch(start, IDLE);
+    ended.fighters[1].knockbackX = KNOCKBACK_START;
+    const settled = run(ended, IDLE, ROUND_END_TICKS - 1);
+    expect(settled.fighters[1].knockbackX).toBe(0);
+    expect(settled.fighters[1].x).toBe(ended.fighters[1].x + KNOCKBACK_TOTAL);
   });
 });

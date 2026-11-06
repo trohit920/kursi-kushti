@@ -17,7 +17,7 @@ const AIR_ATTACKER_Y = 50;
 
 /** Builds a match with the two fighters placed at the given x positions. */
 function placed(x0: number, x1: number): MatchState {
-  const base = skipIntro(createMatch({ fighterIds: ['a', 'b'], seed: SEED }));
+  const base = skipIntro(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
   base.fighters[0].x = x0;
   base.fighters[1].x = x1;
   return base;

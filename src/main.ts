@@ -6,14 +6,17 @@
 import './ui/styles.css';
 import type { WebGLRenderer } from 'three';
 import { Game } from './app/game';
+import { getFighterDef } from './core/data/fighters';
 import type { MatchState } from './core/types';
 import { KeyboardInput } from './input/keyboard';
 import { MatchView, WebGlUnavailableError } from './render/matchView';
-import { visualFor } from './render/rig';
 import { Hud } from './ui/hud';
 
-const FIGHTER_IDS: [string, string] = ['bhashan-bhaiya', 'dr-dashboard'];
-const FIGHTER_NAMES: readonly [string, string] = ['Bhashan Bhaiya', 'Dr. Dashboard'];
+const FIGHTER_IDS: [string, string] = ['bhashan', 'dashboard'];
+const FIGHTER_NAMES: readonly [string, string] = [
+  getFighterDef(FIGHTER_IDS[0]).name,
+  getFighterDef(FIGHTER_IDS[1]).name,
+];
 const FIRST_MATCH_SEED = 42;
 const WEBGL_MESSAGE =
   'Neta Brawls needs WebGL. Please enable hardware acceleration or try another browser.';
@@ -55,8 +58,8 @@ function showWebGlMessage(): void {
 function createViewOrExplain(): MatchView | null {
   try {
     return new MatchView(requireElement<HTMLCanvasElement>('#stage'), [
-      visualFor(FIGHTER_IDS[0]),
-      visualFor(FIGHTER_IDS[1]),
+      getFighterDef(FIGHTER_IDS[0]).visual,
+      getFighterDef(FIGHTER_IDS[1]).visual,
     ]);
   } catch (error) {
     if (!(error instanceof WebGlUnavailableError)) throw error;

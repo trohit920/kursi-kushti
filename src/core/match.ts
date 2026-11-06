@@ -7,11 +7,14 @@ import {
   advanceAttack,
   applyKnockback,
   canAct,
+  chainCancel,
   resolveHits,
   startAttack,
   tickActionTimers,
 } from './attacks';
+import { resetStaleCombos, tickChainWindow } from './combos';
 import { ROUND_TICKS, START_X } from './constants';
+import { rechargedSpecial } from './meters';
 import {
   applyJumpInput,
   applyWalkInput,
@@ -55,6 +58,7 @@ function cloneFighter(fighter: FighterState): FighterState {
   return {
     ...fighter,
     previousInput: { ...fighter.previousInput },
+    chain: [...fighter.chain],
     attack: fighter.attack === null ? null : { ...fighter.attack },
   };
 }
@@ -71,7 +75,9 @@ function cloneMatch(state: MatchState): MatchState {
 
 /** Runs one fighter's timers, input handling and movement for the tick. */
 function stepFighter(fighter: FighterState, input: InputFrame): void {
+  fighter.special = rechargedSpecial(fighter);
   tickActionTimers(fighter);
+  tickChainWindow(fighter);
   advanceAttack(fighter);
   if (canAct(fighter)) {
     applyWalkInput(fighter, input);
@@ -79,6 +85,7 @@ function stepFighter(fighter: FighterState, input: InputFrame): void {
     startAttack(fighter, input);
   } else {
     fighter.velocityX = 0;
+    chainCancel(fighter, input);
   }
   integrate(fighter);
   applyKnockback(fighter);
@@ -93,6 +100,7 @@ function stepFight(state: MatchState, inputs: [InputFrame, InputFrame]): void {
   });
   separateFighters(state.fighters);
   updateFacing(state.fighters);
+  resetStaleCombos(state.fighters);
   resolveHits(state);
   checkRoundEnd(state);
 }

@@ -12,7 +12,7 @@ const RIGHT: InputFrame = { ...NO_INPUT, right: true };
 const LEFT: InputFrame = { ...NO_INPUT, left: true };
 const BOTH: InputFrame = { ...NO_INPUT, left: true, right: true };
 const JUMP: InputFrame = { ...NO_INPUT, jump: true };
-const fresh = () => skipIntro(createMatch({ fighterIds: ['a', 'b'], seed: SEED }));
+const fresh = () => skipIntro(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
 
 describe('movement', () => {
   it('walks right at WALK_SPEED per tick', () => {
@@ -95,7 +95,7 @@ describe('collision', () => {
 
 describe('purity', () => {
   it('steps a deep-frozen state and equals its JSON round-trip', () => {
-    const frozen = deepFreeze(createMatch({ fighterIds: ['a', 'b'], seed: SEED }));
+    const frozen = deepFreeze(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
     const next = stepMatch(frozen, [RIGHT, LEFT]);
     expect(next).toEqual(JSON.parse(JSON.stringify(next)));
     expect(frozen.tick).toBe(0);

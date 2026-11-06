@@ -55,61 +55,6 @@ const BELT_RADIUS_SCALE = 1.03;
 const COLLAR_RADIUS = 0.17;
 const COLLAR_TUBE = 0.05;
 
-/** Fixed looks for the two first-playable fighters until Task 7 adds the fighter data. */
-const PLACEHOLDER_VISUALS: Readonly<Record<string, FighterVisual>> = {
-  'bhashan-bhaiya': {
-    torsoWidth: 66,
-    torsoHeight: 56,
-    armLength: 58,
-    legLength: 54,
-    limbRadius: 11,
-    headScalePct: 100,
-    palette: {
-      skin: 0xc98d5f,
-      hair: 0x241a22,
-      shirt: 0xf26d4f,
-      vest: 0x2c2f6e,
-      trousers: 0x6a568f,
-      shoes: 0x241a22,
-    },
-    moustache: true,
-    spectacles: false,
-  },
-  'dr-dashboard': {
-    torsoWidth: 52,
-    torsoHeight: 60,
-    armLength: 60,
-    legLength: 60,
-    limbRadius: 9,
-    headScalePct: 94,
-    palette: {
-      skin: 0xa8734a,
-      hair: 0x37303d,
-      shirt: 0x5bc4ff,
-      vest: 0xb22e7f,
-      trousers: 0x6d7388,
-      shoes: 0x3b2a22,
-    },
-    moustache: false,
-    spectacles: true,
-  },
-};
-
-/** Raised when a fighter id has no visual. */
-export class MissingVisualError extends Error {
-  constructor(fighterId: string) {
-    super(`No visual for fighter: ${fighterId}`);
-    this.name = 'MissingVisualError';
-  }
-}
-
-/** Looks up the placeholder visual for a fighter id. */
-export function visualFor(fighterId: string): FighterVisual {
-  const visual = PLACEHOLDER_VISUALS[fighterId];
-  if (visual === undefined) throw new MissingVisualError(fighterId);
-  return visual;
-}
-
 /** A renderable fighter whose joints follow a pose. */
 export interface FighterRig {
   root: THREE.Group;

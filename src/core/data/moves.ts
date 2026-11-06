@@ -1,6 +1,6 @@
 /**
- * Static move definitions for the basic attacks. Durations are in ticks and distances in world
- * units; zones stay null until Task 9 adds specials and supers.
+ * Static move definitions: the basic attacks and each fighter's guard-breaking finishers.
+ * Durations are in ticks and distances in world units; specials and supers arrive in Task 9.
  */
 
 import type { MoveDef } from '../types';
@@ -35,7 +35,36 @@ const KICK: MoveDef = {
   zone: null,
 };
 
-const MOVES: Readonly<Record<string, MoveDef>> = { punch: PUNCH, kick: KICK };
+/** Builds a guard-breaking finisher; every finisher shares the same tuning. */
+function finisher(id: string): MoveDef {
+  return {
+    id,
+    kind: 'finisher',
+    startup: 10,
+    active: 4,
+    recovery: 16,
+    damage: 110,
+    hitstun: 30,
+    blockstun: 20,
+    reach: 140,
+    knockback: 18,
+    guardBreak: true,
+    zone: null,
+  };
+}
+
+const FINISHER_IDS = [
+  'bhashan_finisher_a',
+  'bhashan_finisher_b',
+  'dashboard_finisher_a',
+  'dashboard_finisher_b',
+] as const;
+
+const MOVES: Readonly<Record<string, MoveDef>> = {
+  punch: PUNCH,
+  kick: KICK,
+  ...Object.fromEntries(FINISHER_IDS.map((id) => [id, finisher(id)])),
+};
 
 /** Raised when a move id has no definition. */
 export class UnknownMoveError extends Error {

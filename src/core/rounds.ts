@@ -3,16 +3,17 @@
  * and fighter reset between rounds. All functions mutate the already-cloned match they receive.
  */
 
+import { applyKnockback } from './attacks';
 import {
   INTRO_TICKS,
-  MAX_HEALTH,
   MAX_ROUNDS,
   ROUND_END_TICKS,
   ROUND_TICKS,
   ROUNDS_TO_WIN,
   START_X,
 } from './constants';
-import { integrate } from './physics';
+import { getFighterDef } from './data/fighters';
+import { integrate, updateMovementAction } from './physics';
 import { type FighterState, type MatchState, NO_INPUT } from './types';
 
 /** Index of a fighter in the match. */
@@ -20,6 +21,7 @@ type Side = 0 | 1;
 
 /** Builds a fighter standing at x, facing the given direction, at full health. */
 export function createFighter(id: string, x: number, facing: 1 | -1): FighterState {
+  const def = getFighterDef(id);
   return {
     id,
     x,
@@ -29,20 +31,27 @@ export function createFighter(id: string, x: number, facing: 1 | -1): FighterSta
     knockbackX: 0,
     facing,
     grounded: true,
-    health: MAX_HEALTH,
-    maxHealth: MAX_HEALTH,
+    health: def.maxHealth,
+    maxHealth: def.maxHealth,
     action: 'idle',
     actionTicks: 0,
     attack: null,
     previousInput: { ...NO_INPUT },
+    special: 0,
+    super: 0,
+    chain: [],
+    chainTicksLeft: 0,
+    bufferedButton: null,
+    comboHits: 0,
   };
 }
 
-/** Puts both fighters back at their start positions with full health; round wins are kept. */
+/** Resets both fighters to their start positions and full health; special restarts, super stays. */
 function resetFighters(state: MatchState): void {
+  const [first, second] = state.fighters;
   state.fighters = [
-    createFighter(state.fighters[0].id, START_X[0], 1),
-    createFighter(state.fighters[1].id, START_X[1], -1),
+    { ...createFighter(first.id, START_X[0], 1), super: first.super },
+    { ...createFighter(second.id, START_X[1], -1), super: second.super },
   ];
 }
 
@@ -131,16 +140,19 @@ function startNextRound(state: MatchState): void {
   resetFighters(state);
 }
 
-/** Keeps gravity running on KO'd fighters still in the air; everyone else stays frozen. */
-function settleKnockedOut(state: MatchState): void {
+/** During round end every fighter stops walking, falls until landing, and knockback decays out. */
+function settleFighters(state: MatchState): void {
   for (const fighter of state.fighters) {
-    if (fighter.action === 'ko' && !fighter.grounded) integrate(fighter);
+    fighter.velocityX = 0;
+    if (!fighter.grounded) integrate(fighter);
+    applyKnockback(fighter);
+    updateMovementAction(fighter);
   }
 }
 
 /** Counts the round-end pause down, then ends the match or starts the next round. */
 export function advanceRoundEnd(state: MatchState): void {
-  settleKnockedOut(state);
+  settleFighters(state);
   state.phaseTicks += 1;
   if (state.phaseTicks < ROUND_END_TICKS) return;
   if (isMatchOver(state)) endMatch(state);

@@ -6,7 +6,7 @@ import { createMatch, stepMatch } from '../../src/core/match';
 import type { GameEvent, InputFrame, MatchState } from '../../src/core/types';
 import { deepFreeze, skipIntro } from './helpers';
 
-const IDS: [string, string] = ['a', 'b'];
+const IDS: [string, string] = ['bhashan', 'dashboard'];
 const ALWAYS_ATTACK: DifficultyParams = { ...DIFFICULTIES.cm, attackPct: 100 };
 const TICK_BUDGET = MAX_ROUNDS * (INTRO_TICKS + ROUND_TICKS + ROUND_END_TICKS);
 

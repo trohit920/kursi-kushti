@@ -15,7 +15,7 @@ function recordingGame(held: ReadonlySet<string> = new Set()) {
   const synced: Array<{ state: MatchState; alpha: number }> = [];
   const hudStates: MatchState[] = [];
   const game = new Game({
-    fighterIds: ['a', 'b'],
+    fighterIds: ['bhashan', 'dashboard'],
     seed: SEED,
     difficulty: 'mla',
     view: {

@@ -27,6 +27,9 @@ export const NO_INPUT: InputFrame = {
   parry: false,
 };
 
+/** A button that starts an attack; the other buttons are handled by later tasks. */
+export type AttackButton = 'punch' | 'kick';
+
 /** What a fighter is currently doing. */
 export type FighterAction =
   | 'idle'
@@ -71,6 +74,23 @@ export interface ActiveAttack {
   connected: boolean;
 }
 
+/** A tuned signature sequence: three buttons whose third hit becomes a finisher. */
+export interface SignatureCombo {
+  sequence: [AttackButton, AttackButton, AttackButton];
+  finisherMoveId: string;
+}
+
+/** Every passive ability in the roster; Task 10 gives them behaviour. */
+export type PassiveId =
+  | 'onARoll'
+  | 'firewallPatch'
+  | 'thickSkin'
+  | 'familySeat'
+  | 'homeTurf'
+  | 'redTape'
+  | 'hostelHustle'
+  | 'retake';
+
 /** Full simulation state of one fighter. */
 export interface FighterState {
   id: string;
@@ -87,6 +107,18 @@ export interface FighterState {
   actionTicks: number;
   attack: ActiveAttack | null;
   previousInput: InputFrame;
+  /** Special meter, 0 to SPECIAL_MAX; refills over time and resets each round. */
+  special: number;
+  /** Super meter, 0 to SUPER_MAX; fills from damage dealt and taken and carries over rounds. */
+  super: number;
+  /** Buttons of the attacks started in the current chain, oldest first. */
+  chain: AttackButton[];
+  /** Idle ticks left before the chain is dropped; counts down only while not attacking. */
+  chainTicksLeft: number;
+  /** A press made during a connected attack, waiting for the attack to allow a cancel. */
+  bufferedButton: AttackButton | null;
+  /** Hits landed on the opponent since they were last free of hitstun. */
+  comboHits: number;
 }
 
 /** Colours of a fighter's model, as 0xRRGGBB numbers. */
@@ -118,6 +150,23 @@ export interface FighterVisual {
   palette: FighterPalette;
   moustache: boolean;
   spectacles: boolean;
+}
+
+/** Static definition of one fighter: tuning, signature moves and model look. */
+export interface FighterDef {
+  id: string;
+  name: string;
+  archetype: string;
+  passive: PassiveId;
+  maxHealth: number;
+  /** Walking speed in world units per tick. */
+  walkSpeed: number;
+  /** Special meter gained per fight tick. */
+  specialRecharge: number;
+  combos: [SignatureCombo, SignatureCombo];
+  specialMoveId: string;
+  superMoveId: string;
+  visual: FighterVisual;
 }
 
 /** Something that happened during a step, for audio and visual feedback; later tasks add members. */

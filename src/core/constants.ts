@@ -47,3 +47,21 @@ export const ROUNDS_TO_WIN = 2;
 
 /** Maximum number of rounds played in a match. */
 export const MAX_ROUNDS = 5;
+
+/** Special meter value at which a special is ready. */
+export const SPECIAL_MAX = 1200;
+
+/** Default special meter gained per fight tick when a fighter does not set its own. */
+export const DEFAULT_SPECIAL_RECHARGE = 2;
+
+/** Super meter value at which a super is ready. */
+export const SUPER_MAX = 1000;
+
+/** Idle ticks after a connected hit before the chain is dropped. */
+export const CHAIN_WINDOW_TICKS = 20;
+
+/** Hits in a full chain; the last one may be a finisher. */
+export const CHAIN_LENGTH = 3;
+
+/** Damage taken is divided by this to get the super meter it fills. */
+export const SUPER_GAIN_DIVISOR_TAKEN = 2;

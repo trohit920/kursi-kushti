@@ -4,9 +4,12 @@
  * depend on player index.
  */
 
-import { ARENA_WIDTH, FIGHTER_HALF_WIDTH, FIGHTER_HEIGHT } from './constants';
+import { clearChain, openChainWindow, resolveChainMove } from './combos';
+import { ARENA_WIDTH, CHAIN_LENGTH, FIGHTER_HALF_WIDTH, FIGHTER_HEIGHT } from './constants';
+import { getFighterDef } from './data/fighters';
 import { getMove } from './data/moves';
-import type { FighterState, InputFrame, MatchState, MoveDef } from './types';
+import { gainSuper } from './meters';
+import type { AttackButton, FighterState, InputFrame, MatchState, MoveDef } from './types';
 
 /** Lowest point of an attack hitbox above the attacker's feet, in world units. */
 const HITBOX_BOTTOM = 60;
@@ -41,35 +44,61 @@ export function tickActionTimers(fighter: FighterState): void {
   }
 }
 
-/** Advances an attack by one tick and clears it, freeing the fighter, once recovery ends. */
+/**
+ * Advances an attack by one tick and clears it, freeing the fighter, once recovery ends. A whiffed
+ * attack or a finished chain drops the chain; a connected one leaves it open for the next hit.
+ */
 export function advanceAttack(fighter: FighterState): void {
   const attack = fighter.attack;
   if (attack === null) return;
   attack.frame += 1;
   const move = getMove(attack.moveId);
-  if (attack.frame >= move.startup + move.active + move.recovery) {
-    fighter.attack = null;
-    fighter.action = 'idle';
-  }
+  if (attack.frame < move.startup + move.active + move.recovery) return;
+  fighter.attack = null;
+  fighter.action = 'idle';
+  fighter.bufferedButton = null;
+  if (!attack.connected || fighter.chain.length >= CHAIN_LENGTH) clearChain(fighter);
 }
 
-/** Returns the move whose button was freshly pressed this tick, punch before kick. */
-function pressedMove(fighter: FighterState, input: InputFrame): MoveDef | null {
+/** Returns the button freshly pressed this tick, punch before kick. */
+function pressedButton(fighter: FighterState, input: InputFrame): AttackButton | null {
   const previous = fighter.previousInput;
-  if (input.punch && !previous.punch) return getMove('punch');
-  if (input.kick && !previous.kick) return getMove('kick');
+  if (input.punch && !previous.punch) return 'punch';
+  if (input.kick && !previous.kick) return 'kick';
   return null;
+}
+
+/** Starts the attack a button becomes given the current chain, and adds it to the chain. */
+function beginAttack(fighter: FighterState, button: AttackButton): void {
+  const moveId = resolveChainMove(getFighterDef(fighter.id), fighter.chain, button);
+  fighter.chain = [...fighter.chain, button];
+  fighter.bufferedButton = null;
+  fighter.attack = { moveId, frame: 0, hasHit: false, connected: false };
+  fighter.action = 'attack';
+  fighter.actionTicks = 0;
+  fighter.velocityX = 0;
 }
 
 /** Starts an attack on a rising-edge button press; ground and air attacks are both allowed. */
 export function startAttack(fighter: FighterState, input: InputFrame): void {
   if (!canAct(fighter)) return;
-  const move = pressedMove(fighter, input);
-  if (move === null) return;
-  fighter.attack = { moveId: move.id, frame: 0, hasHit: false, connected: false };
-  fighter.action = 'attack';
-  fighter.actionTicks = 0;
-  fighter.velocityX = 0;
+  const button = pressedButton(fighter, input);
+  if (button !== null) beginAttack(fighter, button);
+}
+
+/**
+ * Buffers a press made while a connected attack is active or recovering, and starts it on the
+ * first recovery frame (or at once if already recovering). Whiffs and finishers never cancel.
+ */
+export function chainCancel(fighter: FighterState, input: InputFrame): void {
+  const attack = fighter.attack;
+  if (attack === null || !attack.connected || fighter.chain.length >= CHAIN_LENGTH) return;
+  const move = getMove(attack.moveId);
+  if (attack.frame < move.startup) return;
+  fighter.bufferedButton = pressedButton(fighter, input) ?? fighter.bufferedButton;
+  if (fighter.bufferedButton !== null && attack.frame >= move.startup + move.active) {
+    beginAttack(fighter, fighter.bufferedButton);
+  }
 }
 
 /** Applies knockback to x with wall clamping, then decays it by one toward zero. */
@@ -121,10 +150,15 @@ function applyHit(state: MatchState, hit: Hit): void {
   const defender = state.fighters[hit.defender];
   const attacker = state.fighters[hit.attacker];
   const { move } = hit;
-  defender.health = Math.max(0, defender.health - move.damage);
+  const dealt = Math.min(defender.health, move.damage);
+  defender.health -= dealt;
+  attacker.super = gainSuper(attacker, dealt, 0);
+  defender.super = gainSuper(defender, 0, dealt);
+  attacker.comboHits += 1;
   defender.action = 'hitstun';
   defender.actionTicks = move.hitstun;
   defender.attack = null;
+  clearChain(defender);
   defender.knockbackX = attacker.facing * move.knockback;
   state.events.push({
     type: 'hit',
@@ -146,6 +180,7 @@ export function resolveHits(state: MatchState): void {
     if (attack !== null) {
       attack.hasHit = true;
       attack.connected = true;
+      openChainWindow(state.fighters[hit.attacker]);
     }
   }
   for (const hit of hits) applyHit(state, hit);

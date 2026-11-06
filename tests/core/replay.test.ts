@@ -44,7 +44,7 @@ function gameplayProjection(state: MatchState): unknown {
 
 /** Plays the scripted match and returns the state after every tick. */
 function playScript(): MatchState[] {
-  const states: MatchState[] = [createMatch({ fighterIds: ['a', 'b'], seed: SEED })];
+  const states: MatchState[] = [createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED })];
   for (let tick = 0; tick < SCRIPT_TICKS; tick++) {
     const inputs: [InputFrame, InputFrame] = [scriptedInput(tick, 0), scriptedInput(tick, 3)];
     states.push(stepMatch(states[tick] as MatchState, inputs));

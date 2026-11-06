@@ -3,7 +3,8 @@
  * The caller passes copies, so the match input state is never touched.
  */
 
-import { ARENA_WIDTH, FIGHTER_HALF_WIDTH, GRAVITY, JUMP_VELOCITY, WALK_SPEED } from './constants';
+import { ARENA_WIDTH, FIGHTER_HALF_WIDTH, GRAVITY, JUMP_VELOCITY } from './constants';
+import { getFighterDef } from './data/fighters';
 import type { FighterState, InputFrame } from './types';
 
 const MIN_X = FIGHTER_HALF_WIDTH;
@@ -13,7 +14,8 @@ const HALF_DIVISOR = 2;
 
 /** Sets horizontal velocity from left/right input; opposite directions cancel. */
 export function applyWalkInput(fighter: FighterState, input: InputFrame): void {
-  fighter.velocityX = (Number(input.right) - Number(input.left)) * WALK_SPEED;
+  fighter.velocityX =
+    (Number(input.right) - Number(input.left)) * getFighterDef(fighter.id).walkSpeed;
 }
 
 /** Starts a jump on a fresh jump press while grounded. */
