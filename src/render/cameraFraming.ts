@@ -10,6 +10,7 @@
 
 import { ARENA_DEPTH, ARENA_WIDTH } from '../core/constants';
 import type { Telegraph } from '../core/types';
+import { joystickSizePx } from './controlSizes';
 import {
   CAMERA_FOV_DEGREES,
   lerp,
@@ -397,8 +398,16 @@ function keySizePx(width: number, height: number): number {
   );
 }
 
-/** How much of a screen must stay clear of fighters: the HUD band, and the on-screen keys if any. */
-export function safeFrameFor(width: number, height: number, hasScreenKeys: boolean): SafeFrame {
+/**
+ * How much of a screen must stay clear of fighters: the HUD band, and the on-screen keys if any. On
+ * touch the left side holds the joystick instead of a D-pad, so it is cleared by the joystick's size.
+ */
+export function safeFrameFor(
+  width: number,
+  height: number,
+  hasScreenKeys: boolean,
+  touch = false,
+): SafeFrame {
   const top = Math.min(HUD_BAND_MAX_SHARE, HUD_BAND_PX / height);
   const safe: SafeFrame = { top, bottom: BOTTOM_MARGIN, left: SIDE_MARGIN, right: SIDE_MARGIN };
   if (!hasScreenKeys) return safe;
@@ -408,5 +417,6 @@ export function safeFrameFor(width: number, height: number, hasScreenKeys: boole
     return { ...safe, bottom: (PORTRAIT_KEY_ROWS * (key + gap)) / height };
   }
   const cluster = (KEYS_ACROSS * key + (KEYS_ACROSS - 1) * gap + SCREEN_EDGE_PAD_PX) / width;
-  return { ...safe, left: cluster, right: cluster };
+  const left = touch ? (joystickSizePx(width, height) + SCREEN_EDGE_PAD_PX) / width : cluster;
+  return { ...safe, left, right: cluster };
 }

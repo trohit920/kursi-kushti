@@ -8,7 +8,6 @@ import { MAX_VOLUME } from '../audio/sfxMap';
 import type { Options } from '../core/progression';
 import { KEY_LAYOUTS, type KeyLayout } from '../input/keyboard';
 import { type ControlsRow, controlsRows, keyName } from './keyNames';
-import { screenKeyLayout } from './screenKeys';
 
 /** Which saved volume a slider changes. */
 export type VolumeChannel = keyof Options;
@@ -31,13 +30,28 @@ export interface ControlsSection {
   rows: ControlsRow[];
 }
 
+/** Shown for the four arrow keys together; keyName passes a name it does not know through as is. */
+const ARROWS_NAME = 'arrows';
+
 /** Codes of the keys every menu answers to, shown in the Menus section. */
 const MENU_KEYS: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ['Move', ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS']],
+  ['Move', ['KeyW', 'KeyS', ARROWS_NAME]],
   ['Choose', ['KeyJ', 'Enter', 'Space']],
   ['Back or pause', ['Escape']],
 ];
 const MENU_KEY_SEPARATOR = ' / ';
+
+/** The gamepad's standard mapping, as read by src/input/gamepad.ts, for the controls reference. */
+const GAMEPAD_ROWS: readonly ControlsRow[] = [
+  { action: 'Move', keys: 'Stick / d-pad' },
+  { action: 'Jump', keys: 'A' },
+  { action: 'Punch', keys: 'X' },
+  { action: 'Kick', keys: 'Y' },
+  { action: 'Special', keys: 'B' },
+  { action: 'Super', keys: 'RT' },
+  { action: 'Parry', keys: 'LT / RB' },
+  { action: 'Pause', keys: 'Start' },
+];
 
 /** Keeps a volume a whole number from 0 to 100; anything that is not a number counts as silent. */
 export function clampVolume(value: number): number {
@@ -55,27 +69,28 @@ export function withVolume(options: Options, channel: VolumeChannel, value: numb
   return { ...options, [channel]: clampVolume(value) };
 }
 
-/** The on-screen keys of a layout as rows: the action, then the key it presses. */
-function touchRows(layout: KeyLayout): ControlsRow[] {
-  return screenKeyLayout(layout).map((key) => ({ action: key.caption, keys: key.label }));
-}
-
-/** Everything the controls reference shows; touch devices get their on-screen keys first. */
+/**
+ * Everything the controls reference shows. A touch device gets its on-screen keys, the gamepad and the
+ * menu keys: its own layout is the player 1 keys, and nobody shares a phone for hotseat, so those two
+ * keyboard lists would only crowd the screen.
+ */
 export function controlsSections(
   touch: boolean,
   layouts: readonly [KeyLayout, KeyLayout] = KEY_LAYOUTS,
 ): ControlsSection[] {
-  const sections: ControlsSection[] = [
+  const gamepad: ControlsSection = { title: 'Gamepad', rows: [...GAMEPAD_ROWS] };
+  const menus: ControlsSection = {
+    title: 'Menus',
+    rows: MENU_KEYS.map(([action, codes]) => ({
+      action,
+      keys: codes.map(keyName).join(MENU_KEY_SEPARATOR),
+    })),
+  };
+  if (touch) return [{ title: 'On-screen keys', rows: controlsRows(layouts[0]) }, gamepad, menus];
+  return [
     { title: 'Player 1', rows: controlsRows(layouts[0]) },
     { title: 'Player 2', rows: controlsRows(layouts[1]) },
-    {
-      title: 'Menus',
-      rows: MENU_KEYS.map(([action, codes]) => ({
-        action,
-        keys: codes.map(keyName).join(MENU_KEY_SEPARATOR),
-      })),
-    },
+    gamepad,
+    menus,
   ];
-  if (touch) sections.unshift({ title: 'On-screen keys', rows: touchRows(layouts[0]) });
-  return sections;
 }

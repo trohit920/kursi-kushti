@@ -98,7 +98,9 @@ function buildControls(touch: boolean): HTMLElement {
       line.append(element('dt', '', row.action), element('dd', '', row.keys));
       list.append(line);
     }
-    block.append(element('h4', 'options-section-title', section.title), list);
+    const part = element('section', 'options-section');
+    part.append(element('h4', 'options-section-title', section.title), list);
+    block.append(part);
   }
   return block;
 }

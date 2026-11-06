@@ -13,6 +13,7 @@ import type { ArenaId } from '../core/matchTypes';
 import type { RulesKind } from '../core/modes/modeTypes';
 import type { CarriedFighter, FighterDef, GameEvent, InputFrame, MatchState } from '../core/types';
 import { framesFromHeld, KEY_LAYOUTS } from '../input/keyboard';
+import { mergeFrames } from '../input/merge';
 
 /** Added to the match seed so the AI's generator is independent of the match's. */
 const AI_SEED_OFFSET = 7919;
@@ -61,6 +62,11 @@ export interface MatchSession {
   hud: GameHud;
   /** Returns the keys to apply to the next simulation step. */
   readHeld(): ReadonlySet<string>;
+  /**
+   * Reads the gamepads once for a frame: player 1's frame and player 2's frame. Absent means no
+   * pads; the frames may be reused by the session, so the game uses them before the next read.
+   */
+  readPads?(): readonly [InputFrame, InputFrame];
   /** Forgets every held key and press, when the match pauses; absent means nothing to forget. */
   releaseInput?(): void;
   /** Starts taking input again after a pause; absent means nothing was stopped. */
@@ -250,7 +256,8 @@ export class Game {
     if (match === null || match.paused) return;
     const { clock, steps } = advanceClock(match.clock, elapsedMs);
     match.clock = clock;
-    for (let i = 0; i < steps; i++) this.step(match);
+    const pads = match.session.readPads?.() ?? null;
+    for (let i = 0; i < steps; i++) this.step(match, pads);
     guarded('drawing', () => {
       match.session.view.sync(match.state, match.clock.carry / MS_PER_SECOND);
       match.session.hud.update(match.state, elapsedMs);
@@ -292,12 +299,13 @@ export class Game {
   }
 
   /** Runs one simulation step and hands its events to the view straight away. */
-  private step(match: RunningMatch): void {
+  private step(match: RunningMatch, pads: readonly [InputFrame, InputFrame] | null): void {
     match.state = guarded('simulation', () => {
       const held = match.session.readHeld();
+      const first = framesFromHeld(held, KEY_LAYOUTS[0]);
       const inputs: [InputFrame, InputFrame] = [
-        framesFromHeld(held, KEY_LAYOUTS[0]),
-        this.playerTwoInput(match, held),
+        pads === null ? first : mergeFrames(first, pads[0]),
+        this.playerTwoInput(match, held, pads?.[1] ?? null),
       ];
       return stepMatch(match.state, inputs);
     });
@@ -308,10 +316,15 @@ export class Game {
     });
   }
 
-  /** Player 2's input: the second key layout in hotseat, otherwise the AI's decision. */
-  private playerTwoInput(match: RunningMatch, held: ReadonlySet<string>): InputFrame {
+  /** Player 2's input: the second key layout and pad in hotseat, otherwise the AI's decision. */
+  private playerTwoInput(
+    match: RunningMatch,
+    held: ReadonlySet<string>,
+    pad: InputFrame | null,
+  ): InputFrame {
     if (match.memory === null || match.setup.difficulty === null) {
-      return framesFromHeld(held, KEY_LAYOUTS[1]);
+      const keys = framesFromHeld(held, KEY_LAYOUTS[1]);
+      return pad === null ? keys : mergeFrames(keys, pad);
     }
     const params = DIFFICULTIES[match.setup.difficulty];
     const decision = decideAi(match.state, AI_SIDE, params, match.memory);

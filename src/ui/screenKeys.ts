@@ -2,10 +2,12 @@
  * On-screen keyboard keys for mouse, pen and touch play. screenKeyLayout derives the keys from the
  * player 1 layout so labels cannot drift from real bindings, and ScreenKeys turns pointer events
  * on its buttons into KeyboardInput virtual presses, tracking each pointer by id for multi-touch.
+ * On touch a joystick takes the D-pad's place and feeds the same path.
  */
 
 import type { InputFrame } from '../core/types';
 import type { KeyboardInput, KeyLayout } from '../input/keyboard';
+import { Joystick } from './touchControls';
 
 /** Where a key sits: a D-pad diamond slot, a face-button diamond slot, jump, or the shoulder pill. */
 export type ScreenKeySlot =
@@ -158,6 +160,7 @@ export class ScreenKeys {
   private readonly lastDown = new Map<string, boolean>();
   private readonly defs = new Map<string, ScreenKeyDef>();
   private readonly lastReady = new Map<string, boolean>();
+  private readonly joystick: Joystick;
   private shown = true;
   private readonly onBlur = (): void => this.releasePointers();
   private readonly onVisibility = (): void => {
@@ -178,7 +181,8 @@ export class ScreenKeys {
       ...keys.filter((key) => key.slot === 'shoulder').map((key) => this.buildKey(key)),
       this.buildCluster(inSlots(FACE_SLOTS), 'face'),
     );
-    this.root.append(this.buildCluster(inSlots(DPAD_SLOTS), 'dpad'), fight);
+    this.joystick = new Joystick(keyboard, layout);
+    this.root.append(this.buildCluster(inSlots(DPAD_SLOTS), 'dpad'), this.joystick.root, fight);
     parent.append(this.root);
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -187,6 +191,7 @@ export class ScreenKeys {
   /** Lets go of every pointer, stops listening and removes the keys from the page. */
   dispose(): void {
     this.releasePointers();
+    this.joystick.dispose();
     window.removeEventListener('blur', this.onBlur);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.root.remove();
@@ -276,6 +281,7 @@ export class ScreenKeys {
 
   /** Releases every pointer, used on blur, hidden tab and when the keys are hidden. */
   private releasePointers(): void {
+    this.joystick.release();
     for (const pointerId of [...this.pointerCodes.keys()]) this.release(pointerId);
   }
 }

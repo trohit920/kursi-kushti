@@ -49,10 +49,29 @@ describe('withVolume', () => {
 describe('controlsSections', () => {
   it('lists both layouts straight from KEY_LAYOUTS', () => {
     const sections = controlsSections(false);
-    expect(sections.map((section) => section.title)).toEqual(['Player 1', 'Player 2', 'Menus']);
+    expect(sections.map((section) => section.title)).toEqual([
+      'Player 1',
+      'Player 2',
+      'Gamepad',
+      'Menus',
+    ]);
     const first = sections[0]?.rows ?? [];
     expect(first.find((row) => row.action === 'Punch')?.keys).toBe('J');
     expect(first.find((row) => row.action === 'Move')?.keys).toBe('W / A / S / D');
+  });
+
+  it('lists the gamepad mapping the game really reads', () => {
+    const pad = controlsSections(false).find((section) => section.title === 'Gamepad')?.rows ?? [];
+    const keysOf = (action: string): string | undefined =>
+      pad.find((row) => row.action === action)?.keys;
+    expect(keysOf('Jump')).toBe('A');
+    expect(keysOf('Punch')).toBe('X');
+    expect(keysOf('Kick')).toBe('Y');
+    expect(keysOf('Special')).toBe('B');
+    expect(keysOf('Super')).toBe('RT');
+    expect(keysOf('Parry')).toBe('LT / RB');
+    expect(keysOf('Pause')).toBe('Start');
+    expect(keysOf('Move')).toBe('Stick / d-pad');
   });
 
   it('follows a changed layout, so the reference cannot drift', () => {
@@ -66,6 +85,7 @@ describe('controlsSections', () => {
     expect(touch[0]?.title).toBe('On-screen keys');
     const punch = touch[0]?.rows.find((row) => row.action === 'Punch');
     expect(punch?.keys).toBe('J');
+    expect(touch.map((section) => section.title)).toEqual(['On-screen keys', 'Gamepad', 'Menus']);
     expect(controlsSections(false).some((section) => section.title === 'On-screen keys')).toBe(
       false,
     );

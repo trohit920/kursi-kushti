@@ -111,8 +111,8 @@ body[data-screen] #hud .controls-hint {
 
 .options-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(16px, 4vw, 56px);
+  grid-template-columns: minmax(260px, 0.38fr) minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 48px);
   width: 100%;
   min-height: 0;
   overflow-y: auto;
@@ -166,12 +166,49 @@ body[data-screen] #hud .controls-hint {
   outline-offset: 4px;
 }
 
-.options-controls-list {
-  margin: 0;
-  font-size: clamp(12px, 1.5vw, 17px);
+.options-controls {
+  column-width: 10em;
+  column-gap: clamp(14px, 2vw, 28px);
+  font-size: clamp(11px, min(1.5vw, 3.2vh), 17px);
 }
 
-@media (max-width: 720px) {
+.options-controls > .options-subheading {
+  column-span: all;
+}
+
+.options-section {
+  break-inside: avoid;
+}
+
+.options-section:first-of-type .options-section-title {
+  margin-top: 0;
+}
+
+.options-controls-list {
+  margin: 0;
+  font-size: 1em;
+}
+
+@media (max-height: 460px) {
+  .options-controls {
+    font-size: 11px;
+  }
+
+  .options-section-title {
+    margin: 6px 0 2px;
+  }
+
+  .controls-row {
+    padding: 0;
+  }
+
+  .option-row {
+    grid-template-columns: 4.6em minmax(0, 1fr) 2.4em;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 720px) and (min-height: 500px) {
   .options-panel {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -12,6 +12,7 @@ import './ui/select.css';
 import './ui/creator.css';
 import './ui/matchTypes.css';
 import './ui/pause.css';
+import './ui/touch.css';
 import type { WebGLRenderer } from 'three';
 import { AppFlow } from './app/flow';
 import type { AudioManager } from './audio/audioManager';

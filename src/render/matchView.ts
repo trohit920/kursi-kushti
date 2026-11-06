@@ -87,6 +87,7 @@ export class MatchView {
   private readonly wanted = new FrameSubjects();
   private readonly held = new FrameSubjects();
   private readonly hasScreenKeys: boolean;
+  private readonly isTouch: () => boolean;
   private safe: SafeFrame = safeFrameFor(1, 1, false);
   private readonly fx: Fx;
   private readonly telegraphs: TelegraphView;
@@ -98,8 +99,10 @@ export class MatchView {
     visuals: readonly [FighterVisual, FighterVisual],
     arenaId: ArenaId,
     hasScreenKeys: boolean,
+    isTouch: () => boolean = () => false,
   ) {
     this.hasScreenKeys = hasScreenKeys;
+    this.isTouch = isTouch;
     this.renderer = createWebGlRenderer({ canvas, antialias: true });
     this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
@@ -344,6 +347,11 @@ export class MatchView {
     this.camera.updateMatrixWorld();
   }
 
+  /** Re-reads the window and the control layout, for when touch controls appear or go. */
+  relayout(): void {
+    this.resize();
+  }
+
   /** Matches renderer and camera to the window size; redraws, as resizing blanks a paused canvas. */
   private resize(): void {
     const width = window.innerWidth;
@@ -351,7 +359,7 @@ export class MatchView {
     this.renderer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.safe = safeFrameFor(width, height, this.hasScreenKeys);
+    this.safe = safeFrameFor(width, height, this.hasScreenKeys, this.isTouch());
     if (this.current !== null) this.renderer.render(this.scene, this.camera);
   }
 }

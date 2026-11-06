@@ -37,6 +37,8 @@ import {
   slotFighter,
   slotLayout,
 } from '../ui/selectModel';
+import { touchMode } from '../ui/touchMode';
+import { wireDevices } from './deviceWiring';
 import { failureSentence } from './failure';
 import { Game, type LoopPart, type MatchSetup } from './game';
 import { createMatchSession, type LiveSession } from './matchSession';
@@ -127,6 +129,7 @@ export class AppFlow {
       goToMenu: () => this.showMenu(),
     });
     document.addEventListener('visibilitychange', () => this.pause.onVisibility(document.hidden));
+    wireDevices({ game: this.game, pause: this.pause });
   }
 
   /** The save as it is now. */
@@ -257,7 +260,7 @@ export class AppFlow {
   private showOptions(onBack: () => void, overMatch: boolean): void {
     const screen = optionsScreen({
       options: this.save.options,
-      touch: window.matchMedia('(pointer: coarse)').matches,
+      touch: touchMode().isTouch(),
       overMatch,
       onChange: (options) => this.applyOptions(options),
       onPreview: () => this.audio.play('hitLight'),

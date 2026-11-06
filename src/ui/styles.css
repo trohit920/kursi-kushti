@@ -10,6 +10,7 @@
   --danger: #ff4b3e;
   --screen-key-size: clamp(48px, min(6.5vw, 11vh), 64px);
   --screen-key-gap: clamp(4px, 0.7vw, 8px);
+  --joystick-size: clamp(112px, min(22vw, 40vh), 168px);
   --display-font: Impact, Haettenschweiler, "Franklin Gothic Bold", "Arial Black", sans-serif;
   --body-font: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
 }
