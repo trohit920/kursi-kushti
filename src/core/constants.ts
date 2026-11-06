@@ -96,6 +96,12 @@ export const PERFECT_STUN_TICKS = 30;
 /** Super meter a defender gains for a perfect block. */
 export const PERFECT_SUPER_BONUS = 100;
 
+/**
+ * After a fresh parry press, another press within this many ticks makes a normal block with no
+ * perfect window, so mashing parry cannot farm perfect blocks. A perfect block clears it.
+ */
+export const PARRY_REPRESS_LOCKOUT_TICKS = 30;
+
 /** Ticks a defender stays guard broken after a guard-break hit lands on a block. */
 export const GUARD_BROKEN_TICKS = 40;
 

@@ -121,6 +121,8 @@ export interface FighterState {
   comboHits: number;
   /** Ticks parry has been held since the press that began the block, capped just past the perfect-block timing. */
   parryHeldTicks: number;
+  /** Ticks left in which a fresh parry press earns no perfect window; counts down every tick. */
+  parryLockoutTicks: number;
   /** True while a hit landing now would be a perfect block (the press is within the window). */
   perfectWindow: boolean;
 }

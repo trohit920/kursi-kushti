@@ -44,6 +44,7 @@ export function createFighter(id: string, x: number, facing: 1 | -1): FighterSta
     bufferedButton: null,
     comboHits: 0,
     parryHeldTicks: 0,
+    parryLockoutTicks: 0,
     perfectWindow: false,
   };
 }

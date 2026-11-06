@@ -12,6 +12,7 @@ import {
   HITBOX_BOTTOM,
   HITBOX_TOP,
   MIDPOINT_DIVISOR,
+  PARRY_REPRESS_LOCKOUT_TICKS,
   PERFECT_BLOCK_WINDOW_TICKS,
   PERFECT_STUN_TICKS,
   PERFECT_SUPER_BONUS,
@@ -46,31 +47,44 @@ function releaseParry(fighter: FighterState): void {
   }
 }
 
+/** Sets the parry timing for a block that is starting or continuing this tick. */
+function advanceParryTiming(fighter: FighterState, freshPress: boolean): void {
+  if (freshPress) {
+    const earned = fighter.parryLockoutTicks === 0;
+    fighter.parryHeldTicks = earned ? 0 : PARRY_HELD_CAP;
+    fighter.parryLockoutTicks = PARRY_REPRESS_LOCKOUT_TICKS;
+  } else if (isGuarding(fighter)) {
+    fighter.parryHeldTicks = Math.min(PARRY_HELD_CAP, fighter.parryHeldTicks + 1);
+  } else {
+    fighter.parryHeldTicks = PARRY_HELD_CAP;
+  }
+  fighter.perfectWindow = fighter.parryHeldTicks <= PERFECT_BLOCK_WINDOW_TICKS;
+}
+
 /**
- * Starts, holds or releases the block from this tick's parry input. A block starts only from a
- * fresh press while free on the ground (or by carrying on a held block after blockstun), is held
- * for as long as parry stays down, and never starts in the air, in an attack or in any stun.
- * The press tick is tick 0 of the perfect-block timing.
+ * Starts, holds or releases the block from this tick's parry input. A fighter free on the ground
+ * with parry down is blocking, however the hold began; only a true rising edge outside the
+ * re-press lockout earns the perfect window (the press tick is tick 0). A hold carried through an
+ * attack, a stun or a jump landing blocks normally. Nothing starts in the air, in an attack or
+ * in any stun, and the block lasts as long as parry stays down.
  */
 export function updateParry(fighter: FighterState, input: InputFrame): void {
+  fighter.parryLockoutTicks = Math.max(0, fighter.parryLockoutTicks - 1);
   if (!input.parry) {
     releaseParry(fighter);
     return;
   }
-  const freshPress = !fighter.previousInput.parry;
-  const carriedOn = fighter.parryHeldTicks > 0 && !freshPress;
-  if (isGuarding(fighter) || (canStartBlock(fighter) && (freshPress || carriedOn))) {
-    fighter.parryHeldTicks = freshPress ? 0 : Math.min(PARRY_HELD_CAP, fighter.parryHeldTicks + 1);
-    fighter.perfectWindow = fighter.parryHeldTicks <= PERFECT_BLOCK_WINDOW_TICKS;
-    if (fighter.action !== 'blockstun') {
-      fighter.action = 'block';
-      fighter.actionTicks = 0;
-    }
-    fighter.velocityX = 0;
+  if (!isGuarding(fighter) && !canStartBlock(fighter)) {
+    fighter.parryHeldTicks = 0;
+    fighter.perfectWindow = false;
     return;
   }
-  fighter.parryHeldTicks = 0;
-  fighter.perfectWindow = false;
+  advanceParryTiming(fighter, !fighter.previousInput.parry);
+  if (fighter.action !== 'blockstun') {
+    fighter.action = 'block';
+    fighter.actionTicks = 0;
+  }
+  fighter.velocityX = 0;
 }
 
 /**
@@ -117,6 +131,7 @@ export function applyPerfectBlock(state: MatchState, hit: Hit): void {
   attacker.attack = null;
   attacker.action = 'hitstun';
   attacker.actionTicks = PERFECT_STUN_TICKS;
+  state.fighters[hit.defender].parryLockoutTicks = 0;
   clearChain(attacker);
   defender.super = Math.min(SUPER_MAX, defender.super + PERFECT_SUPER_BONUS);
   state.events.push({ type: 'perfectBlock', defender: hit.defender });

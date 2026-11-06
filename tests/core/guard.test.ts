@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHIP_DIVISOR,
   GUARD_BROKEN_TICKS,
+  PARRY_REPRESS_LOCKOUT_TICKS,
   PERFECT_BLOCK_WINDOW_TICKS,
   PERFECT_STUN_TICKS,
   PERFECT_SUPER_BONUS,
@@ -39,6 +40,9 @@ const FINISHER_ID = 'bhashan_finisher_a';
 const FINISHER = getMove(FINISHER_ID);
 const FINISHER_PERFECT_LEAD = 3;
 const CHAIN_MAX_TICKS = 120;
+const MAX_AIR_TICKS = 80;
+const REPRESS_LEAD = 7;
+const PUNCH_TOTAL_TICKS = PUNCH_MOVE.startup + PUNCH_MOVE.active + PUNCH_MOVE.recovery + 1;
 
 /** Fresh fight with the pair standing close enough for a punch or kick to connect. */
 function nearFight(): MatchState {
@@ -208,8 +212,9 @@ describe('guard break', () => {
       expect(current.fighters[1].action).toBe('guardBroken');
     }
     current = stepMatch(current, [NO_INPUT, PARRY]);
-    expect(current.fighters[1].action).toBe('idle');
-    current = stepMatch(current, [NO_INPUT, PARRY]);
+    expect(current.fighters[1].action).toBe('block');
+    expect(current.fighters[1].perfectWindow).toBe(false);
+    current = stepMatch(current, [NO_INPUT, NO_INPUT]);
     expect(current.fighters[1].action).toBe('idle');
   });
 });
@@ -220,17 +225,19 @@ describe('parry rules', () => {
     return inputs.reduce((current, input) => stepMatch(current, [NO_INPUT, input]), state);
   }
 
-  it('does nothing in the air', () => {
+  it('does nothing in the air, then blocks without perfect credit once landed', () => {
     let state = nearFight();
     state = play(state, [{ ...NO_INPUT, jump: true }, PARRY, PARRY]);
     expect(state.fighters[1].grounded).toBe(false);
     expect(state.fighters[1].action).toBe('jump');
-    state = play(
-      state,
-      Array.from({ length: 60 }, () => PARRY),
-    );
+    for (let tick = 0; tick < MAX_AIR_TICKS && !state.fighters[1].grounded; tick++) {
+      state = play(state, [PARRY]);
+      if (!state.fighters[1].grounded) expect(state.fighters[1].action).toBe('jump');
+    }
     expect(state.fighters[1].grounded).toBe(true);
-    expect(state.fighters[1].action).not.toBe('block');
+    state = play(state, [PARRY]);
+    expect(state.fighters[1].action).toBe('block');
+    expect(state.fighters[1].perfectWindow).toBe(false);
   });
 
   it('does nothing during the fighter own attack', () => {
@@ -276,12 +283,71 @@ describe('parry rules', () => {
     expect(state.fighters[1].action).toBe('attack');
   });
 
-  it('needs a fresh press after hitstun even if parry stayed held', () => {
+  it('blocks once hitstun ends when parry stayed held, with no perfect credit', () => {
     let state = stepMatch(nearFight(), [PUNCH, NO_INPUT]);
     state = run(state, [NO_INPUT, NO_INPUT], PUNCH_MOVE.startup);
     expect(state.fighters[1].action).toBe('hitstun');
     state = run(state, [NO_INPUT, PARRY], PUNCH_MOVE.hitstun + 2);
-    expect(state.fighters[1].action).toBe('idle');
+    expect(state.fighters[1].action).toBe('block');
+    expect(state.fighters[1].perfectWindow).toBe(false);
+  });
+
+  it('blocks once its own attack ends when parry stayed held', () => {
+    let state = play(nearFight(), [PUNCH]);
+    state = play(
+      state,
+      Array.from({ length: PUNCH_TOTAL_TICKS }, () => PARRY),
+    );
+    expect(state.fighters[1].action).toBe('block');
+    expect(state.fighters[1].perfectWindow).toBe(false);
+  });
+});
+
+describe('re-press lockout', () => {
+  /** Plays scripted inputs per tick index and collects events. */
+  function script(
+    inputs: (tick: number) => [InputFrame, InputFrame],
+    ticks: number,
+  ): { state: MatchState; events: GameEvent[] } {
+    let state = nearFight();
+    const events: GameEvent[] = [];
+    for (let tick = 0; tick < ticks; tick++) {
+      state = stepMatch(state, inputs(tick));
+      events.push(...state.events);
+    }
+    return { state, events };
+  }
+
+  it('gives no perfect block to a mashed parry', () => {
+    const { state, events } = script(
+      (tick) => [tick === KICK_PRESS_TICK ? KICK : NO_INPUT, tick % 3 === 0 ? NO_INPUT : PARRY],
+      KICK_HIT_TICK + 1,
+    );
+    expect(events.some((event) => event.type === 'perfectBlock')).toBe(false);
+    expect(events.some((event) => event.type === 'block')).toBe(true);
+    expect(state.fighters[1].health).toBe(FIGHT_HEALTH - 15);
+  });
+
+  it('lets a timed re-press after a perfect block be perfect again within the lockout', () => {
+    const firstHit = KICK_HIT_TICK;
+    const secondPunch = firstHit + PERFECT_STUN_TICKS;
+    const repress = secondPunch + PUNCH_MOVE.startup - REPRESS_LEAD;
+    const { events } = script(
+      (tick) => [
+        tick === KICK_PRESS_TICK ? KICK : tick === secondPunch ? PUNCH : NO_INPUT,
+        tick === firstHit || tick >= repress ? PARRY : NO_INPUT,
+      ],
+      secondPunch + PUNCH_MOVE.startup + 1,
+    );
+    expect(repress - firstHit).toBeLessThan(PARRY_REPRESS_LOCKOUT_TICKS);
+    expect(events.filter((event) => event.type === 'perfectBlock')).toHaveLength(2);
+  });
+
+  it('still earns a perfect block from a clean state at the 8 versus 9 boundary', () => {
+    const perfect = kickIntoParry(PERFECT_BLOCK_WINDOW_TICKS);
+    const normal = kickIntoParry(PERFECT_BLOCK_WINDOW_TICKS + 1);
+    expect(perfect.events.some((event) => event.type === 'perfectBlock')).toBe(true);
+    expect(normal.events.some((event) => event.type === 'perfectBlock')).toBe(false);
   });
 });
 
