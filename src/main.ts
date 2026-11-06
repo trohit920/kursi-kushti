@@ -8,9 +8,10 @@ import type { WebGLRenderer } from 'three';
 import { Game } from './app/game';
 import { getFighterDef } from './core/data/fighters';
 import type { MatchState } from './core/types';
-import { KeyboardInput } from './input/keyboard';
+import { KEY_LAYOUTS, KeyboardInput } from './input/keyboard';
 import { MatchView, WebGlUnavailableError } from './render/matchView';
 import { Hud } from './ui/hud';
+import { ScreenKeys } from './ui/screenKeys';
 
 const FIGHTER_IDS: [string, string] = ['bhashan', 'dashboard'];
 const FIGHTER_NAMES: readonly [string, string] = [
@@ -75,13 +76,20 @@ function boot(): void {
   const keyboard = new KeyboardInput();
   keyboard.attach(window);
   let game: Game | null = null;
-  const hud = new Hud(requireElement<HTMLElement>('#hud'), FIGHTER_NAMES, () => game?.rematch());
+  const hudRoot = requireElement<HTMLElement>('#hud');
+  const hud = new Hud(hudRoot, FIGHTER_NAMES, () => game?.rematch());
+  const screenKeys = new ScreenKeys(hudRoot, keyboard, KEY_LAYOUTS[0]);
   game = new Game({
     fighterIds: FIGHTER_IDS,
     seed: FIRST_MATCH_SEED,
     difficulty: 'mla',
     view,
-    hud,
+    hud: {
+      update: (state) => {
+        hud.update(state);
+        screenKeys.update(state.phase !== 'matchEnd');
+      },
+    },
     readHeld: () => keyboard.read(),
   });
   if (import.meta.env.DEV) {

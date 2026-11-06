@@ -68,6 +68,7 @@ export function framesFromHeld(held: ReadonlySet<string>, layout: KeyLayout): In
 /** Tracks held keys from browser events and hands them to the game once per simulation step. */
 export class KeyboardInput {
   private held: ReadonlySet<string> = clearHeld();
+  private virtualHeld: ReadonlySet<string> = clearHeld();
   private tapped: ReadonlySet<string> = clearHeld();
   private detach: (() => void) | null = null;
 
@@ -77,15 +78,32 @@ export class KeyboardInput {
     if (isDown) this.tapped = applyKeyEvent(this.tapped, code, true);
   }
 
-  /** Forgets every held key and pending tap. */
+  /** Holds a key from an on-screen button; a physical press of the same key is tracked apart. */
+  pressVirtual(code: string): void {
+    this.virtualHeld = applyKeyEvent(this.virtualHeld, code, true);
+    this.tapped = applyKeyEvent(this.tapped, code, true);
+  }
+
+  /** Lets go of an on-screen button; the key stays held while the physical key is down. */
+  releaseVirtual(code: string): void {
+    this.virtualHeld = applyKeyEvent(this.virtualHeld, code, false);
+  }
+
+  /** Whether a key is down now, from the physical keyboard or an on-screen button. */
+  isHeld(code: string): boolean {
+    return this.held.has(code) || this.virtualHeld.has(code);
+  }
+
+  /** Forgets every held key, on-screen press and pending tap. */
   releaseAll(): void {
     this.held = clearHeld();
+    this.virtualHeld = clearHeld();
     this.tapped = clearHeld();
   }
 
   /** Returns the keys down now or tapped since the last read, and clears the tapped keys. */
   read(): ReadonlySet<string> {
-    const snapshot = new Set([...this.held, ...this.tapped]);
+    const snapshot = new Set([...this.held, ...this.virtualHeld, ...this.tapped]);
     this.tapped = clearHeld();
     return snapshot;
   }

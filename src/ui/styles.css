@@ -8,6 +8,7 @@
   --magenta: #d6287f;
   --marigold: #ffbe2e;
   --danger: #ff4b3e;
+  --screen-key-size: clamp(48px, 7vw, 68px);
   --display-font: Impact, Haettenschweiler, "Franklin Gothic Bold", "Arial Black", sans-serif;
   --body-font: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
 }
@@ -207,7 +208,7 @@ body.no-webgl footer {
 .controls-hint {
   position: absolute;
   right: 0;
-  bottom: 18px;
+  bottom: calc(var(--screen-key-size) + 34px);
   left: 0;
   margin: 0;
   font-size: 17px;
@@ -290,6 +291,83 @@ body.no-webgl footer {
   font-size: 22px;
   font-weight: 700;
   text-align: center;
+}
+
+#screen-keys {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 clamp(8px, 2vw, 24px) clamp(8px, 2vh, 20px);
+  pointer-events: none;
+}
+
+#screen-keys[hidden] {
+  display: none;
+}
+
+.screen-keys-cluster {
+  display: flex;
+  gap: clamp(5px, 0.9vw, 10px);
+}
+
+.screen-key {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: var(--screen-key-size);
+  height: var(--screen-key-size);
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 5px 0 var(--ink);
+  color: var(--ink);
+  cursor: pointer;
+  font-family: var(--body-font);
+  opacity: 0.88;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.screen-key-letter {
+  font-family: var(--display-font);
+  font-size: calc(var(--screen-key-size) * 0.46);
+  line-height: 1;
+}
+
+.screen-key-letter.word {
+  font-size: calc(var(--screen-key-size) * 0.32);
+  padding-top: calc(var(--screen-key-size) * 0.08);
+}
+
+.screen-key-caption {
+  margin-top: 2px;
+  font-size: calc(var(--screen-key-size) * 0.19);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.screen-keys-cluster.fight .screen-key {
+  background: #ffe39a;
+}
+
+.screen-key.down {
+  background: var(--marigold);
+  box-shadow: 0 1px 0 var(--ink);
+  opacity: 1;
+  transform: translateY(4px);
 }
 
 @media (prefers-reduced-motion: reduce) {
