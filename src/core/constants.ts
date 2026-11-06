@@ -12,7 +12,10 @@ export const MS_PER_SECOND = 1000;
 /** Arena width in world units (x runs 0..ARENA_WIDTH). */
 export const ARENA_WIDTH = 1600;
 
-/** Half the horizontal extent of a fighter body, in world units. */
+/** Arena depth in world units (z runs 0..ARENA_DEPTH, away from the viewer as z falls). */
+export const ARENA_DEPTH = 900;
+
+/** Half the horizontal extent of a fighter body, in world units; also its hurtbox radius on the floor. */
 export const FIGHTER_HALF_WIDTH = 40;
 
 /** Fighter body height in world units. */
@@ -20,6 +23,18 @@ export const FIGHTER_HEIGHT = 180;
 
 /** Starting x of fighter 0 and fighter 1, in world units. */
 export const START_X: readonly [number, number] = [500, 1100];
+
+/** Starting z of both fighters: the middle line of the arena, in world units. */
+export const START_Z = 450;
+
+/** Lateral half-size of a melee hit's floor box, in world units. */
+export const HIT_HALF_DEPTH = 70;
+
+/** Lateral half-size of a special or super zone's floor box, in world units. */
+export const ZONE_HALF_DEPTH = 150;
+
+/** Share of the walking speed each axis gets on a diagonal, in thousandths. */
+export const DIAGONAL_WALK_PERMILLE = 707;
 
 /** Horizontal walking speed in world units per tick. */
 export const WALK_SPEED = 6;

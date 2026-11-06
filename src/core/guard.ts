@@ -19,6 +19,7 @@ import {
   SUPER_MAX,
 } from './constants';
 import { inflictDamage } from './passives';
+import { launchKnockback, stopWalking } from './physics';
 import type { FighterDef, FighterState, Hit, InputFrame, MatchState, MoveDef } from './types';
 
 /** How an incoming hit is received by its defender. */
@@ -84,7 +85,7 @@ export function updateParry(fighter: FighterState, input: InputFrame, def: Fight
     fighter.action = 'block';
     fighter.actionTicks = 0;
   }
-  fighter.velocityX = 0;
+  stopWalking(fighter);
 }
 
 /**
@@ -113,7 +114,8 @@ export function applyBlock(state: MatchState, hit: Hit): void {
   inflictDamage(state, hit, chip, true);
   defender.action = 'blockstun';
   defender.actionTicks = hit.move.blockstun;
-  defender.knockbackX = attacker.facing * Math.trunc(hit.move.knockback / BLOCK_KNOCKBACK_DIVISOR);
+  const speed = Math.trunc(hit.move.knockback / BLOCK_KNOCKBACK_DIVISOR);
+  launchKnockback(defender, hit.dirX, hit.dirZ, speed);
   state.events.push({
     type: 'block',
     attacker: hit.attacker,

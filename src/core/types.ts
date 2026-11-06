@@ -7,6 +7,10 @@
 export interface InputFrame {
   left: boolean;
   right: boolean;
+  /** Walk toward lower z. */
+  up: boolean;
+  /** Walk toward higher z. */
+  down: boolean;
   jump: boolean;
   punch: boolean;
   kick: boolean;
@@ -19,6 +23,8 @@ export interface InputFrame {
 export const NO_INPUT: InputFrame = {
   left: false,
   right: false,
+  up: false,
+  down: false,
   jump: false,
   punch: false,
   kick: false,
@@ -74,6 +80,9 @@ export interface ActiveAttack {
   frame: number;
   hasHit: boolean;
   connected: boolean;
+  /** Direction the attack points, scaled by 1000 and fixed when the attack starts. */
+  dirX: number;
+  dirZ: number;
 }
 
 /** A tuned signature sequence: three buttons whose third hit becomes a finisher. */
@@ -114,10 +123,25 @@ export interface FighterState {
   id: string;
   x: number;
   y: number;
+  /** Position across the arena depth, in world units. */
+  z: number;
   velocityX: number;
   velocityY: number;
+  velocityZ: number;
+  /** Knockback displacement of the coming tick on the x axis, in world units. */
   knockbackX: number;
+  /** Knockback displacement of the coming tick on the z axis, in world units. */
+  knockbackZ: number;
+  /** Knockback speed left along its line, in world units per tick; 0 when there is none. */
+  knockbackSpeed: number;
+  /** Line the knockback travels along, scaled by 1000; an axis stopped by a wall is zeroed. */
+  knockbackDirX: number;
+  knockbackDirZ: number;
+  /** Side-view facing derived from facingX, for the render. */
   facing: 1 | -1;
+  /** Lock-on direction, scaled by 1000; held during an attack and in stun. */
+  facingX: number;
+  facingZ: number;
   grounded: boolean;
   health: number;
   maxHealth: number;
@@ -152,6 +176,9 @@ export interface Hit {
   attacker: 0 | 1;
   defender: 0 | 1;
   move: MoveDef;
+  /** Direction of the hit, scaled by 1000; knockback follows it. */
+  dirX: number;
+  dirZ: number;
   /** Damage after the attacker's passive scaling, before guard and shield. */
   damage: number;
 }
@@ -318,13 +345,25 @@ export interface FighterDef {
   styleId?: string;
 }
 
-/** A ground warning: the floor span a special or super will hit, fixed when the move starts. */
+/** A ground warning: the oriented floor box a special or super will hit, fixed when the move starts. */
 export interface Telegraph {
   owner: 0 | 1;
   moveId: string;
-  /** Left edge of the zone in world units, clipped to the arena. */
+  /** Attacker position when the move started, in world units. */
+  originX: number;
+  originZ: number;
+  /** Direction of the box, scaled by 1000. */
+  dirX: number;
+  dirZ: number;
+  /** Start of the box along its direction, in world units; negative reaches behind the origin. */
+  near: number;
+  /** End of the box along its direction, in world units. */
+  far: number;
+  /** Half the box's size across its direction, in world units. */
+  halfDepth: number;
+  /** Left edge of the box on x in world units, clipped to the arena; for the side-view render. */
   x0: number;
-  /** Right edge of the zone in world units, clipped to the arena. */
+  /** Right edge of the box on x in world units, clipped to the arena; for the side-view render. */
   x1: number;
   /** Absolute match tick of the first active frame. */
   activeTick: number;

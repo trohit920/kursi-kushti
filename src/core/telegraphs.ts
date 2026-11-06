@@ -1,18 +1,21 @@
 /**
- * Ground warning zones of specials and supers as pure helpers. A zone is fixed in world space when
- * the move starts and is checked against targets on the floor; it never follows the attacker.
+ * Ground warning zones of specials and supers as pure helpers. A zone is an oriented floor box fixed
+ * in world space when the move starts and checked against targets on the floor; it never follows the
+ * attacker. It is not clipped for the hit test: only the part inside the arena can touch a fighter.
  */
 
-import { ARENA_WIDTH, FIGHTER_HALF_WIDTH, ZONE_MAX_HIT_Y } from './constants';
-import type { FighterState, MatchState, MoveDef, Telegraph, ZoneDef } from './types';
+import { ARENA_WIDTH, FIGHTER_HALF_WIDTH, ZONE_HALF_DEPTH, ZONE_MAX_HIT_Y } from './constants';
+import { boxHitsCircle, DIRECTION_SCALE, type FloorBox, truncDiv } from './geometry';
+import type { FighterState, MatchState, MoveDef, Telegraph } from './types';
 
-/** Returns the horizontal span of a zone for an attacker at x facing a direction, clipped to the arena. */
-export function zoneSpan(x: number, facing: 1 | -1, zone: ZoneDef): { x0: number; x1: number } {
-  const near = facing === 1 ? x + zone.offset : x - zone.offset;
-  const far = facing === 1 ? near + zone.width : near - zone.width;
+/** Returns the box's extent on x, clipped to the arena, for the side-view render and the AI. */
+function boxSpanX(box: FloorBox): { x0: number; x1: number } {
+  const nearX = box.originX + truncDiv(box.dirX * box.near, DIRECTION_SCALE);
+  const farX = box.originX + truncDiv(box.dirX * box.far, DIRECTION_SCALE);
+  const spread = truncDiv(Math.abs(box.dirZ) * box.halfDepth, DIRECTION_SCALE);
   return {
-    x0: Math.max(0, Math.min(near, far)),
-    x1: Math.min(ARENA_WIDTH, Math.max(near, far)),
+    x0: Math.max(0, Math.min(nearX, farX) - spread),
+    x1: Math.min(ARENA_WIDTH, Math.max(nearX, farX) + spread),
   };
 }
 
@@ -24,17 +27,30 @@ export function createTelegraph(
   tick: number,
 ): Telegraph | null {
   if (move.zone === null) return null;
-  const { x0, x1 } = zoneSpan(attacker.x, attacker.facing, move.zone);
+  const box: FloorBox = {
+    originX: attacker.x,
+    originZ: attacker.z,
+    dirX: attacker.facingX,
+    dirZ: attacker.facingZ,
+    near: move.zone.offset,
+    far: move.zone.offset + move.zone.width,
+    halfDepth: ZONE_HALF_DEPTH,
+  };
   const activeTick = tick + move.startup;
-  return { owner, moveId: move.id, x0, x1, activeTick, endTick: activeTick + move.active };
+  return {
+    owner,
+    moveId: move.id,
+    ...box,
+    ...boxSpanX(box),
+    activeTick,
+    endTick: activeTick + move.active,
+  };
 }
 
 /** True when the target's hurtbox overlaps the zone and its feet are below the height limit. */
 export function zoneContains(telegraph: Telegraph, target: FighterState): boolean {
   return (
-    target.x + FIGHTER_HALF_WIDTH > telegraph.x0 &&
-    target.x - FIGHTER_HALF_WIDTH < telegraph.x1 &&
-    target.y < ZONE_MAX_HIT_Y
+    target.y < ZONE_MAX_HIT_Y && boxHitsCircle(telegraph, target.x, target.z, FIGHTER_HALF_WIDTH)
   );
 }
 

@@ -153,7 +153,14 @@ describe('perfect block', () => {
 
   it('beats a guard-break move', () => {
     let state = nearFight();
-    state.fighters[0].attack = { moveId: FINISHER_ID, frame: 0, hasHit: false, connected: false };
+    state.fighters[0].attack = {
+      moveId: FINISHER_ID,
+      frame: 0,
+      hasHit: false,
+      connected: false,
+      dirX: 1000,
+      dirZ: 0,
+    };
     state.fighters[0].action = 'attack';
     state.fighters[0].chain = ['punch', 'punch'];
     const events: GameEvent[] = [];

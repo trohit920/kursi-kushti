@@ -7,7 +7,9 @@ import {
   ROUND_TICKS,
   START_X,
 } from '../../src/core/constants';
+import { DIRECTION_SCALE } from '../../src/core/geometry';
 import { createMatch, stepMatch } from '../../src/core/match';
+import { launchKnockback } from '../../src/core/physics';
 import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
 import { deepFreeze, run, skipIntro } from './helpers';
 
@@ -264,7 +266,7 @@ describe('round end physics', () => {
     const start = fighting();
     start.fighters[1].health = 0;
     const ended = stepMatch(start, IDLE);
-    ended.fighters[1].knockbackX = KNOCKBACK_START;
+    launchKnockback(ended.fighters[1], DIRECTION_SCALE, 0, KNOCKBACK_START);
     const settled = run(ended, IDLE, ROUND_END_TICKS - 1);
     expect(settled.fighters[1].knockbackX).toBe(0);
     expect(settled.fighters[1].x).toBe(ended.fighters[1].x + KNOCKBACK_TOTAL);

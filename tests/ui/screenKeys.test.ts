@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { InputFrame } from '../../src/core/types';
 import { framesFromHeld, KEY_LAYOUTS, KeyboardInput } from '../../src/input/keyboard';
-import { type ScreenKeySlot, screenKeyLayout } from '../../src/ui/screenKeys';
+import { type ScreenAction, type ScreenKeySlot, screenKeyLayout } from '../../src/ui/screenKeys';
 
-const ACTIONS: ReadonlyArray<keyof InputFrame> = [
+const ACTIONS: ReadonlyArray<ScreenAction> = [
   'left',
   'right',
   'jump',
@@ -25,7 +25,7 @@ const ALL_SLOTS: ReadonlyArray<ScreenKeySlot> = [
   'shoulder',
 ];
 
-const SLOT_FOR_ACTION: Readonly<Record<keyof InputFrame, ScreenKeySlot>> = {
+const SLOT_FOR_ACTION: Readonly<Record<ScreenAction, ScreenKeySlot>> = {
   jump: 'dpadTop',
   left: 'dpadLeft',
   right: 'dpadRight',

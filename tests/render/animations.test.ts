@@ -50,7 +50,7 @@ function inAction(id: string, action: FighterAction, tick: number): FighterState
 
 /** Builds a fighter a number of frames into a move. */
 function attacking(id: string, moveId: string, frame: number): FighterState {
-  const attack = { moveId, frame, hasHit: false, connected: false };
+  const attack = { moveId, frame, hasHit: false, connected: false, dirX: 1000, dirZ: 0 };
   return { ...fighterOf(id, 800, 1), action: 'attack', attack };
 }
 

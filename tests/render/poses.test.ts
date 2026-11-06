@@ -23,7 +23,14 @@ function fighterIn(action: FighterAction, overrides: Partial<FighterState> = {})
 
 /** Builds a fighter attacking with the given move at the given frame. */
 function attacking(moveId: string, frame: number): FighterState {
-  const attack: ActiveAttack = { moveId, frame, hasHit: false, connected: false };
+  const attack: ActiveAttack = {
+    moveId,
+    frame,
+    hasHit: false,
+    connected: false,
+    dirX: 1000,
+    dirZ: 0,
+  };
   return fighterIn('attack', { attack });
 }
 

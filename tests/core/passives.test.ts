@@ -254,8 +254,11 @@ describe('mirror matches', () => {
       ...fighter,
       x: 2 * MIDDLE - fighter.x,
       facing: fighter.facing === 1 ? -1 : 1,
+      facingX: 0 - fighter.facingX,
       velocityX: 0 - fighter.velocityX,
       knockbackX: 0 - fighter.knockbackX,
+      knockbackDirX: 0 - fighter.knockbackDirX,
+      attack: fighter.attack === null ? null : { ...fighter.attack, dirX: 0 - fighter.attack.dirX },
       previousInput: mirrored(fighter.previousInput),
     };
   }

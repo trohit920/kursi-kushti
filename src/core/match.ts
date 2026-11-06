@@ -5,7 +5,6 @@
 
 import {
   advanceAttack,
-  applyKnockback,
   canAct,
   chainCancel,
   resolveHits,
@@ -21,10 +20,13 @@ import { rechargedSpecial } from './meters';
 import { advancePassive } from './passives';
 import {
   applyJumpInput,
+  applyKnockback,
   applyWalkInput,
+  type FloorPoint,
   integrate,
   separateFighters,
-  updateFacing,
+  stopWalking,
+  updateLockOn,
   updateMovementAction,
 } from './physics';
 import { advanceIntro, advanceRoundEnd, checkRoundEnd, createFighter, withCarried } from './rounds';
@@ -105,8 +107,11 @@ function cloneMatch(state: MatchState): MatchState {
   };
 }
 
-/** Runs one fighter's timers, input handling and movement for the tick. */
-function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame): void {
+/**
+ * Runs one fighter's timers, input handling and movement for the tick. `foe` is where the opponent
+ * stood when the tick began, so an attack's aim never depends on which seat moved first.
+ */
+function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame, foe: FloorPoint): void {
   const fighter = state.fighters[side];
   const def = state.defs[side];
   fighter.special = rechargedSpecial(fighter, def);
@@ -118,10 +123,10 @@ function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame): void {
   if (canAct(fighter)) {
     applyWalkInput(fighter, input, def.walkSpeed);
     applyJumpInput(fighter, input);
-    if (!tryStartZoneMove(state, side, input)) startAttack(fighter, input, def);
+    if (!tryStartZoneMove(state, side, input, foe)) startAttack(fighter, input, def, foe);
   } else {
-    fighter.velocityX = 0;
-    chainCancel(fighter, input, def);
+    stopWalking(fighter);
+    chainCancel(fighter, input, def, foe);
   }
   integrate(fighter);
   applyKnockback(fighter);
@@ -131,9 +136,13 @@ function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame): void {
 
 /** Runs one fight tick: movement, attacks, separation, hits, then the round-end check. */
 function stepFight(state: MatchState, inputs: [InputFrame, InputFrame]): void {
-  for (const side of [0, 1] as const) stepFighter(state, side, inputs[side] ?? NO_INPUT);
+  const [first, second] = state.fighters;
+  const firstAt: FloorPoint = { x: first.x, z: first.z };
+  const secondAt: FloorPoint = { x: second.x, z: second.z };
+  stepFighter(state, 0, inputs[0] ?? NO_INPUT, secondAt);
+  stepFighter(state, 1, inputs[1] ?? NO_INPUT, firstAt);
   separateFighters(state.fighters);
-  updateFacing(state.fighters);
+  updateLockOn(state.fighters);
   resetStaleCombos(state.fighters);
   resolveHits(state);
   pruneTelegraphs(state);

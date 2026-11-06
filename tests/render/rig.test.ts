@@ -38,7 +38,14 @@ describe('createRig', () => {
   it.each(ROSTER)('keeps %s within budget with its super prop out', (id) => {
     const def = getFighterDef(id);
     const rig = createRig(def.visual);
-    const attack = { moveId: def.superMoveId, frame: 62, hasHit: false, connected: false };
+    const attack = {
+      moveId: def.superMoveId,
+      frame: 62,
+      hasHit: false,
+      connected: false,
+      dirX: 1000,
+      dirZ: 0,
+    };
     const fighter = { ...fighterOf(id, 800, 1), action: 'attack' as const, attack };
     rig.applyFrame(animate(fighter, 0), 0);
     expect(visibleMeshes(rig.root)).toBeLessThanOrEqual(MAX_RIG_DRAW_CALLS);
@@ -51,7 +58,14 @@ describe('createRig', () => {
     const standing = animate(fighterOf('mody', 800, 1), 0);
     rig.applyFrame(standing, 0);
     const atRest = visibleMeshIds(rig.root);
-    const attack = { moveId: def.specialMoveId, frame: 30, hasHit: false, connected: false };
+    const attack = {
+      moveId: def.specialMoveId,
+      frame: 30,
+      hasHit: false,
+      connected: false,
+      dirX: 1000,
+      dirZ: 0,
+    };
     const fighter = { ...fighterOf('mody', 800, 1), action: 'attack' as const, attack };
     rig.applyFrame(animate(fighter, 0), 0);
     const inUse = visibleMeshIds(rig.root);

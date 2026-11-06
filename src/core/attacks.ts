@@ -6,11 +6,11 @@
 
 import { clearChain, openChainWindow, resolveChainMove } from './combos';
 import {
-  ARENA_WIDTH,
   CHAIN_LENGTH,
   CHAIN_LUNGE_KNOCKBACK,
   FIGHTER_HALF_WIDTH,
   FIGHTER_HEIGHT,
+  HIT_HALF_DEPTH,
   HITBOX_BOTTOM,
   HITBOX_TOP,
   MIDPOINT_DIVISOR,
@@ -18,6 +18,7 @@ import {
   SUPER_MAX,
 } from './constants';
 import { getMove } from './data/moves';
+import { boxHitsCircle, type FloorBox } from './geometry';
 import {
   applyBlock,
   applyGuardBreak,
@@ -26,8 +27,10 @@ import {
   resolveDefense,
 } from './guard';
 import { inflictDamage, outgoingDamage, settleRedTape, settleRollStacks } from './passives';
+import { aimAt, type FloorPoint, launchKnockback, stopWalking } from './physics';
 import { createTelegraph, findTelegraph, zoneContains } from './telegraphs';
 import type {
+  ActiveAttack,
   AttackButton,
   FighterDef,
   FighterState,
@@ -37,11 +40,6 @@ import type {
   MoveDef,
   Telegraph,
 } from './types';
-
-/** Knockback lost per tick, in world units per tick. */
-const KNOCKBACK_DECAY = 1;
-const MIN_X = FIGHTER_HALF_WIDTH;
-const MAX_X = ARENA_WIDTH - FIGHTER_HALF_WIDTH;
 
 /** True when the fighter is free to walk, jump or start an attack. */
 export function canAct(fighter: FighterState): boolean {
@@ -86,23 +84,48 @@ function pressedButton(fighter: FighterState, input: InputFrame): AttackButton |
   return null;
 }
 
-/** Starts the attack a button becomes given the current chain, and adds it to the chain. */
-function beginAttack(fighter: FighterState, button: AttackButton, def: FighterDef): void {
-  const moveId = resolveChainMove(def, fighter.chain, button);
-  if (fighter.chain.length > 0) fighter.knockbackX = fighter.facing * CHAIN_LUNGE_KNOCKBACK;
-  fighter.chain = [...fighter.chain, button];
-  fighter.bufferedButton = null;
-  fighter.attack = { moveId, frame: 0, hasHit: false, connected: false };
+/** Aims at the opponent and commits the fighter to a move along that direction. */
+function commitToMove(fighter: FighterState, moveId: string, foe: FloorPoint): void {
+  aimAt(fighter, foe);
+  fighter.attack = {
+    moveId,
+    frame: 0,
+    hasHit: false,
+    connected: false,
+    dirX: fighter.facingX,
+    dirZ: fighter.facingZ,
+  };
   fighter.action = 'attack';
   fighter.actionTicks = 0;
-  fighter.velocityX = 0;
+  stopWalking(fighter);
+}
+
+/** Starts the attack a button becomes given the current chain; a chain step lunges along its aim. */
+function beginAttack(
+  fighter: FighterState,
+  button: AttackButton,
+  def: FighterDef,
+  foe: FloorPoint,
+): void {
+  const moveId = resolveChainMove(def, fighter.chain, button);
+  commitToMove(fighter, moveId, foe);
+  if (fighter.chain.length > 0) {
+    launchKnockback(fighter, fighter.facingX, fighter.facingZ, CHAIN_LUNGE_KNOCKBACK);
+  }
+  fighter.chain = [...fighter.chain, button];
+  fighter.bufferedButton = null;
 }
 
 /** Starts an attack on a rising-edge button press; ground and air attacks are both allowed. */
-export function startAttack(fighter: FighterState, input: InputFrame, def: FighterDef): void {
+export function startAttack(
+  fighter: FighterState,
+  input: InputFrame,
+  def: FighterDef,
+  foe: FloorPoint,
+): void {
   if (!canAct(fighter)) return;
   const button = pressedButton(fighter, input);
-  if (button !== null) beginAttack(fighter, button, def);
+  if (button !== null) beginAttack(fighter, button, def, foe);
 }
 
 /** Picks the zone move a fresh press starts: the super when ready, else the special when ready. */
@@ -120,7 +143,12 @@ function pickZoneMove(fighter: FighterState, input: InputFrame, def: FighterDef)
  * is full: the meter is spent, the ground warning is posted and the start events are recorded.
  * Returns true when a move started. Never chains out of an attack, a stun or a block.
  */
-export function tryStartZoneMove(state: MatchState, side: 0 | 1, input: InputFrame): boolean {
+export function tryStartZoneMove(
+  state: MatchState,
+  side: 0 | 1,
+  input: InputFrame,
+  foe: FloorPoint,
+): boolean {
   const fighter = state.fighters[side];
   if (!canAct(fighter) || !fighter.grounded) return false;
   const move = pickZoneMove(fighter, input, state.defs[side]);
@@ -128,10 +156,7 @@ export function tryStartZoneMove(state: MatchState, side: 0 | 1, input: InputFra
   if (move.kind === 'super') fighter.super = 0;
   else fighter.special = 0;
   clearChain(fighter);
-  fighter.attack = { moveId: move.id, frame: 0, hasHit: false, connected: false };
-  fighter.action = 'attack';
-  fighter.actionTicks = 0;
-  fighter.velocityX = 0;
+  commitToMove(fighter, move.id, foe);
   state.events.push({ type: move.kind === 'super' ? 'superStart' : 'specialStart', fighter: side });
   const telegraph = createTelegraph(side, fighter, move, state.tick);
   if (telegraph !== null) {
@@ -145,26 +170,20 @@ export function tryStartZoneMove(state: MatchState, side: 0 | 1, input: InputFra
  * Buffers a press made while a connected attack is active or recovering, and starts it on the
  * first recovery frame (or at once if already recovering). Whiffs and finishers never cancel.
  */
-export function chainCancel(fighter: FighterState, input: InputFrame, def: FighterDef): void {
+export function chainCancel(
+  fighter: FighterState,
+  input: InputFrame,
+  def: FighterDef,
+  foe: FloorPoint,
+): void {
   const attack = fighter.attack;
   if (attack === null || !attack.connected || fighter.chain.length >= CHAIN_LENGTH) return;
   const move = getMove(attack.moveId);
   if (move.zone !== null || attack.frame < move.startup) return;
   fighter.bufferedButton = pressedButton(fighter, input) ?? fighter.bufferedButton;
   if (fighter.bufferedButton !== null && attack.frame >= move.startup + move.active) {
-    beginAttack(fighter, fighter.bufferedButton, def);
+    beginAttack(fighter, fighter.bufferedButton, def, foe);
   }
-}
-
-/** Applies knockback to x with wall clamping, then decays it by one toward zero. */
-export function applyKnockback(fighter: FighterState): void {
-  if (fighter.knockbackX === 0) return;
-  const target = fighter.x + fighter.knockbackX;
-  fighter.x = Math.min(MAX_X, Math.max(MIN_X, target));
-  const hitWall = fighter.x !== target;
-  const decayed = Math.max(0, Math.abs(fighter.knockbackX) - KNOCKBACK_DECAY);
-  const stops = hitWall || decayed === 0;
-  fighter.knockbackX = stops ? 0 : Math.sign(fighter.knockbackX) * decayed;
 }
 
 /** True when the attack is in its active frames and has not yet hit. */
@@ -175,17 +194,30 @@ function isLive(fighter: FighterState): boolean {
   return attack.frame >= move.startup && attack.frame < move.startup + move.active;
 }
 
-/** True when the attacker's hitbox overlaps the defender's hurtbox. */
-function overlaps(attacker: FighterState, defender: FighterState, move: MoveDef): boolean {
-  const reachX = attacker.x + attacker.facing * move.reach;
-  const hitMin = Math.min(attacker.x, reachX);
-  const hitMax = Math.max(attacker.x, reachX);
-  const horizontal =
-    hitMin < defender.x + FIGHTER_HALF_WIDTH && hitMax > defender.x - FIGHTER_HALF_WIDTH;
+/**
+ * True when the attacker's hitbox overlaps the defender's hurtbox: on the floor, a box along the
+ * attack's fixed direction from where the attacker is now; in the air, the height bands.
+ */
+function overlaps(
+  attacker: FighterState,
+  defender: FighterState,
+  move: MoveDef,
+  attack: ActiveAttack,
+): boolean {
   const vertical =
     attacker.y + HITBOX_BOTTOM < defender.y + FIGHTER_HEIGHT &&
     attacker.y + HITBOX_TOP > defender.y;
-  return horizontal && vertical;
+  if (!vertical) return false;
+  const box: FloorBox = {
+    originX: attacker.x,
+    originZ: attacker.z,
+    dirX: attack.dirX,
+    dirZ: attack.dirZ,
+    near: 0,
+    far: move.reach,
+    halfDepth: HIT_HALF_DEPTH,
+  };
+  return boxHitsCircle(box, defender.x, defender.z, FIGHTER_HALF_WIDTH);
 }
 
 /** True when a zone move's fixed warning covers the defender; the attacker's body is irrelevant. */
@@ -213,12 +245,13 @@ export function findHits(
     const move = getMove(source.attack.moveId);
     const landed =
       move.zone === null
-        ? overlaps(source, fighters[defender], move)
+        ? overlaps(source, fighters[defender], move, source.attack)
         : zoneHits(telegraphs, attacker, move.id, fighters[defender]);
     if (landed) {
       const passive = defs[attacker].passive;
       const damage = outgoingDamage(source, fighters[defender], move.damage, attacker, passive);
-      hits.push({ attacker, defender, move, damage });
+      const { dirX, dirZ } = source.attack;
+      hits.push({ attacker, defender, move, dirX, dirZ, damage });
     }
   }
   return hits;
@@ -273,7 +306,7 @@ function applyHit(state: MatchState, hit: Hit, outcome: DefenseOutcome): void {
   defender.actionTicks = move.hitstun;
   defender.attack = null;
   clearChain(defender);
-  defender.knockbackX = attacker.facing * move.knockback;
+  launchKnockback(defender, hit.dirX, hit.dirZ, move.knockback);
   pushHitEvent(state, hit, attacker);
   if (outcome === 'guardBreak') applyGuardBreak(state, hit);
 }

@@ -16,6 +16,8 @@ export const KEY_LAYOUTS: readonly [KeyLayout, KeyLayout] = [
   {
     left: ['KeyA'],
     right: ['KeyD'],
+    up: [],
+    down: [],
     jump: ['KeyW', 'Space'],
     punch: ['KeyJ'],
     kick: ['KeyK'],
@@ -26,6 +28,8 @@ export const KEY_LAYOUTS: readonly [KeyLayout, KeyLayout] = [
   {
     left: ['ArrowLeft'],
     right: ['ArrowRight'],
+    up: [],
+    down: [],
     jump: ['ArrowUp'],
     punch: ['Comma'],
     kick: ['Period'],

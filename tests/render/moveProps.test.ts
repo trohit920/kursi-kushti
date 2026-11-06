@@ -49,7 +49,7 @@ function anchors(): { root: THREE.Group; spine: THREE.Group; rightHand: THREE.Gr
 
 /** A fighter partway through a move. */
 function inMove(id: string, moveId: string, frame: number) {
-  const attack = { moveId, frame, hasHit: false, connected: false };
+  const attack = { moveId, frame, hasHit: false, connected: false, dirX: 1000, dirZ: 0 };
   return { ...fighterOf(id, 800, 1), action: 'attack' as const, attack };
 }
 

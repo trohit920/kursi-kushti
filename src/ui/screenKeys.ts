@@ -33,8 +33,11 @@ export interface ScreenKeyDef {
   slot: ScreenKeySlot;
 }
 
+/** Actions with an on-screen key; walking in depth has none until the 3D controls arrive. */
+export type ScreenAction = Exclude<keyof InputFrame, 'up' | 'down'>;
+
 /** Slot per action: movement on the D-pad, attacks on the face diamond, parry on the shoulder. */
-const SLOTS: Readonly<Record<keyof InputFrame, ScreenKeySlot>> = {
+const SLOTS: Readonly<Record<ScreenAction, ScreenKeySlot>> = {
   jump: 'dpadTop',
   left: 'dpadLeft',
   right: 'dpadRight',
@@ -53,7 +56,7 @@ const FACE_SLOTS: ReadonlySet<ScreenKeySlot> = new Set([
   'faceRight',
   'faceBottom',
 ]);
-const CAPTIONS: Readonly<Record<keyof InputFrame, string>> = {
+const CAPTIONS: Readonly<Record<ScreenAction, string>> = {
   left: 'Left',
   right: 'Right',
   jump: 'Jump',
@@ -82,7 +85,7 @@ function labelForCode(code: string): string {
 
 /** Returns the on-screen keys for a layout: one key per action, each with its diamond slot. */
 export function screenKeyLayout(layout: KeyLayout): ScreenKeyDef[] {
-  return (Object.keys(SLOTS) as Array<keyof InputFrame>).map((action) => {
+  return (Object.keys(SLOTS) as ScreenAction[]).map((action) => {
     const code = layout[action][0] ?? '';
     return {
       code,

@@ -201,6 +201,8 @@ describe('Thick Skin', () => {
       frame: finisher.startup - 1,
       hasHit: false,
       connected: false,
+      dirX: 1000,
+      dirZ: 0,
     };
     const { state, events } = strike(start, 0, NO_INPUT, PARRY);
     const defender = state.fighters[1];

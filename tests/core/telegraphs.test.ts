@@ -5,7 +5,9 @@ import {
   PERFECT_BLOCK_WINDOW_TICKS,
   ROUND_END_TICKS,
   SPECIAL_MAX,
+  START_Z,
   SUPER_MAX,
+  ZONE_HALF_DEPTH,
   ZONE_MAX_HIT_Y,
 } from '../../src/core/constants';
 import { getMove } from '../../src/core/data/moves';
@@ -232,6 +234,13 @@ describe('ground warning', () => {
     expect(telegraph).toEqual({
       owner: 0,
       moveId: 'mody_special',
+      originX: ATTACKER_X,
+      originZ: START_Z,
+      dirX: 1000,
+      dirZ: 0,
+      near: 40,
+      far: 40 + 300,
+      halfDepth: ZONE_HALF_DEPTH,
       x0: ATTACKER_X + 40,
       x1: ATTACKER_X + 40 + 300,
       activeTick: start.tick + SPECIAL_MOVE.startup,
@@ -261,9 +270,7 @@ describe('ground warning', () => {
   it('is clipped to the arena', () => {
     const near = readyFight(IN_ZONE_X);
     near.fighters[0].x = 1500;
-    near.fighters[1].x = 1000;
-    near.fighters[1].facing = 1;
-    near.fighters[0].facing = 1;
+    near.fighters[1].x = 1560;
     const right = stepMatch(near, [SPECIAL, NO_INPUT]);
     expect(right.telegraphs[0]).toMatchObject({ x0: 1540, x1: ARENA_WIDTH });
     const edge = readyFight(IN_ZONE_X);
@@ -278,7 +285,21 @@ describe('ground warning', () => {
     state.phase = 'roundEnd';
     state.phaseTicks = ROUND_END_TICKS - 1;
     state.telegraphs = [
-      { owner: 0, moveId: 'mody_special', x0: 0, x1: 100, activeTick: 1, endTick: 999999 },
+      {
+        owner: 0,
+        moveId: 'mody_special',
+        originX: 0,
+        originZ: START_Z,
+        dirX: 1000,
+        dirZ: 0,
+        near: 0,
+        far: 100,
+        halfDepth: ZONE_HALF_DEPTH,
+        x0: 0,
+        x1: 100,
+        activeTick: 1,
+        endTick: 999999,
+      },
     ];
     const next = stepMatch(state, [NO_INPUT, NO_INPUT]);
     expect(next.phase).toBe('intro');

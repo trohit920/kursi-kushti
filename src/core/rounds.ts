@@ -3,7 +3,6 @@
  * and fighter reset between rounds. All functions mutate the already-cloned match they receive.
  */
 
-import { applyKnockback } from './attacks';
 import {
   INTRO_TICKS,
   MAX_ROUNDS,
@@ -11,9 +10,11 @@ import {
   ROUND_TICKS,
   ROUNDS_TO_WIN,
   START_X,
+  START_Z,
 } from './constants';
+import { DIRECTION_SCALE } from './geometry';
 import { createPassiveState } from './passives';
-import { integrate, updateMovementAction } from './physics';
+import { applyKnockback, integrate, stopWalking, updateMovementAction } from './physics';
 import {
   type CarriedFighter,
   type FighterDef,
@@ -25,16 +26,24 @@ import {
 /** Index of a fighter in the match. */
 type Side = 0 | 1;
 
-/** Builds a fighter standing at x, facing the given direction, at full health. */
+/** Builds a fighter standing at x on the middle line, facing the given side, at full health. */
 export function createFighter(def: FighterDef, x: number, facing: 1 | -1): FighterState {
   return {
     id: def.id,
     x,
     y: 0,
+    z: START_Z,
     velocityX: 0,
     velocityY: 0,
+    velocityZ: 0,
     knockbackX: 0,
+    knockbackZ: 0,
+    knockbackSpeed: 0,
+    knockbackDirX: 0,
+    knockbackDirZ: 0,
     facing,
+    facingX: facing * DIRECTION_SCALE,
+    facingZ: 0,
     grounded: true,
     health: def.maxHealth,
     maxHealth: def.maxHealth,
@@ -100,7 +109,7 @@ function applyKnockouts(state: MatchState): boolean {
     fighter.action = 'ko';
     fighter.actionTicks = 0;
     fighter.attack = null;
-    fighter.velocityX = 0;
+    stopWalking(fighter);
     state.events.push({ type: 'ko', fighter: side });
   }
   return anyKo;
@@ -171,7 +180,7 @@ function startNextRound(state: MatchState): void {
 /** During round end every fighter stops walking, falls until landing, and knockback decays out. */
 function settleFighters(state: MatchState): void {
   for (const fighter of state.fighters) {
-    fighter.velocityX = 0;
+    stopWalking(fighter);
     if (!fighter.grounded) integrate(fighter);
     applyKnockback(fighter);
     updateMovementAction(fighter);
