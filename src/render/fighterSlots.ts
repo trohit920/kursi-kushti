@@ -5,10 +5,10 @@
  */
 
 import * as THREE from 'three';
-import type { FighterVisual, GameEvent } from '../core/types';
+import type { GameEvent } from '../core/types';
 import type { AnimationContext, AnimationFrame } from './animations';
 import { overlayMaterial } from './materials';
-import { createRig, type FighterRig } from './rig';
+import type { FighterRig } from './rig';
 import { FEET_RING_RADIUS } from './viewMath';
 
 const SHADOW_RADIUS = 0.8;
@@ -121,13 +121,8 @@ function createFeetRing(color: number): THREE.Mesh {
   return ring;
 }
 
-/** Builds the rig, shadow and feet ring of one fighter and adds them to the scene. */
-export function createSlot(
-  scene: THREE.Scene,
-  visual: FighterVisual,
-  ringColor: number,
-): FighterSlot {
-  const rig = createRig(visual);
+/** Builds the shadow and feet ring of one fighter and adds them and its rig to the scene. */
+export function createSlot(scene: THREE.Scene, rig: FighterRig, ringColor: number): FighterSlot {
   const shadowMaterial = overlayMaterial({
     map: createShadowTexture(),
     transparent: true,

@@ -228,6 +228,7 @@ function addBalloons(group: THREE.Group, surface: SurfaceMaker): void {
 
 /** The packed afternoon rally. */
 export const PACKED_RALLY: ArenaRecipe = {
+  floorLook: 'woven',
   skyStops: SKY_STOPS,
   lights: {
     skyColor: 0xcfe6ff,
@@ -253,7 +254,6 @@ export const PACKED_RALLY: ArenaRecipe = {
   floor: (surface) => ({
     ground: surface(GROUND_COLOR, 'earth'),
     mat: MAT_COLOR,
-    matLook: 'woven',
     matRelief: 0.8,
     edgeBack: MAT_EDGE_BACK,
     edgeFront: MAT_EDGE_FRONT,

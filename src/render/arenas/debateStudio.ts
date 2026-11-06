@@ -277,6 +277,7 @@ function paintGrid(context: CanvasRenderingContext2D): void {
 
 /** The debate studio. */
 export const DEBATE_STUDIO: ArenaRecipe = {
+  floorLook: 'panel',
   skyStops: SKY_STOPS,
   lights: {
     skyColor: 0x5a6ab0,
@@ -319,7 +320,6 @@ export const DEBATE_STUDIO: ArenaRecipe = {
       ),
     ),
     mat: MAT_COLOR,
-    matLook: 'panel',
     matRelief: 0.15,
     edgeBack: EDGE_CYAN,
     edgeFront: EDGE_PINK,

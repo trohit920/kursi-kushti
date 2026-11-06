@@ -1,10 +1,13 @@
 /**
  * Asks the worker for procedural maps, so painting never holds up the main thread. Where a worker cannot
- * start, the same pure painter runs on the main thread in its own task instead.
+ * start, stops answering or breaks, the same pure painter runs on the main thread in its own tasks.
  */
 
 import type { PaintRequest } from './mapPainter.worker';
 import { generateMaps, type MapKind, type SurfaceMaps } from './proceduralMaps';
+
+/** With work waiting, this long with no answer means the worker is stuck, in ms. */
+const WORKER_SILENCE_MS = 8000;
 
 /** What the worker answers. */
 interface PaintReply {
@@ -14,6 +17,7 @@ interface PaintReply {
 
 let worker: Worker | null | undefined;
 let nextId = 1;
+let watchdog: ReturnType<typeof setTimeout> | undefined;
 const waiting = new Map<number, PaintRequest & { resolve(maps: SurfaceMaps): void }>();
 
 /** Paints on the main thread, a turn from now. */
@@ -21,13 +25,21 @@ function paintHere(kind: MapKind, size: number): Promise<SurfaceMaps> {
   return new Promise((resolve) => setTimeout(() => resolve(generateMaps(kind, size)), 0));
 }
 
-/** The worker broke: everything still waiting is painted here. */
+/** The worker broke or went quiet: everything still waiting is painted here, and it is let go. */
 function failOver(): void {
+  clearTimeout(watchdog);
+  worker?.terminate();
   worker = null;
   for (const { kind, size, resolve } of waiting.values()) {
     void paintHere(kind, size).then(resolve);
   }
   waiting.clear();
+}
+
+/** Restarts the wait for the worker's next answer, while any work is out. */
+function watchWorker(): void {
+  clearTimeout(watchdog);
+  if (waiting.size > 0) watchdog = setTimeout(failOver, WORKER_SILENCE_MS);
 }
 
 /** Starts the worker the first time; null when this browser cannot. */
@@ -42,6 +54,7 @@ function painter(): Worker | null {
   worker.onmessage = ({ data }: MessageEvent<PaintReply>) => {
     waiting.get(data.id)?.resolve(data.maps);
     waiting.delete(data.id);
+    watchWorker();
   };
   worker.onerror = failOver;
   return worker;
@@ -55,5 +68,6 @@ export function paintMaps(kind: MapKind, size: number): Promise<SurfaceMaps> {
     const id = nextId++;
     waiting.set(id, { id, kind, size, resolve });
     active.postMessage({ id, kind, size } satisfies PaintRequest);
+    watchWorker();
   });
 }

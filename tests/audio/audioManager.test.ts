@@ -143,12 +143,80 @@ describe('AudioManager prepared ahead', () => {
     let tries = 0;
     const manager = new AudioManager(() => {
       tries += 1;
-      if (tries === 1) throw new RangeError('no device yet');
+      if (tries === 1) throw new DOMException('no device yet', 'NotSupportedError');
       return fake.ctx as unknown as AudioContext;
     });
     manager.prepareAhead();
     manager.unlock();
     expect(manager.state()).not.toBeNull();
+  });
+});
+
+describe('AudioManager first press', () => {
+  /** A stand-in for the page, which only keeps listeners. */
+  function fakeTarget() {
+    const listeners = new Set<() => void>();
+    return {
+      target: {
+        addEventListener: (_name: string, handler: () => void) => listeners.add(handler),
+        removeEventListener: (_name: string, handler: () => void) => listeners.delete(handler),
+      } as unknown as Window,
+      press: () => {
+        for (const handler of [...listeners]) handler();
+      },
+      count: () => listeners.size,
+    };
+  }
+
+  it('hands the opening to defer, so the press itself does not wait', () => {
+    const fake = fakeContext();
+    let built = 0;
+    let open: () => void = () => undefined;
+    const manager = new AudioManager(() => {
+      built += 1;
+      return fake.ctx as unknown as AudioContext;
+    });
+    const page = fakeTarget();
+    manager.unlockOnFirstGesture(page.target, (later) => {
+      open = later;
+    });
+    page.press();
+    page.press();
+    expect(built).toBe(0);
+    open();
+    expect(built).toBe(1);
+    expect(manager.state()).not.toBeNull();
+  });
+
+  it('wakes at once when a context was prepared ahead', () => {
+    const fake = fakeContext();
+    const manager = new AudioManager(() => fake.ctx as unknown as AudioContext);
+    const page = fakeTarget();
+    manager.prepareAhead();
+    manager.unlockOnFirstGesture(page.target, () => {
+      throw new RangeError('must not defer');
+    });
+    page.press();
+    expect(manager.state()).not.toBeNull();
+  });
+
+  it('opens for a waiting press when a match starts, and only then', () => {
+    const fake = fakeContext();
+    const manager = new AudioManager(() => fake.ctx as unknown as AudioContext);
+    manager.openIfGestured();
+    expect(manager.state()).toBeNull();
+    const page = fakeTarget();
+    manager.unlockOnFirstGesture(page.target, () => undefined);
+    page.press();
+    manager.openIfGestured();
+    expect(manager.state()).not.toBeNull();
+  });
+
+  it('passes on an unexpected error while preparing', () => {
+    const manager = new AudioManager(() => {
+      throw new RangeError('a bug');
+    });
+    expect(() => manager.prepareAhead()).toThrow(RangeError);
   });
 });
 

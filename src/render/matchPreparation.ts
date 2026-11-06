@@ -1,19 +1,21 @@
 /**
  * Gets a match view ready in short steps with waits between, so a loading screen can show and nothing
  * stalls: maps painted off the main thread, the reflection map filtered, the arena and fighters built,
- * then every program linked and everything uploaded. The same steps rehearse a match in idle time.
+ * then every program linked and everything uploaded. The same steps rehearse a match in idle time, at
+ * the slower pace the idle gate sets.
  */
 
 import type { ArenaId } from '../core/matchTypes';
 import type { RulesKind } from '../core/modes/modeTypes';
 import type { FighterVisual } from '../core/types';
-import { arenaLights, paintArenaMaps, takeArena } from './arena';
-import { WEAVE_SIZE } from './figureMaterial';
+import { type Arena, arenaLights, shelveArena, takeArena } from './arena';
+import { paintArenaMaps } from './mapCache';
 import { MatchView } from './matchView';
+import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
-import { paintAhead } from './surfaceTextures';
-import { giveWay } from './warmScene';
+import { createRig, type FighterRig } from './rig';
+import { PROMPT_PACING, type WarmPacing } from './warmScene';
 
 /** What a match needs from the renderer's point of view. */
 export interface MatchViewRequest {
@@ -25,22 +27,55 @@ export interface MatchViewRequest {
   rules: RulesKind | null;
 }
 
-/** Everything that can be painted ahead of a match, before the first object is made. */
-export async function prepareSurfaces(arenaId: ArenaId): Promise<void> {
-  await Promise.all([paintArenaMaps(arenaId, activeQuality()), paintAhead('weave', WEAVE_SIZE)]);
+/** Builds the second fighter and the view around them; a stop lets go of what was made so far. */
+async function buildView(
+  request: MatchViewRequest,
+  pacing: WarmPacing,
+  first: FighterRig,
+  arena: Arena,
+  builtAt: QualityConfig,
+): Promise<MatchView> {
+  try {
+    await pacing.pace();
+    const second = createRig(request.visuals[1]);
+    try {
+      await pacing.pace();
+      return new MatchView({ ...request, rigs: [first, second], arena, builtAt });
+    } catch (error) {
+      second.dispose();
+      throw error;
+    }
+  } catch (error) {
+    first.dispose();
+    shelveArena(request.arenaId, builtAt, arena);
+    throw error;
+  }
 }
 
 /** Builds a match view and gets it ready to draw without a stall. */
-export async function prepareMatchView(request: MatchViewRequest): Promise<MatchView> {
-  const { host, arenaId } = request;
-  await prepareSurfaces(arenaId);
-  await host.prepareEnvironment(arenaLights(arenaId).studio);
-  await giveWay();
+export async function prepareMatchView(
+  request: MatchViewRequest,
+  pacing: WarmPacing = PROMPT_PACING,
+): Promise<MatchView> {
+  const { host, arenaId, visuals } = request;
+  const { pace } = pacing;
   const builtAt = activeQuality();
-  const arena = takeArena(arenaId, builtAt);
-  await giveWay();
-  const view = new MatchView({ ...request, arena, builtAt });
-  await giveWay();
-  await view.warm();
-  return view;
+  await paintArenaMaps(arenaId, builtAt.textureSize);
+  await pace();
+  host.fit(window.innerWidth, window.innerHeight, pixelRatioFor(builtAt, window.devicePixelRatio));
+  await pace();
+  await host.prepareEnvironment(arenaLights(arenaId).studio);
+  await pace();
+  const arena = await takeArena(arenaId, builtAt, pace);
+  await pace();
+  const first = createRig(visuals[0]);
+  const view = await buildView(request, pacing, first, arena, builtAt);
+  try {
+    await pace();
+    await view.warm(pacing);
+    return view;
+  } catch (error) {
+    view.dispose();
+    throw error;
+  }
 }

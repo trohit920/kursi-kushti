@@ -24,6 +24,8 @@ const FAILED_STEP_UP_MS = 15_000;
 const BACKOFF_FACTOR = 2;
 /** This long in nothing but slow frames steps down however few they are, in ms. */
 const SUSTAINED_SLOW_MS = 2500;
+/** A frame this long says nothing about the tier, in ms: a stall, or a throttled background tab. */
+const NOT_EVIDENCE_MS = 1000;
 
 /** Watches frame times and says when to change tier. */
 export class QualityGovernor {
@@ -50,6 +52,10 @@ export class QualityGovernor {
   /** Takes one frame's time, in ms, and returns the new tier when it changes; zero is ignored. */
   observe(frameMs: number): QualityTier | null {
     if (!(frameMs > 0)) return null;
+    if (frameMs >= NOT_EVIDENCE_MS) {
+      this.slowRunMs = 0;
+      return null;
+    }
     const slow = frameMs >= SLOW_FRAME_MS;
     this.record(slow);
     this.ageStepUp(frameMs);
@@ -59,6 +65,11 @@ export class QualityGovernor {
     this.comfortableMs =
       this.slowCount > SLOW_ALLOWED_TO_STEP_UP ? 0 : this.comfortableMs + frameMs;
     return this.comfortableMs >= this.stepUpWaitMs ? this.stepUp() : null;
+  }
+
+  /** Forgets recent frames, for a page coming back into view, whose last frames were throttled. */
+  forgetRecent(): void {
+    this.clearWindow();
   }
 
   /** Puts one frame in the rolling window. */

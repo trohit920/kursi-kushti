@@ -19,10 +19,24 @@ const GPU_WAIT_MS = 400;
 const GPU_POLL_MS = 2;
 const DEFAULT_EXPOSURE = 1;
 
-/** The parts of a Three.js program used here, which its published types leave out. */
-interface LiveProgram {
+/** The parts of a Three.js program used here; a test holds this to the installed Three.js. */
+export interface LiveProgram {
   usedTimes: number;
-  isReady(): boolean;
+  program?: WebGLProgram;
+  isReady?(): boolean;
+}
+
+/** Raised when a shader will not link on this device. */
+export class ShaderLinkError extends Error {
+  constructor() {
+    super('A graphics shader did not link.');
+    this.name = 'ShaderLinkError';
+  }
+}
+
+/** Whether a program has linked; without the method it counts as ready, and its first use just waits. */
+export function programLinkDone(program: Pick<LiveProgram, 'isReady'>): boolean {
+  return typeof program.isReady === 'function' ? program.isReady() : true;
 }
 
 /** Hears the browser taking the context away and giving it back. */
@@ -51,6 +65,8 @@ export class RendererHost {
   private readonly environments = new Map<EnvStudio, THREE.WebGLRenderTarget>();
   private readonly restoreListeners = new Set<() => void>();
   private readonly pinned = new WeakSet<object>();
+  private readonly verified = new WeakSet<object>();
+  private readonly disturbListeners = new Set<() => void>();
   private readonly size = new THREE.Vector2();
   private generator: THREE.PMREMGenerator | null = null;
   private generatorWarm = false;
@@ -123,6 +139,32 @@ export class RendererHost {
     renderer.setDrawingBufferSize(width, height, pixelRatio);
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
+    this.noteCanvasDisturbed();
+  }
+
+  /** Calls back when something other than the owner has touched the canvas, so it can redraw. */
+  onCanvasDisturbed(listener: () => void): () => void {
+    this.disturbListeners.add(listener);
+    return () => {
+      this.disturbListeners.delete(listener);
+    };
+  }
+
+  /** Says the canvas was drawn on or wiped by something else: any draw wipes a presented buffer. */
+  noteCanvasDisturbed(): void {
+    for (const listener of this.disturbListeners) listener();
+  }
+
+  /** Throws if any program made so far failed to link; call once they are ready. */
+  verifyPrograms(): void {
+    if (this.lost) return;
+    const gl = this.renderer.getContext();
+    for (const live of this.livePrograms()) {
+      if (this.verified.has(live) || live.program === undefined) continue;
+      if (gl.getProgramParameter(live.program, gl.LINK_STATUS) !== true)
+        throw new ShaderLinkError();
+      this.verified.add(live);
+    }
   }
 
   /** Makes sure a reflection map exists, waiting on any shader link without blocking. */
@@ -183,7 +225,7 @@ export class RendererHost {
 
   /** Whether every program made so far has linked. */
   private programsReady(): boolean {
-    return this.livePrograms().every((program) => program.isReady());
+    return this.livePrograms().every(programLinkDone);
   }
 
   /** Every program the renderer holds now. */

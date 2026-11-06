@@ -1,93 +1,71 @@
 import { describe, expect, it } from 'vitest';
-import { runInSlices, type SliceHost } from '../../src/render/workSlices';
+import { runPaced, WorkStoppedError } from '../../src/render/workSlices';
 
-const BUDGET_MS = 8;
-
-/** A host whose clock only moves when a step says so, and whose idle turns the test releases. */
-function fakeHost(): SliceHost & { turns: number; advance(ms: number): void; release(): void } {
-  let clockMs = 0;
+/** A pace the test releases by hand. */
+function handPace(): { pace(): Promise<void>; release(): void; waits(): number } {
   let waiting: (() => void) | null = null;
+  let waits = 0;
   return {
-    turns: 0,
-    now: () => clockMs,
-    nextTurn(callback) {
-      this.turns += 1;
-      waiting = callback;
-    },
-    advance(ms) {
-      clockMs += ms;
-    },
-    release() {
-      const callback = waiting;
+    pace: () =>
+      new Promise((resolve) => {
+        waits += 1;
+        waiting = resolve;
+      }),
+    release: () => {
+      const go = waiting;
       waiting = null;
-      callback?.();
+      go?.();
     },
+    waits: () => waits,
   };
 }
 
 /** Lets promise callbacks run. */
 async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
+  for (let i = 0; i < 6; i++) await Promise.resolve();
 }
 
-describe('runInSlices', () => {
-  it('does nothing until the first idle turn', async () => {
-    const host = fakeHost();
+describe('runPaced', () => {
+  it('runs nothing until the pace allows, then one step per wait', async () => {
+    const hand = handPace();
     const ran: number[] = [];
-    void runInSlices([() => ran.push(1)], host, BUDGET_MS);
+    const done = runPaced([() => ran.push(1), () => ran.push(2)], hand.pace, () => false);
     await settle();
     expect(ran).toEqual([]);
-    host.release();
+    hand.release();
     await settle();
     expect(ran).toEqual([1]);
-  });
-
-  it('runs several cheap steps in one turn, and gives way once the budget is spent', async () => {
-    const host = fakeHost();
-    const ran: number[] = [];
-    const step = (id: number, ms: number) => () => {
-      ran.push(id);
-      host.advance(ms);
-    };
-    const done = runInSlices([step(1, 2), step(2, 2), step(3, 5), step(4, 1)], host, BUDGET_MS);
-    host.release();
-    await settle();
-    expect(ran).toEqual([1, 2, 3]);
-    host.release();
+    hand.release();
     await done;
-    expect(ran).toEqual([1, 2, 3, 4]);
+    expect(ran).toEqual([1, 2]);
+    expect(hand.waits()).toBe(2);
   });
 
-  it('waits out a step that returns a promise before going on', async () => {
-    const host = fakeHost();
-    const ran: string[] = [];
+  it('waits out a step that returns a promise before the next wait', async () => {
+    const hand = handPace();
     let finish: () => void = () => undefined;
-    const done = runInSlices(
+    const done = runPaced(
       [
         () =>
           new Promise<void>((resolve) => {
             finish = resolve;
           }),
-        () => ran.push('after'),
       ],
-      host,
-      BUDGET_MS,
+      hand.pace,
+      () => false,
     );
-    host.release();
+    hand.release();
     await settle();
-    expect(ran).toEqual([]);
+    expect(hand.waits()).toBe(1);
     finish();
-    await settle();
-    host.release();
     await done;
-    expect(ran).toEqual(['after']);
   });
 
-  it('stops before the next step when asked', async () => {
-    const host = fakeHost();
+  it('stops between steps when asked', async () => {
+    const hand = handPace();
     const ran: number[] = [];
     let stopped = false;
-    const done = runInSlices(
+    const done = runPaced(
       [
         () => {
           ran.push(1);
@@ -95,12 +73,36 @@ describe('runInSlices', () => {
         },
         () => ran.push(2),
       ],
-      host,
-      BUDGET_MS,
+      hand.pace,
       () => stopped,
     );
-    host.release();
+    hand.release();
+    await settle();
+    hand.release();
     await done;
     expect(ran).toEqual([1]);
+  });
+
+  it('ends quietly when a step is abandoned, and passes on any other error', async () => {
+    const quiet = runPaced(
+      [
+        () => {
+          throw new WorkStoppedError();
+        },
+      ],
+      () => Promise.resolve(),
+      () => false,
+    );
+    await expect(quiet).resolves.toBeUndefined();
+    const loud = runPaced(
+      [
+        () => {
+          throw new RangeError('real');
+        },
+      ],
+      () => Promise.resolve(),
+      () => false,
+    );
+    await expect(loud).rejects.toThrow(RangeError);
   });
 });

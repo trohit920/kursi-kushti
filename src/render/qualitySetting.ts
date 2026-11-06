@@ -61,10 +61,12 @@ export function startQualityFromDevice(): void {
   const tier = startingTier(hints);
   governor = new QualityGovernor(tier);
   activeTier = tier;
+  document.addEventListener('visibilitychange', () => governor?.forgetRecent());
 }
 
 /** Gives the governor one match frame's time, in milliseconds; it may change the tier. */
 export function noteFrameTime(frameMs: number): void {
+  if (document.hidden) return;
   const change = governor?.observe(frameMs) ?? null;
   if (change !== null) adopt(change);
 }

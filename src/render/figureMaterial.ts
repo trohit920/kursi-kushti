@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { WEAVE_SIZE } from './arenaMaps';
 import { mapTextures } from './surfaceTextures';
 
 /** How much of a thread pattern a surface shows; this value means hair, stretching it into strands. */
@@ -52,7 +53,6 @@ const FINISH_ITEM_SIZE = 4;
 const FLASH_COLOR = 0xffe9c2;
 const WHITE = 0xffffff;
 /** Thread pattern's map size: a small tile, as a figure never fills the screen. */
-export const WEAVE_SIZE = 256;
 const WEAVE_ANISOTROPY = 4;
 const WEAVE_NORMAL_SCALE = 1;
 /** Hair streaks: the thread tile stretched this far along a strand. */

@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import { SET_PIECE_MAP_SIZE } from './arenaMaps';
 import type { MapKind } from './proceduralMaps';
 import type { QualityConfig } from './quality';
 import { mapTextures, SHARED_TEXTURE_KEY } from './surfaceTextures';
@@ -55,8 +56,6 @@ const FINISH_LOOKS: Readonly<Record<SurfaceFinish, FinishLook>> = {
   },
 };
 const PAINTED_MAP_ROUGHNESS = 0.7;
-/** Set pieces stand far back, so their detail maps stop here; only the floor takes a tier's full size. */
-export const SET_PIECE_MAP_SIZE = 512;
 
 /** A surface with procedural detail maps, tiled by world position when baked. */
 export function detailedMaterial(

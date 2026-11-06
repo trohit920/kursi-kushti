@@ -168,6 +168,11 @@ export class LightRig {
     this.group.add(this.key, rim);
   }
 
+  /** Whether the key light casts a shadow just now. */
+  isCasting(): boolean {
+    return this.key.castShadow;
+  }
+
   /** Turns the key light's shadow on or off without touching its map, to compile for another tier. */
   setShadowCasting(casting: boolean): void {
     this.key.castShadow = casting;

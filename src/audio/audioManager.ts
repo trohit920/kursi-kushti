@@ -123,6 +123,7 @@ export class AudioManager {
   private failed = false;
   private volumes: Pick<Options, 'masterVolume' | 'musicVolume' | 'sfxVolume'> | null = null;
   private spare: Graph | null = null;
+  private gesturePending = false;
   private wantedTrack: TrackId | null = null;
   private run: MusicRun | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -137,13 +138,30 @@ export class AudioManager {
     }
   }
 
-  /** Unlocks audio on the first key press, click or tap on the target, then stops listening. */
-  unlockOnFirstGesture(target: Window): void {
+  /**
+   * Unlocks audio on the first key press, click or tap on the target. Opening the device can hold the
+   * page for a third of a second, so if no context is ready yet the opening is handed to defer, and the
+   * press itself is not held up. It listens until the context runs, as a browser may want a later press.
+   */
+  unlockOnFirstGesture(target: Window, defer: (open: () => void) => void = (open) => open()): void {
     const handler = (): void => {
+      if (this.graph !== null || this.spare !== null) {
+        this.unlock();
+      } else if (!this.gesturePending) {
+        this.gesturePending = true;
+        defer(() => this.openIfGestured());
+      }
+      if (this.graph?.ctx.state !== 'running' && !this.failed) return;
       for (const name of GESTURE_EVENTS) target.removeEventListener(name, handler);
-      this.unlock();
     };
     for (const name of GESTURE_EVENTS) target.addEventListener(name, handler);
+  }
+
+  /** Opens the sound now if a press has asked for it and it has been waiting. */
+  openIfGestured(): void {
+    if (!this.gesturePending) return;
+    this.gesturePending = false;
+    this.unlock();
   }
 
   /**
@@ -155,8 +173,9 @@ export class AudioManager {
     try {
       this.spare = this.buildGraph();
       this.graph = null;
-    } catch {
+    } catch (error) {
       this.spare = null;
+      if (!(error instanceof AudioUnavailableError || error instanceof DOMException)) throw error;
     }
   }
 

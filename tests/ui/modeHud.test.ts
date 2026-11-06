@@ -8,6 +8,7 @@ import { ITEM_HITS } from '../../src/core/modes/tlc';
 import type { MatchState } from '../../src/core/types';
 import { eventCalloutFor } from '../../src/ui/eventCallouts';
 import { calloutFor } from '../../src/ui/hud';
+import { setHidden } from '../../src/ui/hudModel';
 import { countPanelView, modeHudModel } from '../../src/ui/modeHud';
 
 /** A match of a mode in the fight phase. */
@@ -172,5 +173,32 @@ describe('event callouts of the modes', () => {
     [{ type: 'fighterRise', fighter: 0, health: 900 }, 'BACK UP!'],
   ] as const)('names %o', (event, text) => {
     expect(eventCalloutFor(event, state)?.text).toBe(text);
+  });
+});
+
+describe('the timer node', () => {
+  it.each(['lastman', 'nomans', 'tlc'] as const)(
+    'is hidden in %s from the first frame',
+    (rules) => {
+      const timer = { hidden: false };
+      setHidden(timer, !modeHudModel(fight(rules)).showTimer);
+      expect(timer.hidden).toBe(true);
+    },
+  );
+
+  it('shows in classic, and writes only on a change', () => {
+    let writes = 0;
+    const timer = {
+      get hidden() {
+        return true;
+      },
+      set hidden(_value: boolean) {
+        writes += 1;
+      },
+    };
+    setHidden(timer, true);
+    expect(writes).toBe(0);
+    setHidden(timer, !modeHudModel(fight('classic')).showTimer);
+    expect(writes).toBe(1);
   });
 });

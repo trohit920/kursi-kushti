@@ -29,6 +29,25 @@ describe('QualityGovernor', () => {
     expect(feed(governor, 400, 7)).toEqual(['medium']);
   });
 
+  it('takes one very long frame as no evidence at all', () => {
+    const governor = new QualityGovernor('high');
+    feed(governor, 16.7, 40);
+    expect(feed(governor, 3000, 1)).toEqual([]);
+    expect(feed(governor, 16.7, 40)).toEqual([]);
+  });
+
+  it('stays put through a tab throttled to one frame a second', () => {
+    const governor = new QualityGovernor('high');
+    expect(feed(governor, 1000, 120)).toEqual([]);
+  });
+
+  it('judges afresh after forgetting recent frames', () => {
+    const governor = new QualityGovernor('high');
+    feed(governor, SLOW_MS, 29);
+    governor.forgetRecent();
+    expect(feed(governor, SLOW_MS, 29)).toEqual([]);
+  });
+
   it('keeps stepping down to low and stops there', () => {
     const governor = new QualityGovernor('high');
     expect(feed(governor, SLOW_MS, 300)).toEqual(['medium', 'low']);

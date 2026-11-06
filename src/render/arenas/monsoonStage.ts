@@ -266,6 +266,7 @@ function createRain(): LiveProp {
 
 /** The rained-on stage. */
 export const MONSOON_STAGE: ArenaRecipe = {
+  floorLook: 'wet',
   skyStops: SKY_STOPS,
   lights: {
     skyColor: 0x8ca4b8,
@@ -296,7 +297,6 @@ export const MONSOON_STAGE: ArenaRecipe = {
   floor: (surface) => ({
     ground: surface(GROUND_COLOR, 'earth'),
     mat: MAT_COLOR,
-    matLook: 'wet',
     matRelief: 0.9,
     edgeBack: MAT_EDGE_COLOR,
     edgeFront: MAT_EDGE_COLOR,

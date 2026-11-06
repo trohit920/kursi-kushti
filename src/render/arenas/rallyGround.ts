@@ -137,6 +137,7 @@ function addBanner(group: THREE.Group, surface: SurfaceMaker): void {
 
 /** The evening rally ground. */
 export const RALLY_GROUND: ArenaRecipe = {
+  floorLook: 'boards',
   skyStops: SKY_STOPS,
   lights: {
     skyColor: 0xa890c8,
@@ -170,7 +171,6 @@ export const RALLY_GROUND: ArenaRecipe = {
   floor: (surface) => ({
     ground: surface(GROUND_COLOR, 'earth'),
     mat: MAT_COLOR,
-    matLook: 'boards',
     matRelief: 1,
     edgeBack: MAGENTA,
     edgeFront: MARIGOLD,

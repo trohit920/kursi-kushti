@@ -111,3 +111,8 @@ export function hudModel(state: MatchState, out: HudModel = blankHudModel()): Hu
   out.timerSeconds = timerSeconds(state.roundTicksLeft);
   return out;
 }
+
+/** Shows or hides a node, writing to the page only when that changes. */
+export function setHidden(node: { hidden: boolean | string }, hidden: boolean): void {
+  if (node.hidden !== hidden) node.hidden = hidden;
+}

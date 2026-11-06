@@ -10,6 +10,7 @@ import type { MatchSetup } from './game';
 import { loadRuntime } from './lazyRuntime';
 import { LoadingGate } from './loadingGate';
 import type { LiveSession, PreparedMatch } from './matchSession';
+import { withStartDeadline } from './startDeadline';
 
 /** Raised when the game asks for a session nobody has prepared. */
 export class NoPreparedMatchError extends Error {
@@ -58,8 +59,13 @@ export class MatchStarter {
     this.latest += 1;
     const ticket = this.latest;
     this.gate.begin();
-    this.prepare(setup, ticket).catch((error: unknown) => {
+    withStartDeadline(this.prepare(setup, ticket), {
+      set: (callback, delayMs) => window.setTimeout(callback, delayMs),
+      clear: (handle) => window.clearTimeout(handle),
+      isHidden: () => document.hidden,
+    }).catch((error: unknown) => {
       if (ticket !== this.latest) return;
+      this.latest += 1;
       this.gate.end();
       this.host.failed(error);
     });
@@ -82,8 +88,8 @@ export class MatchStarter {
   /** Does the slow part, then begins if this start is still the current one. */
   private async prepare(setup: MatchSetup, ticket: number): Promise<void> {
     const { host } = this;
-    const runtime = await loadRuntime();
     await host.beforePrepare();
+    const runtime = await loadRuntime();
     if (ticket !== this.latest) return;
     const prepared = await runtime.prepareMatch(setup, host.hudRoot, host.onPause);
     if (ticket !== this.latest) {

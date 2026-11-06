@@ -1,0 +1,41 @@
+/**
+ * The bytes of procedural maps painted ahead of time, each kind and size once. It stays free of Three.js,
+ * so painting can begin before the 3D half of the game has loaded.
+ */
+
+import type { ArenaId } from '../core/matchTypes';
+import { type MapRequest, mapsForArena } from './arenaMaps';
+import { paintMaps } from './mapPainter';
+import type { MapKind, SurfaceMaps } from './proceduralMaps';
+
+const painted = new Map<string, SurfaceMaps>();
+const painting = new Map<string, Promise<void>>();
+
+/** The key of a kind's bytes at a size. */
+function paintKey(kind: MapKind, size: number): string {
+  return `${kind}:${size}`;
+}
+
+/** Paints a map ahead of time, once; resolves when its bytes are ready. */
+function paintAhead({ kind, size }: MapRequest): Promise<void> {
+  const key = paintKey(kind, size);
+  if (painted.has(key)) return Promise.resolve();
+  const running = painting.get(key);
+  if (running !== undefined) return running;
+  const started = paintMaps(kind, size).then((maps) => {
+    painted.set(key, maps);
+    painting.delete(key);
+  });
+  painting.set(key, started);
+  return started;
+}
+
+/** Paints all an arena needs at a tier's texture size; resolves when it is ready. */
+export async function paintArenaMaps(arena: ArenaId, textureSize: number): Promise<void> {
+  await Promise.all(mapsForArena(arena, textureSize).map(paintAhead));
+}
+
+/** A map's bytes if they have been painted. */
+export function paintedMaps(kind: MapKind, size: number): SurfaceMaps | undefined {
+  return painted.get(paintKey(kind, size));
+}

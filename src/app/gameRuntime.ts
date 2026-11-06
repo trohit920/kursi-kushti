@@ -8,21 +8,31 @@ import {
   PortraitStage,
   STAGE_SAMPLE_FIGHTER,
   STAGE_STUDIO,
+  stageIsWarm,
   warmStageOnce,
 } from '../render/portrait';
 import { startPrewarm } from '../render/prewarm';
 import { type ContextWatcher, rendererHost, watchContext } from '../render/rendererHost';
+import { giveWay } from '../render/warmScene';
 import { prepareMatch } from './matchSession';
 
 export type { ContextWatcher };
-export { prepareMatch, startPrewarm, watchContext };
+export { prepareMatch, stageIsWarm, startPrewarm, watchContext };
 
 /** A menu stage on the page's renderer, once its reflection map and programs are ready. */
 export async function createStage(): Promise<PortraitStage> {
   const host = rendererHost();
   await host.prepareEnvironment(STAGE_STUDIO);
   const stage = new PortraitStage(host);
-  await warmStageOnce(stage, getFighterDef(STAGE_SAMPLE_FIGHTER));
+  try {
+    await warmStageOnce(stage, getFighterDef(STAGE_SAMPLE_FIGHTER), {
+      pace: giveWay,
+      drawInParts: true,
+    });
+  } catch (error) {
+    stage.dispose();
+    throw error;
+  }
   return stage;
 }
 

@@ -1,7 +1,6 @@
-import * as THREE from 'three';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MATCH_TYPES } from '../../src/core/matchTypes';
-import { ARENA_FLOOR_MAPS } from '../../src/render/arena';
+import { ARENA_FLOOR_MAPS, mapsForArena } from '../../src/render/arenaMaps';
 import { ASSEMBLY_HALL } from '../../src/render/arenas/assemblyHall';
 import { COUNTING_HALL } from '../../src/render/arenas/countingHall';
 import { DEBATE_STUDIO } from '../../src/render/arenas/debateStudio';
@@ -61,10 +60,6 @@ describe('frame paths that reuse their answers', () => {
 });
 
 describe('maps painted ahead of a match', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it.each([
     ['rallyGround', RALLY_GROUND],
     ['packedRally', PACKED_RALLY],
@@ -73,9 +68,14 @@ describe('maps painted ahead of a match', () => {
     ['assemblyHall', ASSEMBLY_HALL],
     ['debateStudio', DEBATE_STUDIO],
   ] as const)('names the floor %s really uses', (id, recipe) => {
-    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
-    const style = recipe.floor(() => new THREE.MeshStandardMaterial());
-    expect(ARENA_FLOOR_MAPS[id]).toBe(style.matLook);
+    expect(ARENA_FLOOR_MAPS[id]).toBe(recipe.floorLook);
+  });
+
+  it('asks for the floor at the tier size and set pieces no larger than 512', () => {
+    const maps = mapsForArena('rallyGround', 1024);
+    expect(maps).toContainEqual({ kind: 'boards', size: 1024 });
+    expect(maps).toContainEqual({ kind: 'wood', size: 512 });
+    expect(mapsForArena('rallyGround', 256)).toContainEqual({ kind: 'wood', size: 256 });
   });
 
   it('covers every arena a match type can use', () => {

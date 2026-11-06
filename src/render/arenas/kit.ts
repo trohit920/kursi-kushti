@@ -105,6 +105,8 @@ export interface LiveProp {
 export interface ArenaRecipe {
   skyStops: ReadonlyArray<readonly [number, string]>;
   lights: ArenaLights;
+  /** What the fighting floor is made of. */
+  floorLook: MapKind;
   /** The looks of the fighting floor. */
   floor(surface: SurfaceMaker): FloorStyle;
   /** Lays flat extras on the floor, such as puddles; they stay where they are put. */
@@ -121,8 +123,6 @@ export interface ArenaRecipe {
 export interface FloorStyle {
   ground: THREE.Material;
   mat: number;
-  /** What the fighting floor is made of. */
-  matLook: MapKind;
   /** How strongly the floor's relief catches the light. */
   matRelief: number;
   edgeBack: number;
@@ -228,27 +228,37 @@ function addSkyWall(group: THREE.Group, sky: THREE.Texture): void {
   );
 }
 
-/** Builds an arena from its recipe and owns the release of everything in it. */
-export function buildArena(recipe: ArenaRecipe, quality: QualityConfig): Arena {
+/** Waits between the steps of a long build, so nothing else has to wait for all of it. */
+export type BuildPace = () => Promise<void>;
+
+/** Builds an arena from its recipe, a step at a time, and owns the release of everything in it. */
+export async function buildArena(
+  recipe: ArenaRecipe,
+  quality: QualityConfig,
+  pace: BuildPace,
+): Promise<Arena> {
   const surface = surfaceMaker(quality);
   const group = new THREE.Group();
   const style = recipe.floor(surface);
-  addFightFloor(group, surface, style, quality);
+  addFightFloor(group, surface, style, recipe.floorLook, quality);
   addLightPools(group, recipe.lights.pools ?? []);
   recipe.onFloor?.(group, surface);
   group.traverse((node) => {
     node.receiveShadow = true;
   });
   addSideStands(group, surface, style.edgeFront);
+  await pace();
   const backdrop = new THREE.Group();
   backdrop.position.z = BACKDROP_SHIFT;
   group.add(backdrop);
   recipe.dress(backdrop, surface);
+  await pace();
   const background = createSky(recipe.skyStops);
   addSkyWall(group, background);
   keepGlowsUntoned(group);
   mergeStaticMeshes(group);
   backdrop.removeFromParent();
+  await pace();
   const crowd =
     recipe.crowd === null
       ? null
@@ -341,17 +351,12 @@ function addFightFloor(
   group: THREE.Group,
   surface: SurfaceMaker,
   style: FloorStyle,
+  floorLook: MapKind,
   quality: QualityConfig,
 ): void {
   const groundZ = GROUND_FRONT_Z - GROUND_DEPTH * HALF;
   flatAt(group, style.ground, GROUND_WIDTH, GROUND_DEPTH, 0, 0, groundZ);
-  const mat = detailedMaterial(
-    style.mat,
-    style.matLook,
-    MAT_TILES_PER_UNIT,
-    style.matRelief,
-    quality,
-  );
+  const mat = detailedMaterial(style.mat, floorLook, MAT_TILES_PER_UNIT, style.matRelief, quality);
   flatAt(group, mat, MAT_WIDTH, MAT_DEPTH, 0, MAT_Y, 0);
   addFloorGrid(group, surface, style);
   const halfX = MAT_WIDTH * HALF;

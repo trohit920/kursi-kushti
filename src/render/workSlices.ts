@@ -1,46 +1,33 @@
 /**
- * Runs a long list of small jobs in idle moments, so input never waits on them. Jobs run in order until
- * a turn's budget is spent, then give way until the next idle turn. A job may return a promise, which is
- * waited out without holding the thread. The clock and the idle turns are handed in, so this stays pure.
+ * Runs a list of jobs one at a time, each only when the pace allows, and gives up between jobs when told
+ * to. A job may return a promise, which is waited out without holding the thread. The pace is handed
+ * in, so this stays pure.
  */
 
-/** One small job. */
+/** One job. */
 export type SliceStep = () => unknown;
 
-/** Where the time and the idle turns come from. */
-export interface SliceHost {
-  now(): number;
-  /** Calls back in the next quiet moment. */
-  nextTurn(callback: () => void): void;
+/** Raised by a pace to abandon work under way; it is how a stopped rehearsal ends. */
+export class WorkStoppedError extends Error {
+  constructor() {
+    super('The work was stopped.');
+    this.name = 'WorkStoppedError';
+  }
 }
 
-/** Waits for the next idle turn. */
-function turn(host: SliceHost): Promise<void> {
-  return new Promise((resolve) => host.nextTurn(resolve));
-}
-
-/** Runs the steps in slices of about budgetMs; stops early, before a step, when shouldStop says so. */
-export async function runInSlices(
+/** Runs the steps in order, waiting for the pace before each; a stop ends it quietly. */
+export async function runPaced(
   steps: readonly SliceStep[],
-  host: SliceHost,
-  budgetMs: number,
-  shouldStop: () => boolean = () => false,
+  pace: () => Promise<void>,
+  shouldStop: () => boolean,
 ): Promise<void> {
-  if (steps.length === 0) return;
-  await turn(host);
-  let sliceStart = host.now();
-  for (const step of steps) {
-    if (shouldStop()) return;
-    if (host.now() - sliceStart >= budgetMs) {
-      await turn(host);
+  try {
+    for (const step of steps) {
+      await pace();
       if (shouldStop()) return;
-      sliceStart = host.now();
+      await step();
     }
-    const outcome = step();
-    if (outcome instanceof Promise) {
-      await outcome;
-      await turn(host);
-      sliceStart = host.now();
-    }
+  } catch (error) {
+    if (!(error instanceof WorkStoppedError)) throw error;
   }
 }

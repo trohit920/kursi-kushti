@@ -73,3 +73,19 @@
   font: inherit;
   cursor: pointer;
 }
+
+.context-notice.over-menu {
+  inset: 0 0 auto;
+  flex-direction: row;
+  padding: 8px 16px;
+  font-size: 16px;
+  pointer-events: none;
+}
+
+.context-notice.over-menu p {
+  margin: 0;
+}
+
+.context-notice.over-menu button {
+  pointer-events: auto;
+}

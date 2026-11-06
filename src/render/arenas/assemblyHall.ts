@@ -249,6 +249,7 @@ function addPapers(group: THREE.Group, surface: SurfaceMaker): void {
 
 /** The assembly hall. */
 export const ASSEMBLY_HALL: ArenaRecipe = {
+  floorLook: 'carpet',
   skyStops: SKY_STOPS,
   lights: {
     skyColor: 0xffe6c8,
@@ -278,7 +279,6 @@ export const ASSEMBLY_HALL: ArenaRecipe = {
   floor: (surface) => ({
     ground: surface(FLOOR_COLOR, 'wood'),
     mat: MAT_COLOR,
-    matLook: 'carpet',
     matRelief: 0.8,
     edgeBack: MAT_EDGE_COLOR,
     edgeFront: MAT_EDGE_COLOR,

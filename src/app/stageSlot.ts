@@ -5,11 +5,15 @@
  */
 
 import type { FighterDef } from '../core/types';
+import { whenQuiet } from '../render/inputQuiet';
 import type { PortraitStage, StageAnchors, StageMood } from '../render/portrait';
 import { WebGlUnavailableError } from '../render/webglError';
-import { loadRuntime } from './lazyRuntime';
+import { WorkStoppedError } from '../render/workSlices';
+import { loadRuntime, runtimeIfLoaded } from './lazyRuntime';
 
 const SIDES = [0, 1] as const;
+/** A cold stage waits for this pause in the player's input, as opening it holds the page, in ms. */
+const STAGE_QUIET_MS = 800;
 
 /** What a slot should show. */
 interface WantedFighter {
@@ -80,13 +84,17 @@ export class StageSlot implements StageView {
 
   /** Waits for the heavy half and the stage, then applies whatever the screen wants by then. */
   private async create(): Promise<void> {
+    if (runtimeIfLoaded()?.stageIsWarm() !== true) {
+      await whenQuiet(STAGE_QUIET_MS, () => !this.open);
+      if (!this.open) return;
+    }
     const runtime = await loadRuntime();
     let stage: PortraitStage;
     try {
       stage = await runtime.createStage();
     } catch (error) {
-      if (!(error instanceof WebGlUnavailableError)) throw error;
-      return;
+      if (error instanceof WebGlUnavailableError || error instanceof WorkStoppedError) return;
+      throw error;
     }
     if (!this.open) {
       stage.dispose();

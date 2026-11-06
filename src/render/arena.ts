@@ -8,15 +8,12 @@ import type { ArenaId } from '../core/matchTypes';
 import { ASSEMBLY_HALL } from './arenas/assemblyHall';
 import { COUNTING_HALL } from './arenas/countingHall';
 import { DEBATE_STUDIO } from './arenas/debateStudio';
-import { type Arena, type ArenaRecipe, buildArena } from './arenas/kit';
+import { type Arena, type ArenaRecipe, type BuildPace, buildArena } from './arenas/kit';
 import { MONSOON_STAGE } from './arenas/monsoonStage';
 import { PACKED_RALLY } from './arenas/packedRally';
 import { RALLY_GROUND } from './arenas/rallyGround';
 import type { ArenaLights } from './lighting';
-import { SET_PIECE_MAP_SIZE } from './materials';
-import type { MapKind } from './proceduralMaps';
 import type { QualityConfig } from './quality';
-import { paintAhead } from './surfaceTextures';
 
 export type { Arena } from './arenas/kit';
 
@@ -29,18 +26,6 @@ const RECIPES: Readonly<Record<ArenaId, ArenaRecipe>> = {
   debateStudio: DEBATE_STUDIO,
 };
 
-/** What each arena's fighting floor is made of. */
-export const ARENA_FLOOR_MAPS: Readonly<Record<ArenaId, MapKind>> = {
-  rallyGround: 'boards',
-  packedRally: 'woven',
-  countingHall: 'lino',
-  monsoonStage: 'wet',
-  assemblyHall: 'carpet',
-  debateStudio: 'panel',
-};
-
-/** The surfaces any set piece may use. */
-const SET_MAP_KINDS: readonly MapKind[] = ['wood', 'carpet', 'plaster', 'earth'];
 /** How many built arenas wait on the shelf. */
 const SHELF_SIZE = 2;
 
@@ -62,21 +47,16 @@ export function arenaLights(id: ArenaId): ArenaLights {
   return RECIPES[id].lights;
 }
 
-/** Paints what an arena's surfaces need ahead of time, off the main thread where it can. */
-export async function paintArenaMaps(id: ArenaId, quality: QualityConfig): Promise<void> {
-  const setSize = Math.min(quality.textureSize, SET_PIECE_MAP_SIZE);
-  await Promise.all([
-    paintAhead(ARENA_FLOOR_MAPS[id], quality.textureSize),
-    ...SET_MAP_KINDS.map((kind) => paintAhead(kind, setSize)),
-  ]);
-}
-
-/** An arena for a match: the shelf's if it has one at this tier, or else a new one. */
-export function takeArena(id: ArenaId, quality: QualityConfig): Arena {
+/** An arena for a match: the shelf's if it has one at this tier, or else a new one, built in steps. */
+export async function takeArena(
+  id: ArenaId,
+  quality: QualityConfig,
+  pace: BuildPace,
+): Promise<Arena> {
   const key = shelfKey(id, quality);
   const index = shelf.findIndex((entry) => entry.key === key);
   const [found] = index < 0 ? [] : shelf.splice(index, 1);
-  const arena = found?.arena ?? buildArena(RECIPES[id], quality);
+  const arena = found?.arena ?? (await buildArena(RECIPES[id], quality, pace));
   arena.applyQuality(quality);
   return arena;
 }

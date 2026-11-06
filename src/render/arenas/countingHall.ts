@@ -340,6 +340,7 @@ function paintTile(context: CanvasRenderingContext2D): void {
 
 /** The cold counting hall. */
 export const COUNTING_HALL: ArenaRecipe = {
+  floorLook: 'lino',
   skyStops: SKY_STOPS,
   lights: {
     skyColor: 0xdff3ee,
@@ -378,7 +379,6 @@ export const COUNTING_HALL: ArenaRecipe = {
       ),
     ),
     mat: MAT_COLOR,
-    matLook: 'lino',
     matRelief: 0.7,
     edgeBack: TAPE_COLOR,
     edgeFront: TAPE_COLOR,

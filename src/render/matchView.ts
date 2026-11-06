@@ -9,7 +9,7 @@ import { SHIELD_HP } from '../core/constants';
 import type { ArenaId } from '../core/matchTypes';
 import { LASTMAN_RISE_TICKS } from '../core/modes/lastMan';
 import type { RulesKind } from '../core/modes/modeTypes';
-import type { FighterState, FighterVisual, GameEvent, MatchPhase, MatchState } from '../core/types';
+import type { FighterState, GameEvent, MatchPhase, MatchState } from '../core/types';
 import {
   type AnimationContext,
   animationFor,
@@ -40,6 +40,7 @@ import { fighterAtRest } from './poses';
 import { pixelRatioFor, type QualityConfig, usesBlobShadows } from './quality';
 import { activeQuality, onQualityChange } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
+import type { FighterRig } from './rig';
 import { TelegraphView } from './telegraphView';
 import {
   bodyYaw,
@@ -54,7 +55,7 @@ import {
   worldToSceneY,
   worldToSceneZ,
 } from './viewMath';
-import { compileInSlices, drawEverythingOnce } from './warmScene';
+import { PROMPT_PACING, type WarmPacing, warmScene } from './warmScene';
 import { XraySilhouette } from './xray';
 
 const CAMERA_NEAR = 1;
@@ -80,7 +81,8 @@ const FIGHTER_SIDES = [0, 1] as const;
 /** What a match view is built from. */
 export interface MatchViewOptions {
   host: RendererHost;
-  visuals: readonly [FighterVisual, FighterVisual];
+  /** The fighters, built ahead so the view itself takes little time to make. */
+  rigs: readonly [FighterRig, FighterRig];
   arenaId: ArenaId;
   arena: Arena;
   /** The tier the arena was built at, which says where it goes back on the shelf. */
@@ -114,6 +116,8 @@ export class MatchView {
   private readonly stepMode = { zonesLive: false, reduced: false };
   private shadowEvery = 1;
   private frameIndex = 0;
+  /** A tier waiting for the next draw: resizing wipes the canvas, so it must not fall after a draw. */
+  private pendingQuality: QualityConfig | null = null;
   /** Everything the camera aims to show, and the part of it that must never leave the frame. */
   private readonly wanted = new FrameSubjects();
   private readonly held = new FrameSubjects();
@@ -130,7 +134,7 @@ export class MatchView {
   private readonly stopWatchingContext: () => void;
 
   constructor(options: MatchViewOptions) {
-    const { host, visuals, arena, hasScreenKeys, isTouch } = options;
+    const { host, rigs, arena, hasScreenKeys, isTouch } = options;
     this.host = host;
     this.arenaId = options.arenaId;
     this.builtAt = options.builtAt;
@@ -149,8 +153,8 @@ export class MatchView {
     this.lightRig = new LightRig(lights, ARENA_SHADOW_BOUNDS);
     this.scene.add(this.lightRig.group);
     this.slots = [
-      createSlot(this.scene, visuals[0], FEET_RING_COLORS[0]),
-      createSlot(this.scene, visuals[1], FEET_RING_COLORS[1]),
+      createSlot(this.scene, rigs[0], FEET_RING_COLORS[0]),
+      createSlot(this.scene, rigs[1], FEET_RING_COLORS[1]),
     ];
     this.silhouettes = [this.silhouetteOf(0), this.silhouetteOf(1)];
     const reduceMotion = (): boolean => this.reducedMotion.matches;
@@ -166,7 +170,9 @@ export class MatchView {
     this.modeView = new ModeView(this.scene, hands, reduceMotion);
     this.modeView.prepare(options.rules);
     this.applyQuality(quality);
-    this.stopListening = onQualityChange((next) => this.applyQuality(next));
+    this.stopListening = onQualityChange((next) => {
+      this.pendingQuality = next;
+    });
     this.stopWatchingContext = host.onContextRestored(() => void this.recover());
     window.addEventListener('resize', this.onResize);
   }
@@ -180,19 +186,8 @@ export class MatchView {
    * Gets everything ready to draw with no stall: all programs, with and without shadows so a tier can
    * change live, and everything on the card, hidden effects and props included.
    */
-  async warm(): Promise<void> {
-    const { host, renderer, scene, camera, lightRig } = this;
-    const casting = !usesBlobShadows(activeQuality());
-    lightRig.setShadowCasting(true);
-    await compileInSlices(renderer, scene, camera);
-    lightRig.setShadowCasting(false);
-    await compileInSlices(renderer, scene, camera);
-    await host.whenProgramsReady();
-    lightRig.setShadowCasting(true);
-    drawEverythingOnce(renderer, scene, camera);
-    lightRig.setShadowCasting(casting);
-    await host.whenProgramsReady();
-    host.pinPrograms();
+  async warm(pacing: WarmPacing = PROMPT_PACING): Promise<void> {
+    await warmScene(this.host, this.scene, this.camera, this.lightRig, pacing);
   }
 
   /** Makes again what the card lost with its context, and redraws a paused match. */
@@ -213,6 +208,10 @@ export class MatchView {
 
   /** Draws the state; alpha is how far this frame sits between the previous and current ticks. */
   sync(state: MatchState, alpha: number): void {
+    if (this.pendingQuality !== null) {
+      this.applyQuality(this.pendingQuality);
+      this.pendingQuality = null;
+    }
     const elapsedTicks = this.trackState(state, alpha);
     const previous = this.previous ?? state;
     for (const side of FIGHTER_SIDES) this.syncFighter(side, previous, state, alpha, elapsedTicks);

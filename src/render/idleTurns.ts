@@ -3,8 +3,6 @@
  * paint. Browsers without an idle callback get a short timer instead.
  */
 
-import type { SliceHost } from './workSlices';
-
 /** An idle turn comes this soon at worst, in ms. */
 const IDLE_TIMEOUT_MS = 200;
 const NO_IDLE_CALLBACK_DELAY_MS = 16;
@@ -12,21 +10,15 @@ const NO_IDLE_CALLBACK_DELAY_MS = 16;
 const FIRST_PAINT_WAIT_MS = 1500;
 const FIRST_PAINT_ENTRY = 'first-contentful-paint';
 
-/** Runs a job when the browser has nothing better to do. */
-export const idleHost: SliceHost = {
-  now: () => performance.now(),
-  nextTurn: (callback) => {
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(callback, { timeout: IDLE_TIMEOUT_MS });
-    } else {
-      setTimeout(callback, NO_IDLE_CALLBACK_DELAY_MS);
-    }
-  },
-};
-
-/** Resolves at the next idle turn. */
+/** Resolves at the next moment the browser has nothing better to do. */
 export function nextIdleTurn(): Promise<void> {
-  return new Promise((resolve) => idleHost.nextTurn(resolve));
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => resolve(), { timeout: IDLE_TIMEOUT_MS });
+    } else {
+      setTimeout(resolve, NO_IDLE_CALLBACK_DELAY_MS);
+    }
+  });
 }
 
 /** Resolves once the first content is on screen, or the wait runs out where that is not reported. */

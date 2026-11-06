@@ -14,10 +14,8 @@ import { type ArenaId, MATCH_TYPES, type MatchTypeId, rulesOfMatchType } from '.
 import type { Options, SaveData } from '../core/progression';
 import type { FighterDef, GameEvent } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
-import { afterFirstPaint, nextIdleTurn } from '../render/idleTurns';
 import { WebGlUnavailableError } from '../render/webglError';
-import { ContextNotice } from '../ui/contextNotice';
-import { DIFFICULTY_NAMES, RUMBLE_RIVAL_NAME, TOURNAMENT_RIVAL_NAME } from '../ui/copy';
+import { DIFFICULTY_NAMES } from '../ui/copy';
 import { Router, type Screen } from '../ui/router';
 import { aboutScreen } from '../ui/screens/about';
 import { characterSelectScreen } from '../ui/screens/characterSelect';
@@ -43,19 +41,20 @@ import { touchMode } from '../ui/touchMode';
 import { wireDevices } from './deviceWiring';
 import { failureSentence } from './failure';
 import { Game, type LoopPart, type MatchSetup } from './game';
-import { loadRuntime, runtimeIfLoaded } from './lazyRuntime';
+import { runtimeIfLoaded } from './lazyRuntime';
 import type { LiveSession } from './matchSession';
 import { MatchStarter } from './matchStarter';
+import { PageBackground } from './pageBackground';
 import { PauseFlow } from './pauseFlow';
 import { hotseatGate } from './preMatchGate';
 import { ResultsFlow } from './resultsFlow';
 import { type FightBanner, RunFlow } from './runFlow';
 import { SaveKeeper } from './saveKeeper';
 import { randomSeed } from './seed';
+import { ruleBanner, selectLabel, soloPick } from './selectWords';
 import { StageSlot, type StageView } from './stageSlot';
 import { browserStore } from './storage';
 
-const HOTSEAT_LABEL = '2 Players';
 const PLAYER_ONE = 'Player 1';
 const PLAYER_TWO = 'Player 2';
 /** Stage slots of the select and pre-match screens, as shares of the half-width from the centre. */
@@ -80,8 +79,7 @@ export class AppFlow {
   private readonly keeper: SaveKeeper = new SaveKeeper(browserStore());
   private readonly stage = new StageSlot();
   private readonly starter: MatchStarter;
-  private readonly contextNotice = new ContextNotice();
-  private prewarm: { stop(): Promise<void> } | null = null;
+  private readonly background: PageBackground;
   private session: LiveSession | null = null;
   private difficulty: DifficultyId | null = null;
   private matchType: MatchTypeId = 'classic';
@@ -97,7 +95,6 @@ export class AppFlow {
       () => this.audio.play('blip'),
       (event) => this.pause.onMatchKey(event),
     );
-    this.audio.unlockOnFirstGesture(window);
     this.audio.setVolumes(this.keeper.save.options);
     this.runs = new RunFlow({
       requireDef: (fighterId) => this.requireDef(fighterId),
@@ -137,10 +134,17 @@ export class AppFlow {
       showOptions: (onBack) => this.showOptions(onBack, true),
       goToMenu: () => this.showMenu(),
     });
+    this.background = new PageBackground({
+      audio: this.audio,
+      router: this.router,
+      matchRunning: () => this.game.isRunning(),
+      pauseMatch: () => this.pause.request('hide'),
+      failed: (error) => this.startFailed(error),
+    });
     this.starter = new MatchStarter({
       hudRoot: elements.hud,
       onPause: () => this.pause.request('toggle'),
-      beforePrepare: () => this.prewarm?.stop() ?? Promise.resolve(),
+      beforePrepare: () => this.background.matchStarting(),
       begin: (setup) => this.beginMatch(setup),
       failed: (error) => this.startFailed(error),
       showOverlay: (screen) => this.router.show(screen),
@@ -166,43 +170,7 @@ export class AppFlow {
   /** Starts at the title screen and loads the rest once it has painted. */
   boot(): void {
     this.showTitle();
-    this.loadAhead().catch((error: unknown) => {
-      console.warn('Loading ahead failed; the first fight will try again.', error);
-    });
-  }
-
-  /** Loads the 3D half and prepares it, a step per idle turn, all after the title is on screen. */
-  private async loadAhead(): Promise<void> {
-    await afterFirstPaint();
-    await nextIdleTurn();
-    const runtime = await loadRuntime();
-    runtime.watchContext({
-      lost: () => this.onContextLost(),
-      restored: () => this.onContextRestored(),
-    });
-    await nextIdleTurn();
-    try {
-      runtime.pageRenderer();
-    } catch (error) {
-      this.startFailed(error);
-      return;
-    }
-    await nextIdleTurn();
-    this.audio.prepareAhead();
-    this.prewarm = runtime.startPrewarm();
-  }
-
-  /** The browser took the graphics: pause any match and say so plainly. */
-  private onContextLost(): void {
-    this.router.setInputEnabled(false);
-    this.pause.request('hide');
-    this.contextNotice.show();
-  }
-
-  /** The graphics are back and the views have recovered; a paused match waits on its menu. */
-  private onContextRestored(): void {
-    this.router.setInputEnabled(true);
-    this.contextNotice.hide();
+    this.background.start();
   }
 
   /** The current match's session, for the dev-only hooks. */
@@ -327,8 +295,8 @@ export class AppFlow {
     const difficulty = mode === 'ai' ? this.difficulty : null;
     const screen = characterSelectScreen({
       mode,
-      soloPick: this.soloPick(),
-      matchLabel: this.selectLabel(difficulty),
+      soloPick: soloPick(this.matchType),
+      matchLabel: selectLabel(difficulty, this.matchType),
       save: this.save,
       storageAvailable: this.keeper.storageAvailable,
       firstCursor: this.startCursor(focusId),
@@ -342,20 +310,6 @@ export class AppFlow {
     this.showWithStage(screen, DUEL_ANCHORS);
   }
 
-  /** The rival column of a run of fights, where the player picks only their own; null otherwise. */
-  private soloPick(): { name: string; line: string } | null {
-    if (this.matchType !== 'rally' && this.matchType !== 'tournament') return null;
-    const name = this.matchType === 'rally' ? RUMBLE_RIVAL_NAME : TOURNAMENT_RIVAL_NAME;
-    return { name, line: MATCH_TYPES[this.matchType].rule };
-  }
-
-  /** The words after the select heading. */
-  private selectLabel(difficulty: DifficultyId | null): string {
-    if (difficulty === null) return HOTSEAT_LABEL;
-    const tier = DIFFICULTY_NAMES[difficulty];
-    return this.matchType === 'classic' ? tier : `${MATCH_TYPES[this.matchType].name}, ${tier}`;
-  }
-
   /** Moves on from a finished selection: to a run's first step, or to the one match. */
   private completeSelect(state: SelectState, difficulty: DifficultyId | null): void {
     const playerId = slotFighter(state.layout, state.cursors[0]);
@@ -366,14 +320,7 @@ export class AppFlow {
       return;
     }
     const setup = this.setupFrom(state, difficulty);
-    this.showPreMatch(setup, this.ruleBanner(), () => this.showSelect(setup.mode));
-  }
-
-  /** The heading before a mode's fight: its name and its rule; classic needs none. */
-  private ruleBanner(): FightBanner | null {
-    if (rulesOfMatchType(this.matchType) === 'classic') return null;
-    const { name, rule } = MATCH_TYPES[this.matchType];
-    return { title: name, note: rule };
+    this.showPreMatch(setup, ruleBanner(this.matchType), () => this.showSelect(setup.mode));
   }
 
   /** The slot the first cursor starts on: a fighter just saved, the last pick, or a random owned one. */
@@ -493,6 +440,7 @@ export class AppFlow {
   /** The match is ready: the game runs from the next frame. */
   private beginMatch(setup: MatchSetup): void {
     try {
+      this.audio.openIfGestured();
       this.game.start(setup);
       this.playTrack('match');
       if (document.hidden || runtimeIfLoaded()?.contextIsLost() === true) {

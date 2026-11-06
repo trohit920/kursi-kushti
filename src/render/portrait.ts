@@ -20,7 +20,7 @@ import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality, onQualityChange } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
 import { createRig, type FighterRig } from './rig';
-import { compileInSlices, drawEverythingOnce } from './warmScene';
+import { PROMPT_PACING, type WarmPacing, warmScene } from './warmScene';
 
 const CAMERA_FOV_DEGREES = 24;
 const CAMERA_NEAR = 0.1;
@@ -121,11 +121,32 @@ function createPodium(color: number): THREE.Mesh {
 }
 
 let stageWarming: Promise<void> | null = null;
+let stageWarmed = false;
 
-/** Gets a stage's programs ready the first time only, so the first screen never waits on a link. */
-export function warmStageOnce(stage: PortraitStage, def: FighterDef): Promise<void> {
-  stageWarming ??= stage.warm(def);
+/**
+ * Gets a stage's programs ready the first time only, with and without shadows so any tier finds them,
+ * and the first screen never waits on a link. A failed try is forgotten, so the next stage tries again.
+ */
+export function warmStageOnce(
+  stage: PortraitStage,
+  def: FighterDef,
+  pacing: WarmPacing = PROMPT_PACING,
+): Promise<void> {
+  stageWarming ??= stage.warm(def, pacing).then(
+    () => {
+      stageWarmed = true;
+    },
+    (error: unknown) => {
+      stageWarming = null;
+      throw error;
+    },
+  );
   return stageWarming;
+}
+
+/** Whether a stage can open at once, with nothing left to prepare. */
+export function stageIsWarm(): boolean {
+  return stageWarmed;
 }
 
 /** Draws the fighters of a menu screen. */
@@ -142,6 +163,7 @@ export class PortraitStage {
   private readonly lightRig = new LightRig(STAGE_LIGHTS, STAGE_SHADOW_BOUNDS);
   private readonly stopListening: () => void;
   private readonly stopWatchingContext: () => void;
+  private readonly stopWatchingDraws: () => void;
   private readonly podiums: [THREE.Mesh, THREE.Mesh];
   private readonly fighters: [StageFighter | null, StageFighter | null] = [null, null];
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
@@ -158,6 +180,7 @@ export class PortraitStage {
       this.scene.environment = host.environmentOf(STAGE_LIGHTS.studio);
       this.scheduleFrame();
     });
+    this.stopWatchingDraws = host.onCanvasDisturbed(() => this.scheduleFrame());
     this.podiums = [createPodium(PODIUM_COLORS[0]), createPodium(PODIUM_COLORS[1])];
     this.scene.add(this.lightRig.group, ...this.podiums);
     this.applyQuality(activeQuality());
@@ -174,14 +197,14 @@ export class PortraitStage {
   }
 
   /** Gets every program of the stage ready with a fighter on it, before any screen needs it. */
-  async warm(def: FighterDef): Promise<void> {
+  async warm(def: FighterDef, pacing: WarmPacing): Promise<void> {
+    const wanted = this.fighters[0];
     this.show(0, def);
-    await compileInSlices(this.renderer, this.scene, this.camera);
-    await this.host.whenProgramsReady();
-    drawEverythingOnce(this.renderer, this.scene, this.camera);
-    await this.host.whenProgramsReady();
-    this.host.pinPrograms();
-    this.show(0, null);
+    try {
+      await warmScene(this.host, this.scene, this.camera, this.lightRig, pacing);
+    } finally {
+      this.show(0, wanted?.def ?? null, wanted?.mood);
+    }
   }
 
   /** Sets where the two slots stand. */
@@ -217,6 +240,7 @@ export class PortraitStage {
     window.removeEventListener('resize', this.onResize);
     this.stopListening();
     this.stopWatchingContext();
+    this.stopWatchingDraws();
     for (const side of SIDES) this.fighters[side]?.rig.dispose();
     for (const podium of this.podiums) disposeTree(podium);
     this.lightRig.dispose();

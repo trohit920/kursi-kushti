@@ -55,8 +55,12 @@ export const LOADING_LINES: readonly string[] = [
 export const CONTEXT_LOST_LINE =
   'The browser has paused the graphics. Waiting for them to come back. Your match is safe.';
 
-/** The way on if the graphics never come back. */
-export const CONTEXT_RELOAD_LABEL = 'Reload the game';
+/** What the strip over the menus says meanwhile, with no match to speak of. */
+export const CONTEXT_LOST_MENU_LINE =
+  'The browser has paused the graphics. The fighters will be back when they return.';
+
+/** The way on if the graphics never come back, or the game's files did not load. */
+export const RELOAD_LABEL = 'Reload the game';
 
 /** The disclaimer; index.html carries the same text in the page footer, and a test keeps them equal. */
 export const DISCLAIMER =
