@@ -11,13 +11,13 @@ const FULL_FRAME_MS = 84;
 
 const AI_SETUP: MatchSetup = {
   mode: 'ai',
-  fighterIds: ['bhashan', 'dashboard'],
+  fighterIds: ['mody', 'cyber'],
   difficulty: 'mla',
   seed: SEED,
 };
 const HOTSEAT_SETUP: MatchSetup = {
   mode: 'hotseat',
-  fighterIds: ['bhashan', 'dashboard'],
+  fighterIds: ['mody', 'cyber'],
   difficulty: null,
   seed: SEED,
 };

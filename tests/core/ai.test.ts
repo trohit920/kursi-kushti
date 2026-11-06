@@ -13,7 +13,7 @@ import { createMatch, stepMatch } from '../../src/core/match';
 import { type GameEvent, type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
 import { deepFreeze, skipIntro } from './helpers';
 
-const IDS: [string, string] = ['bhashan', 'dashboard'];
+const IDS: [string, string] = ['mody', 'cyber'];
 const ALWAYS_ATTACK: DifficultyParams = { ...DIFFICULTIES.cm, attackPct: 100 };
 const TICK_BUDGET = MAX_ROUNDS * (INTRO_TICKS + ROUND_TICKS + ROUND_END_TICKS);
 
@@ -163,7 +163,7 @@ describe('AI uses the full kit', () => {
       const cast: InputFrame = { ...NO_INPUT, special: i === 0 };
       state = stepMatch(state, [decision.input, cast]);
       landed ||= state.events.some(
-        (event) => event.type === 'hit' && event.moveId === 'dashboard_special',
+        (event) => event.type === 'hit' && event.moveId === 'cyber_special',
       );
     }
     return !landed && state.fighters[1].health === state.fighters[1].maxHealth;
@@ -229,11 +229,11 @@ describe('AI uses the full kit', () => {
     expect(decision.input.special).toBe(false);
   });
 
-  const BHASHAN_FINISHERS = ['bhashan_finisher_a', 'bhashan_finisher_b'];
+  const MODY_FINISHERS = ['mody_finisher_a', 'mody_finisher_b'];
   const finisherHits = (events: GameEvent[]): number =>
     events.filter(
       (event) =>
-        event.type === 'hit' && event.attacker === 0 && BHASHAN_FINISHERS.includes(event.moveId),
+        event.type === 'hit' && event.attacker === 0 && MODY_FINISHERS.includes(event.moveId),
     ).length;
 
   it('completes a signature sequence when comboPct is 100', () => {

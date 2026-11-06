@@ -57,3 +57,8 @@
 - Crowd: `crowdLook` pairs 7 shirts with 6 skin tones, so every tone meets every shirt. 162 seats, trimmed to the widest framing and held there by a test; arms draw only while cheering.
 - Results screen: the KO'd fighter is centred on the podium (`KNOCKED_OUT_CENTERING`), `RESULTS_ANCHORS` moved, and a fallen stack stays upright on the body rather than reaching off screen.
 - Dev server note: QA draws the contact sheet by importing the real render modules from the running dev server; no sheet code is in the repo.
+
+## Task 21 checkpoint (14 parody fighters)
+- Shipped: the 8 invented fighters are gone; 14 parody fighters in `src/core/data/rosterA.ts` and `rosterB.ts` (engine tuning blocks in `fighterTuning.ts`, move names in `moveNames.ts`). `FighterDef` gained `passiveName` and `passiveLine`; `passiveCopy.ts` is deleted and the select screen reads the fighter data. Save version is 2 (v1 saves upgrade, unknown ids drop). New disclaimer in `index.html` and `DISCLAIMER` in `src/ui/copy.ts`, kept equal by `tests/ui/contentGuard.test.ts`.
+- Poses: the 6 new fighters borrow the nearest of the 8 hand-written pose sets with a few joints changed (`variantOf`); Task 22 builds real looks. The silver spoon prop was removed.
+- Balance: tuned in `DAMAGE_TUNING` and combo sequences only. Party-noise test added in `balance.test.ts`.

@@ -1,6 +1,6 @@
 /**
  * Player-facing words that are not fighter data: difficulty names and one-liners, result lines and
- * the storage note. Everything is short, aimed at generic political habits, and in one file so the
+ * the storage note. Everything is short, aimed at public political habits, and in one file so the
  * content guardrails can be checked at a glance.
  */
 
@@ -38,7 +38,11 @@ export const STORAGE_BLOCKED_NOTE = 'Progress cannot be saved: browser storage i
 
 /** The one line on the About screen saying what this game is. */
 export const ABOUT_LINE =
-  'A comedy arena brawler about speeches, red tape, ribbon cuttings and invented politicians.';
+  'A parody arena brawler about rallies, yatras, slideshows and press conferences.';
+
+/** The disclaimer; index.html carries the same text in the page footer, and a test keeps them equal. */
+export const DISCLAIMER =
+  'Parody for fun. Caricatures of public figures. Events are fictional, and no person or party has endorsed this game.';
 
 /** Shown on an empty leaderboard. */
 export const LEADERBOARD_EMPTY = 'No mandate yet. Win a match.';

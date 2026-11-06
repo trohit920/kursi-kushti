@@ -6,7 +6,6 @@
 
 import { FIGHTERS, getFighterDef } from '../core/data/fighters';
 import { getMove } from '../core/data/moves';
-import { PASSIVE_COPY } from '../core/data/passiveCopy';
 import { type SaveData, STARTER_FIGHTER_IDS, unlockCost } from '../core/progression';
 
 /** Who is on the other side of the match. */
@@ -89,15 +88,14 @@ export function wrapCursor(cursor: number, count: number): number {
 /** Builds what a roster slot shows for a save. */
 function buildEntry(id: string, save: SaveData): SelectEntry {
   const def = getFighterDef(id);
-  const copy = PASSIVE_COPY[def.passive];
   const locked = !save.unlocked.includes(id);
   const cost = unlockCost(id);
   return {
     id,
     name: def.name,
     archetype: def.archetype,
-    passiveName: copy.name,
-    passiveLine: copy.line,
+    passiveName: def.passiveName,
+    passiveLine: def.passiveLine,
     specialName: getMove(def.specialMoveId).name,
     superName: getMove(def.superMoveId).name,
     locked,

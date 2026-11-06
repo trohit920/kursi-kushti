@@ -1,9 +1,10 @@
 /**
- * Static move definitions: the basic attacks and each of the 8 fighters' guard-breaking finishers.
+ * Static move definitions: the basic attacks and each of the 14 fighters' guard-breaking finishers.
  * Each fighter also has a zone-based special and super. Durations are in ticks and distances in world units.
  */
 
 import type { MoveDef } from '../types';
+import { MOVE_NAMES } from './moveNames';
 
 const PUNCH: MoveDef = {
   id: 'punch',
@@ -52,9 +53,13 @@ const BASE_DAMAGE: DamageTuning = { finisher: 110, special: 120, super: 750 };
  * super > special > finisher > kick (60) > punch (40).
  */
 const DAMAGE_TUNING: Readonly<Record<string, DamageTuning>> = {
-  dumdaar: { finisher: 80, special: 90, super: 560 },
-  canteen: { finisher: 130, special: 140, super: 850 },
-  retake: { finisher: 120, special: 130, super: 800 },
+  khargosh: { finisher: 75, special: 85, super: 520 },
+  autobhau: { finisher: 70, special: 80, super: 480 },
+  tez: { finisher: 85, special: 95, super: 570 },
+  anna: { finisher: 130, special: 140, super: 850 },
+  rahool: { finisher: 130, special: 140, super: 850 },
+  palti: { finisher: 120, special: 130, super: 800 },
+  maya: { finisher: 130, special: 140, super: 850 },
 };
 
 /** Damage of a move of the given kind for the fighter whose id starts the move id. */
@@ -82,24 +87,17 @@ function finisher(id: string, name: string): MoveDef {
   };
 }
 
-const FINISHERS: ReadonlyArray<readonly [string, string]> = [
-  ['bhashan_finisher_a', 'Closing Speech'],
-  ['bhashan_finisher_b', 'Walkout'],
-  ['dashboard_finisher_a', 'Pie Chart'],
-  ['dashboard_finisher_b', 'Final Slide'],
-  ['dumdaar_finisher_a', 'Manifesto Slap'],
-  ['dumdaar_finisher_b', 'Pothole Stomp'],
-  ['chhote_finisher_a', 'Legacy Kick'],
-  ['chhote_finisher_b', 'Family Photo'],
-  ['ilaka_finisher_a', 'Ribbon Cutting'],
-  ['ilaka_finisher_b', 'Toll Booth'],
-  ['filebabu_finisher_a', 'Stamp of Approval'],
-  ['filebabu_finisher_b', 'Red Tape Wrap'],
-  ['canteen_finisher_a', 'Tray Bash'],
-  ['canteen_finisher_b', 'Proxy Attendance'],
-  ['retake_finisher_a', 'Dramatic Pause'],
-  ['retake_finisher_b', 'Final Cut'],
-];
+/** Id suffixes of a fighter's two finishers, in the order MOVE_NAMES lists them. */
+const FINISHER_SUFFIXES = ['finisher_a', 'finisher_b'] as const;
+
+/** Every finisher as [move id, display name]. */
+const FINISHERS: ReadonlyArray<readonly [string, string]> = Object.entries(MOVE_NAMES).flatMap(
+  ([fighterId, names]) =>
+    FINISHER_SUFFIXES.map((suffix, index): readonly [string, string] => [
+      `${fighterId}_${suffix}`,
+      names[index] ?? '',
+    ]),
+);
 
 /** Builds a special or super that lands on a floor zone fixed at the start of the move. */
 function zoneMove(
@@ -132,24 +130,12 @@ const SUPER_TUNING = {
   zone: { offset: -100, width: 700 },
 };
 
-const ZONE_MOVES: ReadonlyArray<MoveDef> = [
-  zoneMove('bhashan_special', 'Point of Order', 'special', SPECIAL_TUNING),
-  zoneMove('bhashan_super', 'Non-Stop Bhashan', 'super', SUPER_TUNING),
-  zoneMove('dashboard_special', 'White Paper', 'special', SPECIAL_TUNING),
-  zoneMove('dashboard_super', 'Live Dashboard', 'super', SUPER_TUNING),
-  zoneMove('dumdaar_special', 'Table Thump', 'special', SPECIAL_TUNING),
-  zoneMove('dumdaar_super', 'Grand Entrance', 'super', SUPER_TUNING),
-  zoneMove('chhote_special', 'Silver Spoon', 'special', SPECIAL_TUNING),
-  zoneMove('chhote_super', 'Succession Plan', 'super', SUPER_TUNING),
-  zoneMove('ilaka_special', 'Local Favour', 'special', SPECIAL_TUNING),
-  zoneMove('ilaka_super', 'Grand Inauguration', 'super', SUPER_TUNING),
-  zoneMove('filebabu_special', 'Committee of Inquiry', 'special', SPECIAL_TUNING),
-  zoneMove('filebabu_super', 'Quarterly Audit', 'super', SUPER_TUNING),
-  zoneMove('canteen_special', 'Notice Board Slam', 'special', SPECIAL_TUNING),
-  zoneMove('canteen_super', 'All-Nighter', 'super', SUPER_TUNING),
-  zoneMove('retake_special', 'Press Conference', 'special', SPECIAL_TUNING),
-  zoneMove('retake_super', 'Blockbuster Finale', 'super', SUPER_TUNING),
-];
+const ZONE_MOVES: ReadonlyArray<MoveDef> = Object.entries(MOVE_NAMES).flatMap(
+  ([fighterId, names]) => [
+    zoneMove(`${fighterId}_special`, names[2], 'special', SPECIAL_TUNING),
+    zoneMove(`${fighterId}_super`, names[3], 'super', SUPER_TUNING),
+  ],
+);
 
 const MOVES: Readonly<Record<string, MoveDef>> = {
   punch: PUNCH,

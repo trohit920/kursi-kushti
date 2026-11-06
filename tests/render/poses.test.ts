@@ -18,7 +18,7 @@ const PUNCH = getMove('punch');
 
 /** Builds a fighter in the given action with optional field overrides. */
 function fighterIn(action: FighterAction, overrides: Partial<FighterState> = {}): FighterState {
-  return { ...createFighter('bhashan', 500, 1), action, ...overrides };
+  return { ...createFighter('mody', 500, 1), action, ...overrides };
 }
 
 /** Builds a fighter attacking with the given move at the given frame. */

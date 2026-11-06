@@ -164,20 +164,20 @@ describe('animationFor', () => {
   });
 
   it('anticipates a punch by pulling back before it swings forward', () => {
-    const windup = animationFor(attacking('chhote', 'punch', 3), 0).pose;
-    const strike = animationFor(attacking('chhote', 'punch', getMove('punch').startup), 0).pose;
-    expect(windup.rightShoulder).toBeLessThan(stanceOf('chhote').rightShoulder);
+    const windup = animationFor(attacking('cockroach', 'punch', 3), 0).pose;
+    const strike = animationFor(attacking('cockroach', 'punch', getMove('punch').startup), 0).pose;
+    expect(windup.rightShoulder).toBeLessThan(stanceOf('cockroach').rightShoulder);
     expect(strike.rightShoulder).toBeGreaterThan(1);
   });
 
   it('straightens the punching arm out in front during active frames', () => {
-    const { pose } = animationFor(attacking('chhote', 'punch', getMove('punch').startup), 0);
+    const { pose } = animationFor(attacking('cockroach', 'punch', getMove('punch').startup), 0);
     expect(pose.rightShoulder).toBeGreaterThan(1);
     expect(pose.rightElbow).toBeLessThan(0.5);
   });
 
   it('raises the kicking leg in front during active frames', () => {
-    const { pose } = animationFor(attacking('chhote', 'kick', getMove('kick').startup), 0);
+    const { pose } = animationFor(attacking('cockroach', 'kick', getMove('kick').startup), 0);
     expect(pose.rightHip).toBeGreaterThan(1);
     expect(pose.rightKnee).toBeLessThan(0.5);
   });
@@ -185,33 +185,33 @@ describe('animationFor', () => {
   it('eases back to the stance across recovery', () => {
     const move = getMove('punch');
     const start = move.startup + move.active;
-    const early = animationFor(attacking('chhote', 'punch', start), 0).pose;
-    const late = animationFor(attacking('chhote', 'punch', start + move.recovery - 1), 0).pose;
-    const stance = stanceOf('chhote').rightShoulder;
+    const early = animationFor(attacking('cockroach', 'punch', start), 0).pose;
+    const late = animationFor(attacking('cockroach', 'punch', start + move.recovery - 1), 0).pose;
+    const stance = stanceOf('cockroach').rightShoulder;
     expect(Math.abs(late.rightShoulder - stance)).toBeLessThan(
       Math.abs(early.rightShoulder - stance),
     );
   });
 
   it('raises the arms higher in a special windup than in a punch windup', () => {
-    const special = getMove('canteen_special');
-    const windup = animationFor(attacking('canteen', 'canteen_special', special.startup - 6), 0);
-    const punch = animationFor(attacking('canteen', 'punch', getMove('punch').startup - 2), 0);
+    const special = getMove('rahool_special');
+    const windup = animationFor(attacking('rahool', 'rahool_special', special.startup - 6), 0);
+    const punch = animationFor(attacking('rahool', 'punch', getMove('punch').startup - 2), 0);
     expect(windup.pose.leftShoulder).toBeGreaterThan(punch.pose.leftShoulder + 0.5);
   });
 
   it('follows through past the strike before it settles', () => {
     const move = getMove('kick');
-    const strike = animationFor(attacking('canteen', 'kick', move.startup), 0).pose;
+    const strike = animationFor(attacking('rahool', 'kick', move.startup), 0).pose;
     const frames = Array.from({ length: move.recovery }, (_, offset) => {
       const frame = move.startup + move.active + offset;
-      return animationFor(attacking('canteen', 'kick', frame), 0).pose.rightHip;
+      return animationFor(attacking('rahool', 'kick', frame), 0).pose.rightHip;
     });
     expect(Math.max(...frames)).toBeGreaterThan(strike.rightHip);
   });
 
   it('squashes on the tick of an impact, stretches after it, then settles', () => {
-    const fighter = inAction('bhashan', 'hitstun', 0);
+    const fighter = inAction('mody', 'hitstun', 0);
     const at = (impactAge: number): number =>
       animationFor(fighter, 0, { impactAge, koAge: null, winAge: null }).squash;
     expect(at(0)).toBeLessThan(0.9);
@@ -221,11 +221,11 @@ describe('animationFor', () => {
   });
 
   it('does not squash without an impact', () => {
-    expect(animationFor(inAction('bhashan', 'idle', 0), 0).squash).toBe(1);
+    expect(animationFor(inAction('mody', 'idle', 0), 0).squash).toBe(1);
   });
 
   it('flops a KO over and leaves the body flat and still', () => {
-    const fighter = inAction('filebabu', 'ko', 0);
+    const fighter = inAction('kejri', 'ko', 0);
     const at = (koAge: number): JointAngles =>
       animationFor(fighter, koAge, { impactAge: null, koAge, winAge: null }).pose;
     expect(at(0).bodyPitch).toBeGreaterThan(-0.5);
@@ -234,7 +234,7 @@ describe('animationFor', () => {
   });
 
   it('shows a settled KO when no age is given, as on the results screen', () => {
-    const settled = animationFor(inAction('retake', 'ko', 0), 0).pose;
+    const settled = animationFor(inAction('palti', 'ko', 0), 0).pose;
     expect(settled.bodyPitch).toBeLessThan(-1.4);
   });
 
@@ -248,12 +248,12 @@ describe('animationFor', () => {
   });
 
   it.each([
-    ['bhashan', 'bhashan_special', 'megaphone'],
-    ['bhashan', 'bhashan_super', 'megaphone'],
-    ['dashboard', 'dashboard_special', 'floatingCharts'],
-    ['filebabu', 'filebabu_super', 'flyingFiles'],
-    ['ilaka', 'ilaka_super', 'giantScissors'],
-    ['retake', 'retake_super', 'clapperboard'],
+    ['mody', 'mody_special', 'megaphone'],
+    ['mody', 'mody_super', 'megaphone'],
+    ['cyber', 'cyber_special', 'floatingCharts'],
+    ['kejri', 'kejri_super', 'flyingFiles'],
+    ['shaw', 'shaw_super', 'giantScissors'],
+    ['palti', 'palti_super', 'clapperboard'],
   ])('brings out the prop of %s in %s', (id, moveId, prop) => {
     const frame = getMove(moveId).startup;
     const { cue } = animationFor(attacking(id, moveId, frame), 0);
@@ -262,12 +262,12 @@ describe('animationFor', () => {
   });
 
   it('has no prop in a plain punch', () => {
-    expect(animationFor(attacking('bhashan', 'punch', 5), 0).cue).toBeNull();
+    expect(animationFor(attacking('mody', 'punch', 5), 0).cue).toBeNull();
   });
 
   it('puts the prop away by the end of the move', () => {
-    const moveId = 'bhashan_special';
-    const { cue } = animationFor(attacking('bhashan', moveId, moveLength(moveId) - 1), 0);
+    const moveId = 'mody_special';
+    const { cue } = animationFor(attacking('mody', moveId, moveLength(moveId) - 1), 0);
     expect(cue?.reveal ?? 0).toBeLessThan(0.2);
   });
 
@@ -276,7 +276,7 @@ describe('animationFor', () => {
       const walker = inAction(id, 'walk', 0);
       return Math.abs(animationFor(walker, 5).pose.leftHip);
     };
-    expect(swing('dumdaar')).toBeLessThan(swing('canteen'));
+    expect(swing('khargosh')).toBeLessThan(swing('rahool'));
   });
 });
 
@@ -300,8 +300,8 @@ describe('reduced motion', () => {
   });
 
   it('removes squash and stretch from every frame, and only when reduced', () => {
-    const move = getMove('dumdaar_special');
-    const frame = animationFor(attacking('dumdaar', 'dumdaar_special', move.startup), 0);
+    const move = getMove('khargosh_special');
+    const frame = animationFor(attacking('khargosh', 'khargosh_special', move.startup), 0);
     expect(frame.squash).not.toBe(1);
     expect(motionFrame(frame, true).squash).toBe(1);
     expect(motionFrame(frame, true).pose).toEqual(frame.pose);
@@ -309,7 +309,7 @@ describe('reduced motion', () => {
   });
 
   it('draws a KO flat from its first tick', () => {
-    const fighter = inAction('filebabu', 'ko', 0);
+    const fighter = inAction('kejri', 'ko', 0);
     const context = motionContext({ impactAge: null, koAge: 0, winAge: null }, true);
     const { pose } = animationFor(fighter, 0, context);
     expect(pose.bodyPitch).toBeLessThan(-1.4);
@@ -317,7 +317,7 @@ describe('reduced motion', () => {
 });
 
 describe('sampleKeys', () => {
-  const low = { ...stanceOf('bhashan'), spineBend: 0 };
+  const low = { ...stanceOf('mody'), spineBend: 0 };
   const high = { ...low, spineBend: 1 };
   const keys: PoseKey[] = [
     { at: 0, pose: low, squash: 1, ease: 'linear' },
@@ -346,8 +346,8 @@ describe('sampleKeys', () => {
 
 describe('blendFrames', () => {
   it('returns the endpoints at 0 and 1', () => {
-    const from = animationFor(inAction('ilaka', 'idle', 0), 0);
-    const to = animationFor(attacking('ilaka', 'ilaka_super', 40), 0);
+    const from = animationFor(inAction('shaw', 'idle', 0), 0);
+    const to = animationFor(attacking('shaw', 'shaw_super', 40), 0);
     expect(blendFrames(from, to, 0).pose).toEqual(from.pose);
     expect(blendFrames(from, to, 1).pose).toEqual(to.pose);
     expect(blendFrames(from, to, 1).cue).toEqual(to.cue);

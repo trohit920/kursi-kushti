@@ -8,15 +8,15 @@ const NAMES: [string, string] = ['Red', 'Blue'];
 
 /** Builds a match with phase and field overrides. */
 function matchWith(overrides: Partial<MatchState>): MatchState {
-  return { ...createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: 1 }), ...overrides };
+  return { ...createMatch({ fighterIds: ['mody', 'cyber'], seed: 1 }), ...overrides };
 }
 
 /** A finished match result against the AI. */
 function resultWith(overrides: Partial<MatchResult>): MatchResult {
   return {
     mode: 'ai',
-    playerFighterId: 'bhashan',
-    opponentFighterId: 'dumdaar',
+    playerFighterId: 'mody',
+    opponentFighterId: 'khargosh',
     difficulty: 'cm',
     playerWon: true,
     isDraw: false,
@@ -48,9 +48,9 @@ describe('resultsModel', () => {
   });
 
   it('names only the fighters this match unlocked', () => {
-    const after = { ...before, unlocked: [...before.unlocked, 'dumdaar'] };
+    const after = { ...before, unlocked: [...before.unlocked, 'khargosh'] };
     const model = resultsModel({ before, after, result: resultWith({}), state, names: NAMES });
-    expect(model.newUnlocks).toEqual(['Dada Dumdaar']);
+    expect(model.newUnlocks).toEqual(['Khargosh Saheb']);
     const same = resultsModel({
       before: after,
       after,

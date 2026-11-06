@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getFighterDef } from '../../src/core/data/fighters';
 import { defaultSave, type SaveData, STARTER_FIGHTER_IDS } from '../../src/core/progression';
 import {
   buyTarget,
@@ -18,9 +19,9 @@ import {
   undoConfirm,
 } from '../../src/ui/selectModel';
 
-const LOCKED_ID = 'dumdaar';
+const LOCKED_ID = 'khargosh';
 const LOCKED_SLOT = ROSTER_IDS.indexOf(LOCKED_ID);
-const STARTER_SLOT = ROSTER_IDS.indexOf('bhashan');
+const STARTER_SLOT = ROSTER_IDS.indexOf('mody');
 
 /** A save holding the given approval and nothing else unlocked. */
 function saveWith(approval: number): SaveData {
@@ -33,17 +34,20 @@ function hotseatAt(first: number, second: number): SelectState {
 }
 
 describe('selectModel', () => {
-  it('lists all 8 fighters once, with copy from data', () => {
+  it('lists all 14 fighters once, with copy from data', () => {
     const { entries } = selectModel(defaultSave(), 0);
     expect(entries.map((entry) => entry.id).sort()).toEqual([...ROSTER_IDS].sort());
-    expect(entries).toHaveLength(8);
-    const bhashan = entries.find((entry) => entry.id === 'bhashan');
-    expect(bhashan?.name).toBe('Bhashan Bhaiya');
-    expect(bhashan?.archetype).toBe('Firebrand Orator');
-    expect(bhashan?.passiveName).toBe('On a Roll');
-    expect(bhashan?.specialName).toBe('Point of Order');
-    expect(bhashan?.superName).toBe('Non-Stop Bhashan');
+    expect(entries).toHaveLength(14);
+    const mody = entries.find((entry) => entry.id === 'mody');
+    expect(mody?.name).toBe('Mitron Mody');
+    expect(mody?.archetype).toBe('Rally Showman');
+    expect(mody?.passiveName).toBe('On a Roll');
+    expect(mody?.specialName).toBe('Rally Wave');
+    expect(mody?.superName).toBe('Mega Rally');
     for (const entry of entries) {
+      const def = getFighterDef(entry.id);
+      expect(entry.passiveName).toBe(def.passiveName);
+      expect(entry.passiveLine).toBe(def.passiveLine);
       expect(entry.passiveLine.length).toBeGreaterThan(0);
       expect(entry.specialName.length).toBeGreaterThan(0);
       expect(entry.superName.length).toBeGreaterThan(0);
@@ -53,12 +57,21 @@ describe('selectModel', () => {
   it('marks exactly the non-starters as locked, with their cost', () => {
     const { entries } = selectModel(defaultSave(), 0);
     const locked = entries.filter((entry) => entry.locked).map((entry) => entry.id);
-    expect(locked.sort()).toEqual(['chhote', 'dumdaar', 'ilaka', 'retake']);
+    expect(locked.sort()).toEqual([
+      'anna',
+      'autobhau',
+      'camera',
+      'cyber',
+      'khargosh',
+      'palti',
+      'shaw',
+      'tez',
+    ]);
     for (const id of STARTER_FIGHTER_IDS) {
       expect(entries.find((entry) => entry.id === id)?.locked).toBe(false);
     }
     expect(entries.find((entry) => entry.id === LOCKED_ID)?.cost).toBe(300);
-    expect(entries.find((entry) => entry.id === 'bhashan')?.cost).toBe(0);
+    expect(entries.find((entry) => entry.id === 'mody')?.cost).toBe(0);
   });
 
   it.each([
@@ -81,11 +94,11 @@ describe('selectModel', () => {
 
   it.each([
     [0, 0],
-    [7, 7],
-    [8, 0],
-    [-1, 7],
-    [-9, 7],
-    [17, 1],
+    [13, 13],
+    [14, 0],
+    [-1, 13],
+    [-15, 13],
+    [29, 1],
   ])('wraps cursor %i to %i', (cursor, wrapped) => {
     expect(selectModel(defaultSave(), cursor).cursor).toBe(wrapped);
   });
@@ -138,7 +151,7 @@ describe('select state', () => {
       1,
     );
     expect(isSelectComplete(both)).toBe(true);
-    expect(resolveFighters(both, 0)).toEqual(['bhashan', 'bhashan']);
+    expect(resolveFighters(both, 0)).toEqual(['mody', 'mody']);
   });
 
   it('lets hotseat players confirm in either order', () => {
@@ -220,11 +233,11 @@ describe('buyTarget', () => {
 });
 
 describe('buyTarget for one side', () => {
-  const RETAKE_SLOT = ROSTER_IDS.indexOf('retake');
+  const RETAKE_SLOT = ROSTER_IDS.indexOf('palti');
 
   it('buys for the side whose button was pressed when both are on locked fighters', () => {
     const state = hotseatAt(LOCKED_SLOT, RETAKE_SLOT);
-    expect(buyTarget(state, saveWith(500), 1)).toBe('retake');
+    expect(buyTarget(state, saveWith(500), 1)).toBe('palti');
     expect(buyTarget(state, saveWith(500), 0)).toBe(LOCKED_ID);
     expect(buyTarget(state, saveWith(500))).toBe(LOCKED_ID);
   });

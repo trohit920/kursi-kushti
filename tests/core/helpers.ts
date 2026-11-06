@@ -25,14 +25,38 @@ export function skipIntro(state: MatchState): MatchState {
   return run(state, [NO_INPUT, NO_INPUT], INTRO_TICKS);
 }
 
-/** Ids of all 8 fighters, in roster order. */
+/** Ids of all 14 fighters, in roster order. */
 export const ROSTER_IDS: readonly string[] = [
-  'bhashan',
-  'dashboard',
-  'dumdaar',
-  'chhote',
-  'ilaka',
-  'filebabu',
-  'canteen',
-  'retake',
+  'mody',
+  'shaw',
+  'rahool',
+  'khargosh',
+  'akhil',
+  'kejri',
+  'cockroach',
+  'tez',
+  'palti',
+  'maya',
+  'cyber',
+  'autobhau',
+  'camera',
+  'anna',
 ];
+
+/** Party each fighter belongs to; two fighters from one party share a key. */
+export const PARTY_OF: Readonly<Record<string, string>> = {
+  mody: 'orange',
+  shaw: 'orange',
+  rahool: 'lightBlue',
+  khargosh: 'lightBlue',
+  akhil: 'redGreen',
+  kejri: 'skyBlue',
+  cockroach: 'brown',
+  tez: 'rjd',
+  palti: 'jdu',
+  maya: 'blue',
+  cyber: 'yellow',
+  autobhau: 'senaOrange',
+  camera: 'senaDark',
+  anna: 'blackRed',
+};

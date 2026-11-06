@@ -21,7 +21,7 @@ const PARTIAL_SPECIAL = 800;
 const ROUND_END_WAIT = 150;
 const INTRO_SAMPLE_TICKS = 10;
 
-const newMatch = () => createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED });
+const newMatch = () => createMatch({ fighterIds: ['mody', 'cyber'], seed: SEED });
 const fighting = () => skipIntro(newMatch());
 
 /** Lands one punch from fighter 0 on fighter 1. */
@@ -37,12 +37,12 @@ function afterPunchHit(): MatchState {
 describe('fighter data', () => {
   it('knows the roster and rejects unknown ids', () => {
     expect(Object.keys(FIGHTERS)).toHaveLength(ROSTER_IDS.length);
-    expect(getFighterDef('bhashan').id).toBe('bhashan');
+    expect(getFighterDef('mody').id).toBe('mody');
     expect(() => getFighterDef('nobody')).toThrow(UnknownFighterError);
   });
 
   it('makes createMatch throw for an unknown fighter id', () => {
-    expect(() => createMatch({ fighterIds: ['bhashan', 'nobody'], seed: SEED })).toThrow(
+    expect(() => createMatch({ fighterIds: ['mody', 'nobody'], seed: SEED })).toThrow(
       UnknownFighterError,
     );
   });

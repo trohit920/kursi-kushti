@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../../src/core/ai/difficulty';
 import { TICKS_PER_SECOND } from '../../src/core/constants';
 import { type AiMatchResult, median, playAiMatch } from './balanceHarness';
-import { ROSTER_IDS } from './helpers';
+import { PARTY_OF, ROSTER_IDS } from './helpers';
 
 const SEED = 42;
 const MATCHES_PER_PAIR = 6;
@@ -13,6 +13,8 @@ const MIN_ROUND_SECONDS = 25;
 const MAX_ROUND_SECONDS = 50;
 const ROUND_SEEDS = [SEED, SEED + 1, SEED + 2, SEED + 3];
 const SUITE_TIMEOUT_MS = 120000;
+/** Win-rate points a party may lead the median party by before it counts as favoured, not noise. */
+const PARTY_NOISE_PCT = 12;
 
 /** Ordered pairs of two different fighters, in roster order. */
 const ORDERED_PAIRS: Array<[string, string]> = ROSTER_IDS.flatMap((first) =>
@@ -50,8 +52,8 @@ describe('cm round robin', () => {
     }
   }, SUITE_TIMEOUT_MS);
 
-  it('plays the full schedule of 6 matches for each of the 56 ordered pairs', () => {
-    expect(ORDERED_PAIRS).toHaveLength(56);
+  it('plays the full schedule of 6 matches for each of the 182 ordered pairs', () => {
+    expect(ORDERED_PAIRS).toHaveLength(182);
     expect(results).toHaveLength(ORDERED_PAIRS.length * MATCHES_PER_PAIR);
   });
 
@@ -63,6 +65,20 @@ describe('cm round robin', () => {
     const rate = ((wins.get(id) ?? 0) * PERCENT) / (played.get(id) ?? 1);
     expect(rate).toBeGreaterThanOrEqual(MIN_WIN_PCT);
     expect(rate).toBeLessThanOrEqual(MAX_WIN_PCT);
+  });
+
+  it('does not let any one party top the table by more than noise', () => {
+    const rates = new Map<string, number[]>();
+    for (const id of ROSTER_IDS) {
+      const rate = ((wins.get(id) ?? 0) * PERCENT) / (played.get(id) ?? 1);
+      const party = PARTY_OF[id] ?? id;
+      rates.set(party, [...(rates.get(party) ?? []), rate]);
+    }
+    const partyMeans = [...rates.values()]
+      .map((list) => list.reduce((sum, rate) => sum + rate, 0) / list.length)
+      .sort((left, right) => left - right);
+    const medianParty = partyMeans[Math.trunc(partyMeans.length / 2)] ?? 0;
+    expect((partyMeans.at(-1) ?? 0) - medianParty).toBeLessThanOrEqual(PARTY_NOISE_PCT);
   });
 });
 

@@ -62,7 +62,7 @@ function damages(events: GameEvent[], type: 'hit' | 'block'): number[] {
 
 describe('pure passive functions', () => {
   const orator = (stacks: number): FighterState => {
-    const fighter = createFighter('bhashan', 500, 1);
+    const fighter = createFighter('mody', 500, 1);
     return { ...fighter, passive: { ...fighter.passive, rollStacks: stacks } };
   };
 
@@ -72,22 +72,22 @@ describe('pure passive functions', () => {
     [3, 46],
     [5, 50],
   ])('On a Roll with %i stacks turns 40 into %i', (stacks, expected) => {
-    const defender = createFighter('dashboard', 1100, -1);
+    const defender = createFighter('cyber', 1100, -1);
     expect(outgoingDamage(orator(stacks), defender, 40, 0)).toBe(expected);
   });
 
   it('truncates scaled damage to an integer', () => {
-    const defender = createFighter('dashboard', 1100, -1);
+    const defender = createFighter('cyber', 1100, -1);
     expect(outgoingDamage(orator(1), defender, 33, 0)).toBe(34);
   });
 
   it('leaves damage alone for attackers without an offensive passive', () => {
-    const attacker = createFighter('dashboard', 500, 1);
+    const attacker = createFighter('cyber', 500, 1);
     expect(outgoingDamage(attacker, orator(0), 40, 0)).toBe(40);
   });
 
   it('breaks a full shield with 100 damage and lets 20 through', () => {
-    const defender = deepFreeze(createFighter('dashboard', 1100, -1));
+    const defender = deepFreeze(createFighter('cyber', 1100, -1));
     const result = applyIncoming(defender, 100);
     expect(result.damage).toBe(20);
     expect(result.fighter.passive.shieldHp).toBe(0);
@@ -97,24 +97,24 @@ describe('pure passive functions', () => {
   });
 
   it('passes damage through unchanged without a shield', () => {
-    const result = applyIncoming(createFighter('bhashan', 500, 1), 40);
+    const result = applyIncoming(createFighter('mody', 500, 1), 40);
     expect(result.damage).toBe(40);
     expect(result.flinch).toBe(true);
   });
 
   it('starts the shield full only for Firewall Patch', () => {
-    expect(createFighter('dashboard', 0, 1).passive.shieldHp).toBe(SHIELD_HP);
-    expect(createFighter('bhashan', 0, 1).passive.shieldHp).toBe(0);
+    expect(createFighter('cyber', 0, 1).passive.shieldHp).toBe(SHIELD_HP);
+    expect(createFighter('mody', 0, 1).passive.shieldHp).toBe(0);
   });
 
   it('returns the same passive state when ticking a fighter with nothing pending', () => {
-    const fighter = deepFreeze(createFighter('dashboard', 0, 1));
+    const fighter = deepFreeze(createFighter('cyber', 0, 1));
     expect(tickPassive(fighter).passive).toEqual(fighter.passive);
   });
 });
 
 describe('On a Roll in real play', () => {
-  const mirror: [string, string] = ['bhashan', 'bhashan'];
+  const mirror: [string, string] = ['mody', 'mody'];
 
   it('deals 40, 42, 44, 46, 48, 50 and then stays at 50', () => {
     let state = setup(mirror);
@@ -161,7 +161,7 @@ describe('On a Roll in real play', () => {
 });
 
 describe('Firewall Patch in real play', () => {
-  const versus: [string, string] = ['bhashan', 'dashboard'];
+  const versus: [string, string] = ['mody', 'cyber'];
 
   it('soaks a 40 damage punch into the shield and still flinches', () => {
     let state = place(setup(versus));
@@ -179,7 +179,7 @@ describe('Firewall Patch in real play', () => {
   });
 
   it('breaks on the second punch, announces it, and returns 600 ticks later', () => {
-    const first = exchange(setup(['dashboard', 'dashboard']), 0);
+    const first = exchange(setup(['cyber', 'cyber']), 0);
     const breaking = exchange(first.state, 0);
     const defender = breaking.state.fighters[1];
     expect(defender.passive.shieldHp).toBe(0);
@@ -218,7 +218,7 @@ describe('Firewall Patch in real play', () => {
   });
 
   it('absorbs chip damage from a block', () => {
-    const shielded = exchange(setup(['dashboard', 'bhashan']), 1, PARRY);
+    const shielded = exchange(setup(['cyber', 'mody']), 1, PARRY);
     const defender = shielded.state.fighters[0];
     expect(damages(shielded.events, 'block')).toEqual([10]);
     expect(defender.passive.shieldHp).toBe(SHIELD_HP - 10);
@@ -261,7 +261,7 @@ describe('mirror matches', () => {
     };
   }
 
-  it.each([['bhashan'], ['dashboard']])(
+  it.each([['mody'], ['cyber']])(
     'keeps %s mirrored under identical mirrored scripts for seed 42',
     (id) => {
       let state = skipIntro(createMatch({ fighterIds: [id, id], seed: SEED }));

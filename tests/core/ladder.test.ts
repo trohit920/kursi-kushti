@@ -8,7 +8,7 @@ import { MATCH_TICK_BUDGET } from './balanceHarness';
 import { human } from './scriptedHuman';
 
 const SEEDS = Array.from({ length: 20 }, (_, index) => index + 1);
-const FIGHTERS: [string, string] = ['bhashan', 'dashboard'];
+const FIGHTERS: [string, string] = ['mody', 'cyber'];
 const HALF_SEEDS = 10;
 const FIRST_ROUND_GRACE_SECONDS = 10;
 const HUMAN_SEEDS = Array.from({ length: 10 }, (_, index) => index + 1);

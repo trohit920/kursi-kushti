@@ -19,7 +19,7 @@ const HIGHER_HEALTH = 600;
 const LOWER_HEALTH = 300;
 const AIRBORNE_Y = 150;
 
-const fresh = () => createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED });
+const fresh = () => createMatch({ fighterIds: ['mody', 'cyber'], seed: SEED });
 const fighting = () => skipIntro(fresh());
 
 /** Steps through one tick that ends the round with the given winner. */

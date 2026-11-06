@@ -6,7 +6,9 @@
 import { DIFFICULTIES, type DifficultyId } from './ai/difficulty';
 import { FIGHTERS } from './data/fighters';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+/** Oldest save version that still upgrades; its unknown fighter ids are dropped. */
+const OLDEST_UPGRADABLE_VERSION = 1;
 export const LEADERBOARD_MAX = 10;
 export const DEFAULT_VOLUME = 80;
 export const MIN_VOLUME = 0;
@@ -20,10 +22,12 @@ const MAX_HEALTH_PCT = 100;
 
 /** Fighters available from the first launch. */
 export const STARTER_FIGHTER_IDS: readonly string[] = [
-  'bhashan',
-  'dashboard',
-  'filebabu',
-  'canteen',
+  'mody',
+  'rahool',
+  'kejri',
+  'akhil',
+  'cockroach',
+  'maya',
 ];
 
 /** Approval awarded for an AI win, by difficulty. */
@@ -36,10 +40,14 @@ export const WIN_APPROVAL: Readonly<Record<DifficultyId, number>> = {
 
 /** Approval cost to buy each lockable fighter. */
 export const UNLOCK_COSTS: Readonly<Record<string, number>> = {
-  dumdaar: 300,
-  chhote: 300,
-  ilaka: 500,
-  retake: 500,
+  shaw: 300,
+  khargosh: 300,
+  tez: 300,
+  palti: 300,
+  cyber: 500,
+  autobhau: 500,
+  camera: 500,
+  anna: 500,
 };
 
 /** Difficulties at which beating a locked fighter unlocks them. */
@@ -59,7 +67,7 @@ export interface LeaderboardEntry {
 }
 
 export interface SaveData {
-  version: 1;
+  version: typeof SAVE_VERSION;
   approval: number;
   unlocked: string[];
   beaten: string[];
@@ -173,6 +181,13 @@ function parseLeaderboard(value: unknown): LeaderboardEntry[] {
   return topEntries(entries);
 }
 
+/** True for the current save version and every older one that can still be upgraded. */
+function isUpgradableVersion(version: unknown): boolean {
+  return (
+    typeof version === 'number' && version >= OLDEST_UPGRADABLE_VERSION && version <= SAVE_VERSION
+  );
+}
+
 /** Parses stored text into a sanitised save; never throws and falls back to defaults. */
 export function parseSave(raw: string | null): SaveData {
   if (raw === null) return defaultSave();
@@ -183,7 +198,7 @@ export function parseSave(raw: string | null): SaveData {
     if (!(error instanceof SyntaxError)) throw error;
     return defaultSave();
   }
-  if (!isRecord(parsed) || parsed.version !== SAVE_VERSION) return defaultSave();
+  if (!isRecord(parsed) || !isUpgradableVersion(parsed.version)) return defaultSave();
   const starters = new Set(STARTER_FIGHTER_IDS);
   const extraUnlocked = uniqueKnownIds(parsed.unlocked).filter((id) => !starters.has(id));
   return {

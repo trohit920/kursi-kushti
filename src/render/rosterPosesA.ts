@@ -1,12 +1,12 @@
 /**
- * Signature poses of Bhashan Bhaiya, Dr. Dashboard, Dada Dumdaar and Chhote Sahab: a resting stance,
+ * Signature body language of four builds (orator, presenter, heavy and tall): a resting stance,
  * a windup and strike for each special and super, and a win pose. Held props follow the right forearm,
  * so the arm aims them.
  */
 
 import { type FighterPoses, pose } from './signaturePoseKit';
 
-export const BHASHAN: FighterPoses = {
+export const POSES_ORATOR: FighterPoses = {
   stance: pose({
     spineBend: -0.08,
     headPitch: -0.14,
@@ -95,7 +95,7 @@ export const BHASHAN: FighterPoses = {
   }),
 };
 
-export const DASHBOARD: FighterPoses = {
+export const POSES_PRESENTER: FighterPoses = {
   stance: pose({
     spineBend: 0.04,
     headPitch: 0.12,
@@ -186,7 +186,7 @@ export const DASHBOARD: FighterPoses = {
   }),
 };
 
-export const DUMDAAR: FighterPoses = {
+export const POSES_HEAVY: FighterPoses = {
   stance: pose({
     bodyPitch: 0.1,
     spineBend: 0.14,
@@ -290,7 +290,7 @@ export const DUMDAAR: FighterPoses = {
   }),
 };
 
-export const CHHOTE: FighterPoses = {
+export const POSES_TALL: FighterPoses = {
   stance: pose({
     bodyPitch: -0.04,
     spineBend: -0.14,

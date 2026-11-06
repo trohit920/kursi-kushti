@@ -6,7 +6,7 @@ import { calloutFor, healthFraction, timerSeconds } from '../../src/ui/hud';
 
 /** Builds a match with phase and field overrides. */
 function matchWith(overrides: Partial<MatchState>): MatchState {
-  return { ...createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: 1 }), ...overrides };
+  return { ...createMatch({ fighterIds: ['mody', 'cyber'], seed: 1 }), ...overrides };
 }
 
 /** Builds a round-end match with the given fighters KO'd. */

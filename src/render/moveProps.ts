@@ -1,6 +1,6 @@
 /**
  * The comic props of specials and supers: megaphone, floating charts, flying files, giant ribbon
- * scissors, clapperboard, notice board and silver spoon. Hand-held props extend from the fist along
+ * scissors, clapperboard and notice board. Hand-held props extend from the fist along
  * the forearm (local -y), so the arm aims them. All are blank, with no words, symbols or flags.
  */
 
@@ -344,25 +344,6 @@ function buildNoticeBoard(materials: RigMaterials): THREE.Group {
   return part.build(materials);
 }
 
-const SPOON_COLOR = 0xdcdde4;
-const SPOON_BOWL_RADIUS = 0.28;
-const SPOON_BOWL_SCALE: readonly [number, number, number] = [0.84, 1.25, 0.34];
-const SPOON_HANDLE_RADIUS = 0.04;
-const SPOON_HANDLE_LENGTH = 0.8;
-
-/** Builds an oversized silver spoon. */
-function buildSpoon(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(capsuleOf(SPOON_HANDLE_RADIUS, SPOON_HANDLE_LENGTH), SPOON_COLOR, {
-    position: [0, -SPOON_HANDLE_LENGTH * HALF, 0],
-  });
-  part.outlined(sphereOf(SPOON_BOWL_RADIUS), SPOON_COLOR, {
-    position: [0, -SPOON_HANDLE_LENGTH - SPOON_BOWL_RADIUS, 0],
-    scale: SPOON_BOWL_SCALE,
-  });
-  return part.build(materials);
-}
-
 /** Builds a move's prop and fixes it to the part of the body that carries it. */
 export function buildMoveProp(
   prop: MoveProp,
@@ -390,7 +371,5 @@ export function buildMoveProp(
       return inHand(buildClapperboard(materials));
     case 'noticeBoard':
       return inHand(buildNoticeBoard(materials));
-    case 'silverSpoon':
-      return inHand(buildSpoon(materials));
   }
 }

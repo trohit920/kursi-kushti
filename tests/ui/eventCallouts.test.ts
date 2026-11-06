@@ -5,12 +5,12 @@ import { createMatch } from '../../src/core/match';
 import type { GameEvent, MatchState } from '../../src/core/types';
 import { calloutsForEvents } from '../../src/ui/eventCallouts';
 
-const BHASHAN = getFighterDef('bhashan');
-const DASHBOARD = getFighterDef('dashboard');
+const MODY = getFighterDef('mody');
+const CYBER = getFighterDef('cyber');
 
 /** Builds a fresh match, optionally with a combo count on one fighter. */
 function matchWith(side?: 0 | 1, comboHits = 0): MatchState {
-  const state = structuredClone(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: 1 }));
+  const state = structuredClone(createMatch({ fighterIds: ['mody', 'cyber'], seed: 1 }));
   if (side !== undefined) state.fighters[side].comboHits = comboHits;
   return state;
 }
@@ -35,13 +35,13 @@ describe('calloutsForEvents', () => {
     expect(callout).toEqual({
       kind: 'move',
       side: 0,
-      text: getMove(BHASHAN.specialMoveId).name.toUpperCase(),
+      text: getMove(MODY.specialMoveId).name.toUpperCase(),
     });
   });
 
   it('shows the super name of the fighter that started it', () => {
     const [callout] = calloutsForEvents([{ type: 'superStart', fighter: 1 }], matchWith());
-    expect(callout?.text).toBe(getMove(DASHBOARD.superMoveId).name.toUpperCase());
+    expect(callout?.text).toBe(getMove(CYBER.superMoveId).name.toUpperCase());
     expect(callout?.side).toBe(1);
   });
 

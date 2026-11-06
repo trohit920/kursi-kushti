@@ -37,7 +37,7 @@ const KICK_HIT_TICK = KICK_PRESS_TICK + KICK_MOVE.startup;
 const LONG_HOLD = 20;
 const FIGHT_HEALTH = MAX_HEALTH;
 const HELD_FOREVER_TICKS = 600;
-const FINISHER_ID = 'bhashan_finisher_a';
+const FINISHER_ID = 'mody_finisher_a';
 const FINISHER = getMove(FINISHER_ID);
 const FINISHER_PERFECT_LEAD = 3;
 const CHAIN_MAX_TICKS = 120;
@@ -47,7 +47,7 @@ const PUNCH_TOTAL_TICKS = PUNCH_MOVE.startup + PUNCH_MOVE.active + PUNCH_MOVE.re
 
 /** Fresh fight with the pair standing close enough for a punch or kick to connect. */
 function nearFight(): MatchState {
-  const base = skipIntro(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
+  const base = skipIntro(createMatch({ fighterIds: ['mody', 'cyber'], seed: SEED }));
   // Mechanics under test predate Firewall Patch; start with the shield spent so damage is unabsorbed.
   base.fighters[1].passive.shieldHp = 0;
   base.fighters[0].x = NEAR_ATTACKER_X;
@@ -355,13 +355,13 @@ describe('re-press lockout', () => {
 });
 
 describe('resolveDefense', () => {
-  const def = getFighterDef('dashboard');
-  const finisher = getMove('dashboard_finisher_a');
+  const def = getFighterDef('cyber');
+  const finisher = getMove('cyber_finisher_a');
 
   /** A defender in the given action with the given parry timing. */
   function defender(action: FighterAction, parryHeldTicks: number): FighterState {
     return {
-      ...createFighter('dashboard', NEAR_DEFENDER_X, -1),
+      ...createFighter('cyber', NEAR_DEFENDER_X, -1),
       action,
       parryHeldTicks,
       perfectWindow: parryHeldTicks <= PERFECT_BLOCK_WINDOW_TICKS,

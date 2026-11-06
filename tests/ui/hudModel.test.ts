@@ -11,9 +11,9 @@ import { createMatch } from '../../src/core/match';
 import type { MatchState } from '../../src/core/types';
 import { hudModel } from '../../src/ui/hudModel';
 
-/** Builds a fresh Bhashan-vs-Dashboard match and applies a change to a copy of it. */
+/** Builds a fresh Mody-vs-Cyber match and applies a change to a copy of it. */
 function matchWith(change: (state: MatchState) => void): MatchState {
-  const state = structuredClone(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: 1 }));
+  const state = structuredClone(createMatch({ fighterIds: ['mody', 'cyber'], seed: 1 }));
   change(state);
   return state;
 }

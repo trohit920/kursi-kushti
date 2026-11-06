@@ -268,7 +268,7 @@
   flex: none;
   overflow: hidden;
   font-family: var(--display-font);
-  font-size: clamp(11px, min(1.55vw, 3.4vh), 21px);
+  font-size: clamp(9px, min(1.2vw, 2.8vh), 18px);
   letter-spacing: 0.01em;
   line-height: 1.02;
   text-transform: uppercase;

@@ -5,7 +5,7 @@ import type { GameEvent } from '../../src/core/types';
 
 const SETUP: MatchSetup = {
   mode: 'ai',
-  fighterIds: ['bhashan', 'dashboard'],
+  fighterIds: ['mody', 'cyber'],
   difficulty: 'mla',
   seed: 42,
 };

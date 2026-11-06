@@ -46,13 +46,13 @@ describe('createRig', () => {
   });
 
   it('swaps the belt megaphone for the hand one while the orator uses it, and back', () => {
-    const def = getFighterDef('bhashan');
+    const def = getFighterDef('mody');
     const rig = createRig(def.visual);
-    const standing = animationFor(createFighter('bhashan', 800, 1), 0);
+    const standing = animationFor(createFighter('mody', 800, 1), 0);
     rig.applyFrame(standing, 0);
     const atRest = visibleMeshIds(rig.root);
     const attack = { moveId: def.specialMoveId, frame: 30, hasHit: false, connected: false };
-    const fighter = { ...createFighter('bhashan', 800, 1), action: 'attack' as const, attack };
+    const fighter = { ...createFighter('mody', 800, 1), action: 'attack' as const, attack };
     rig.applyFrame(animationFor(fighter, 0), 0);
     const inUse = visibleMeshIds(rig.root);
     expect(inUse.size).toBe(atRest.size);
@@ -63,8 +63,8 @@ describe('createRig', () => {
   });
 
   it('squashes about the feet while keeping volume', () => {
-    const rig = createRig(getFighterDef('canteen').visual);
-    const frame = animationFor(createFighter('canteen', 800, 1), 0);
+    const rig = createRig(getFighterDef('rahool').visual);
+    const frame = animationFor(createFighter('rahool', 800, 1), 0);
     rig.applyFrame({ ...frame, squash: 0.81 }, 0);
     expect(rig.root.scale.y).toBeCloseTo(0.81);
     expect(rig.root.scale.x * rig.root.scale.y * rig.root.scale.z).toBeCloseTo(1);

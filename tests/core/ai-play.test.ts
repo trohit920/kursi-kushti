@@ -23,7 +23,7 @@ const MIDDLE = 800;
 
 /** The other fighter, so each fighter is tried against a different opponent. */
 function opponentOf(id: string): string {
-  return id === 'bhashan' ? 'dashboard' : 'bhashan';
+  return id === 'mody' ? 'cyber' : 'mody';
 }
 
 /** Plays the pm AI as side 0 against an idle opponent; returns the finisher ids it landed. */
@@ -66,7 +66,7 @@ interface HumanRun {
 
 /** Plays the scripted human against the pm AI for a number of ticks. */
 function humanVersusPm(seed: number, ticks: number, stopAtMatchEnd: boolean): HumanRun {
-  let state = createMatch({ fighterIds: ['bhashan', 'dashboard'], seed });
+  let state = createMatch({ fighterIds: ['mody', 'cyber'], seed });
   let memory = createAiMemory(seed + 100);
   const events: GameEvent[] = [];
   for (let i = 0; i < ticks; i++) {
@@ -101,7 +101,7 @@ describe('a human can beat pm', () => {
   });
 
   it('lowers the AI health in every round of a full match', () => {
-    let state = createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: 3 });
+    let state = createMatch({ fighterIds: ['mody', 'cyber'], seed: 3 });
     let memory = createAiMemory(103);
     const healthAtRoundEnd: number[] = [];
     for (let i = 0; i < TICK_BUDGET && state.phase !== 'matchEnd'; i++) {
@@ -125,8 +125,8 @@ describe('pm versus pm', () => {
   const MIN_DECIDED_SEEDS = 4;
   const PERCENT = 100;
   const MATCHUPS: Array<[string, [string, string]]> = [
-    ['bhashan vs dashboard', ['bhashan', 'dashboard']],
-    ['bhashan mirror', ['bhashan', 'bhashan']],
+    ['mody vs cyber', ['mody', 'cyber']],
+    ['mody mirror', ['mody', 'mody']],
   ];
 
   interface Result {

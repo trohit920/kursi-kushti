@@ -213,8 +213,7 @@ export type MoveProp =
   | 'flyingFiles'
   | 'giantScissors'
   | 'clapperboard'
-  | 'noticeBoard'
-  | 'silverSpoon';
+  | 'noticeBoard';
 
 /** Plain-data look of a fighter's model; the render layer reads it, the core never renders it. */
 export interface FighterVisual {
@@ -249,6 +248,10 @@ export interface FighterDef {
   name: string;
   archetype: string;
   passive: PassiveId;
+  /** Display name of the passive for this fighter; the engine id stays in `passive`. */
+  passiveName: string;
+  /** One-line description of the passive for this fighter. */
+  passiveLine: string;
   maxHealth: number;
   /** Walking speed in world units per tick. */
   walkSpeed: number;

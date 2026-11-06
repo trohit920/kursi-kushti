@@ -14,8 +14,8 @@ import { type GameEvent, type InputFrame, type MatchState, NO_INPUT } from '../.
 import { deepFreeze, run, skipIntro } from './helpers';
 
 const SEED = 42;
-const SPECIAL_MOVE = getMove('bhashan_special');
-const SUPER_MOVE = getMove('bhashan_super');
+const SPECIAL_MOVE = getMove('mody_special');
+const SUPER_MOVE = getMove('mody_super');
 const PUNCH_MOVE = getMove('punch');
 const SPECIAL: InputFrame = { ...NO_INPUT, special: true };
 const SUPER: InputFrame = { ...NO_INPUT, super: true };
@@ -32,7 +32,7 @@ const JUMP_LEAD = 14;
 
 /** Fresh fight with both meters full, fighter 0 at ATTACKER_X and fighter 1 at the given x. */
 function readyFight(defenderX: number): MatchState {
-  const base = skipIntro(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
+  const base = skipIntro(createMatch({ fighterIds: ['mody', 'cyber'], seed: SEED }));
   // Mechanics under test predate Firewall Patch; start with the shield spent so damage is unabsorbed.
   base.fighters[1].passive.shieldHp = 0;
   base.fighters[0].x = ATTACKER_X;
@@ -104,8 +104,8 @@ describe('move definitions', () => {
       zone: { offset: -100, width: 700 },
     });
     expect(ZONE_MAX_HIT_Y).toBe(120);
-    expect(getMove('dashboard_special').zone).not.toBeNull();
-    expect(getMove('dashboard_super').zone).not.toBeNull();
+    expect(getMove('cyber_special').zone).not.toBeNull();
+    expect(getMove('cyber_super').zone).not.toBeNull();
   });
 });
 
@@ -114,7 +114,7 @@ describe('starting a special', () => {
     const next = stepMatch(readyFight(IN_ZONE_X), [SPECIAL, NO_INPUT]);
     const attacker = next.fighters[0];
     expect(attacker.action).toBe('attack');
-    expect(attacker.attack?.moveId).toBe('bhashan_special');
+    expect(attacker.attack?.moveId).toBe('mody_special');
     expect(attacker.special).toBe(0);
     expect(attacker.super).toBe(SUPER_MAX);
     const types = next.events.map((event) => event.type);
@@ -177,7 +177,7 @@ describe('starting a special', () => {
 describe('starting a super', () => {
   it('starts at the full super meter, empties it and announces itself', () => {
     const next = stepMatch(readyFight(IN_ZONE_X), [SUPER, NO_INPUT]);
-    expect(next.fighters[0].attack?.moveId).toBe('bhashan_super');
+    expect(next.fighters[0].attack?.moveId).toBe('mody_super');
     expect(next.fighters[0].super).toBe(0);
     expect(next.fighters[0].special).toBe(SPECIAL_MAX);
     expect(next.events.map((event) => event.type)).toContain('superStart');
@@ -213,7 +213,7 @@ describe('starting a super', () => {
 
   it('wins over a special pressed on the same tick when ready', () => {
     const next = stepMatch(readyFight(IN_ZONE_X), [{ ...SPECIAL, super: true }, NO_INPUT]);
-    expect(next.fighters[0].attack?.moveId).toBe('bhashan_super');
+    expect(next.fighters[0].attack?.moveId).toBe('mody_super');
     expect(next.fighters[0].special).toBe(SPECIAL_MAX);
   });
 
@@ -221,7 +221,7 @@ describe('starting a super', () => {
     const state = readyFight(IN_ZONE_X);
     state.fighters[0].super = 0;
     const next = stepMatch(state, [{ ...SPECIAL, super: true }, NO_INPUT]);
-    expect(next.fighters[0].attack?.moveId).toBe('bhashan_special');
+    expect(next.fighters[0].attack?.moveId).toBe('mody_special');
   });
 });
 
@@ -231,7 +231,7 @@ describe('ground warning', () => {
     const [telegraph] = start.telegraphs;
     expect(telegraph).toEqual({
       owner: 0,
-      moveId: 'bhashan_special',
+      moveId: 'mody_special',
       x0: ATTACKER_X + 40,
       x1: ATTACKER_X + 40 + 300,
       activeTick: start.tick + SPECIAL_MOVE.startup,
@@ -278,7 +278,7 @@ describe('ground warning', () => {
     state.phase = 'roundEnd';
     state.phaseTicks = ROUND_END_TICKS - 1;
     state.telegraphs = [
-      { owner: 0, moveId: 'bhashan_special', x0: 0, x1: 100, activeTick: 1, endTick: 999999 },
+      { owner: 0, moveId: 'mody_special', x0: 0, x1: 100, activeTick: 1, endTick: 999999 },
     ];
     const next = stepMatch(state, [NO_INPUT, NO_INPUT]);
     expect(next.phase).toBe('intro');
@@ -363,7 +363,7 @@ describe('interrupting and armour', () => {
     const attacker = state.fighters[0];
     expect(attacker.health).toBe(FIGHT_HEALTH - PUNCH_MOVE.damage);
     expect(attacker.action).toBe('attack');
-    expect(attacker.attack?.moveId).toBe('bhashan_super');
+    expect(attacker.attack?.moveId).toBe('mody_super');
     expect(attacker.knockbackX).toBe(0);
     expect(attacker.x).toBe(ATTACKER_X);
     expect(state.telegraphs).toHaveLength(1);

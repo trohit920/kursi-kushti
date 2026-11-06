@@ -1,12 +1,12 @@
 /**
- * Signature poses of Ilaka Supremo, File Babu, Canteen Neta and Retake Raja: a resting stance, a windup
+ * Signature body language of four builds (broad, clerk, youth and performer): a resting stance, a windup
  * and strike for each special and super, and a win pose. Held props follow the right forearm, so the
  * arm aims them.
  */
 
 import { type FighterPoses, pose } from './signaturePoseKit';
 
-export const ILAKA: FighterPoses = {
+export const POSES_BROAD: FighterPoses = {
   stance: pose({
     bodyPitch: 0.02,
     spineBend: -0.04,
@@ -112,7 +112,7 @@ export const ILAKA: FighterPoses = {
   }),
 };
 
-export const FILEBABU: FighterPoses = {
+export const POSES_CLERK: FighterPoses = {
   stance: pose({
     bodyPitch: 0.08,
     spineBend: 0.3,
@@ -211,7 +211,7 @@ export const FILEBABU: FighterPoses = {
   }),
 };
 
-export const CANTEEN: FighterPoses = {
+export const POSES_YOUTH: FighterPoses = {
   stance: pose({
     bodyPitch: 0.14,
     spineBend: 0.16,
@@ -312,7 +312,7 @@ export const CANTEEN: FighterPoses = {
   }),
 };
 
-export const RETAKE: FighterPoses = {
+export const POSES_PERFORMER: FighterPoses = {
   stance: pose({
     spineBend: -0.1,
     headPitch: -0.2,

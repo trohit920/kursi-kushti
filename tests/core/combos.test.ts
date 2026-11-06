@@ -33,7 +33,7 @@ const PUNCH_TICKS_TO_RECOVERY = 8;
 
 /** Fresh fight with fighters placed at the given x positions. */
 function placed([x0, x1]: [number, number]): MatchState {
-  const base = skipIntro(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
+  const base = skipIntro(createMatch({ fighterIds: ['mody', 'cyber'], seed: SEED }));
   base.fighters[0].x = x0;
   base.fighters[1].x = x1;
   return base;
@@ -54,9 +54,9 @@ interface Placement {
 function playChain(
   buttons: AttackButton[],
   placement: Placement,
-  attackerId = 'bhashan',
+  attackerId = 'mody',
 ): { state: MatchState; moves: string[]; minGap: number } {
-  const start = skipIntro(createMatch({ fighterIds: [attackerId, 'dashboard'], seed: SEED }));
+  const start = skipIntro(createMatch({ fighterIds: [attackerId, 'cyber'], seed: SEED }));
   start.fighters[0].x = placement.attackerX;
   start.fighters[1].x = placement.defenderX;
   start.fighters[0].facing = placement.defenderX > placement.attackerX ? 1 : -1;
@@ -106,22 +106,22 @@ describe('finisher data', () => {
 });
 
 describe('resolveChainMove', () => {
-  const bhashan = getFighterDef('bhashan');
+  const mody = getFighterDef('mody');
   it.each([
-    [['punch', 'punch'], 'kick', bhashan.combos[0].finisherMoveId],
-    [['kick', 'punch'], 'kick', bhashan.combos[1].finisherMoveId],
+    [['punch', 'punch'], 'kick', mody.combos[0].finisherMoveId],
+    [['kick', 'punch'], 'kick', mody.combos[1].finisherMoveId],
     [['punch', 'kick'], 'punch', 'punch'],
     [['punch'], 'kick', 'kick'],
     [[], 'punch', 'punch'],
   ] as [AttackButton[], AttackButton, string][])(
     'chain %j then %s gives %s',
     (chain, next, expected) => {
-      expect(resolveChainMove(bhashan, chain, next)).toBe(expected);
+      expect(resolveChainMove(mody, chain, next)).toBe(expected);
     },
   );
 
-  it('gives the two bhashan finishers different ids', () => {
-    expect(bhashan.combos[0].finisherMoveId).not.toBe(bhashan.combos[1].finisherMoveId);
+  it('gives the two mody finishers different ids', () => {
+    expect(mody.combos[0].finisherMoveId).not.toBe(mody.combos[1].finisherMoveId);
   });
 });
 
@@ -159,8 +159,8 @@ describe('chain cancel', () => {
   });
 
   it.each([
-    [['punch', 'punch', 'kick'], 'bhashan_finisher_a'],
-    [['kick', 'punch', 'kick'], 'bhashan_finisher_b'],
+    [['punch', 'punch', 'kick'], 'mody_finisher_a'],
+    [['kick', 'punch', 'kick'], 'mody_finisher_b'],
     [['punch', 'kick', 'punch'], 'punch'],
   ] as [AttackButton[], string][])('plays %j into %s as the third hit', (buttons, third) => {
     const { moves } = playChain(buttons, { attackerX: 500, defenderX: 570 });
@@ -233,7 +233,7 @@ describe('signature combos in real physics', () => {
   it('lands against a cornered defender without overlap or leaving the arena', () => {
     const cornered: Placement = { attackerX: HALF_WIDTH + MIN_GAP, defenderX: HALF_WIDTH };
     const { state, moves, minGap } = playChain(['punch', 'punch', 'kick'], cornered);
-    expect(moves).toEqual(['punch', 'punch', 'bhashan_finisher_a']);
+    expect(moves).toEqual(['punch', 'punch', 'mody_finisher_a']);
     expect(minGap).toBeGreaterThanOrEqual(2 * HALF_WIDTH);
     for (const fighter of state.fighters) {
       expect(fighter.x).toBeGreaterThanOrEqual(HALF_WIDTH);

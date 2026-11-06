@@ -11,13 +11,23 @@ import {
   unlockCost,
 } from '../../src/core/progression';
 
-const STARTERS = ['bhashan', 'dashboard', 'filebabu', 'canteen'];
+const STARTERS = ['mody', 'rahool', 'kejri', 'akhil', 'cockroach', 'maya'];
+const OLD_ROSTER_IDS = [
+  'bhashan',
+  'dashboard',
+  'dumdaar',
+  'chhote',
+  'ilaka',
+  'filebabu',
+  'canteen',
+  'retake',
+];
 
 function result(overrides: Partial<MatchResult> = {}): MatchResult {
   return {
     mode: 'ai',
-    playerFighterId: 'bhashan',
-    opponentFighterId: 'dumdaar',
+    playerFighterId: 'mody',
+    opponentFighterId: 'khargosh',
     difficulty: 'panchayat',
     playerWon: true,
     isDraw: false,
@@ -30,7 +40,7 @@ function result(overrides: Partial<MatchResult> = {}): MatchResult {
 describe('defaultSave', () => {
   it('has starters unlocked and 80 volumes', () => {
     const save = defaultSave();
-    expect(save.version).toBe(1);
+    expect(save.version).toBe(2);
     expect(save.approval).toBe(0);
     expect(save.unlocked).toEqual(STARTERS);
     expect(save.options).toEqual({ masterVolume: 80, musicVolume: 80, sfxVolume: 80 });
@@ -44,7 +54,7 @@ describe('parseSave', () => {
     ['garbage', '{nope'],
     ['non-object json', '42'],
     ['array json', '[]'],
-    ['wrong version', JSON.stringify({ ...defaultSave(), version: 2, approval: 999 })],
+    ['wrong version', JSON.stringify({ ...defaultSave(), version: 3, approval: 999 })],
   ])('returns defaults for %s', (_label, raw) => {
     expect(parseSave(raw)).toEqual(defaultSave());
   });
@@ -65,12 +75,35 @@ describe('parseSave', () => {
   it('drops unknown fighter ids and keeps starters', () => {
     const raw = JSON.stringify({
       ...defaultSave(),
-      unlocked: ['dumdaar', 'ghost'],
-      beaten: ['ghost', 'chhote'],
+      unlocked: ['khargosh', 'ghost'],
+      beaten: ['ghost', 'cockroach'],
     });
     const save = parseSave(raw);
-    expect(save.unlocked).toEqual([...STARTERS, 'dumdaar']);
-    expect(save.beaten).toEqual(['chhote']);
+    expect(save.unlocked).toEqual([...STARTERS, 'khargosh']);
+    expect(save.beaten).toEqual(['cockroach']);
+  });
+
+  it('upgrades a version 1 save instead of resetting it, dropping the retired roster', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      approval: 640,
+      unlocked: [...OLD_ROSTER_IDS, 'khargosh'],
+      beaten: [...OLD_ROSTER_IDS, 'shaw'],
+      leaderboard: [
+        { fighterId: 'bhashan', difficulty: 'cm', approval: 200, score: 300 },
+        { fighterId: 'mody', difficulty: 'cm', approval: 200, score: 250 },
+      ],
+      options: { masterVolume: 30, musicVolume: 40, sfxVolume: 50 },
+    });
+    const save = parseSave(raw);
+    expect(save.version).toBe(2);
+    expect(save.approval).toBe(640);
+    expect(save.unlocked).toEqual([...STARTERS, 'khargosh']);
+    expect(save.beaten).toEqual(['shaw']);
+    expect(save.leaderboard).toEqual([
+      { fighterId: 'mody', difficulty: 'cm', approval: 200, score: 250 },
+    ]);
+    expect(save.options).toEqual({ masterVolume: 30, musicVolume: 40, sfxVolume: 50 });
   });
 
   it('clamps volumes to integers 0..100', () => {
@@ -88,7 +121,7 @@ describe('parseSave', () => {
 
   it('sanitises and truncates the leaderboard', () => {
     const entries = Array.from({ length: 15 }, (_, i) => ({
-      fighterId: 'bhashan',
+      fighterId: 'mody',
       difficulty: 'cm',
       approval: 200,
       score: i,
@@ -143,7 +176,7 @@ describe('awardMatch', () => {
       result({ difficulty: 'mla', healthPct: 40, roundsWon: 2 }),
     );
     expect(win.leaderboard).toEqual([
-      { fighterId: 'bhashan', difficulty: 'mla', approval: 100, score: 190 },
+      { fighterId: 'mody', difficulty: 'mla', approval: 100, score: 190 },
     ]);
     expect(awardMatch(defaultSave(), result({ playerWon: false })).leaderboard).toEqual([]);
   });
@@ -155,8 +188,8 @@ describe('awardMatch', () => {
     ['pm', true],
   ] as const)('beating locked fighter on %s unlocks=%s', (difficulty, unlocks) => {
     const save = awardMatch(defaultSave(), result({ difficulty }));
-    expect(save.beaten).toContain('dumdaar');
-    expect(save.unlocked.includes('dumdaar')).toBe(unlocks);
+    expect(save.beaten).toContain('khargosh');
+    expect(save.unlocked.includes('khargosh')).toBe(unlocks);
   });
 
   it('losing to a locked fighter does not unlock or mark beaten', () => {
@@ -168,8 +201,8 @@ describe('awardMatch', () => {
   it('repeat unlock does not duplicate', () => {
     const once = awardMatch(defaultSave(), result({ difficulty: 'cm' }));
     const twice = awardMatch(once, result({ difficulty: 'cm' }));
-    expect(twice.unlocked.filter((id) => id === 'dumdaar')).toHaveLength(1);
-    expect(twice.beaten.filter((id) => id === 'dumdaar')).toHaveLength(1);
+    expect(twice.unlocked.filter((id) => id === 'khargosh')).toHaveLength(1);
+    expect(twice.beaten.filter((id) => id === 'khargosh')).toHaveLength(1);
   });
 
   it('keeps the leaderboard at 10, sorted by score descending', () => {
@@ -186,42 +219,46 @@ describe('awardMatch', () => {
 
 describe('unlocks by purchase', () => {
   it.each([
-    ['dumdaar', 300],
-    ['chhote', 300],
-    ['ilaka', 500],
-    ['retake', 500],
+    ['shaw', 300],
+    ['khargosh', 300],
+    ['tez', 300],
+    ['palti', 300],
+    ['cyber', 500],
+    ['autobhau', 500],
+    ['camera', 500],
+    ['anna', 500],
   ])('cost of %s is %i', (id, cost) => {
     expect(unlockCost(id)).toBe(cost);
   });
 
   it('buying deducts approval and unlocks', () => {
-    const save = purchaseUnlock({ ...defaultSave(), approval: 350 }, 'dumdaar');
+    const save = purchaseUnlock({ ...defaultSave(), approval: 350 }, 'khargosh');
     expect(save.approval).toBe(50);
-    expect(save.unlocked).toContain('dumdaar');
+    expect(save.unlocked).toContain('khargosh');
   });
 
   it('shortfall throws NotEnoughApprovalError', () => {
-    expect(() => purchaseUnlock({ ...defaultSave(), approval: 299 }, 'dumdaar')).toThrow(
+    expect(() => purchaseUnlock({ ...defaultSave(), approval: 299 }, 'khargosh')).toThrow(
       NotEnoughApprovalError,
     );
   });
 
   it('repeat purchase is a no-op and costs nothing', () => {
-    const once = purchaseUnlock({ ...defaultSave(), approval: 600 }, 'dumdaar');
-    expect(purchaseUnlock(once, 'dumdaar')).toEqual(once);
+    const once = purchaseUnlock({ ...defaultSave(), approval: 600 }, 'khargosh');
+    expect(purchaseUnlock(once, 'khargosh')).toEqual(once);
   });
 
   it('starters are already unlocked, so buying is a no-op', () => {
     const save = { ...defaultSave(), approval: 10 };
-    expect(purchaseUnlock(save, 'bhashan')).toEqual(save);
+    expect(purchaseUnlock(save, 'mody')).toEqual(save);
   });
 });
 
 describe('awardMatch score sanitising', () => {
   const WIN = {
     mode: 'ai' as const,
-    playerFighterId: 'bhashan',
-    opponentFighterId: 'dashboard',
+    playerFighterId: 'mody',
+    opponentFighterId: 'cyber',
     difficulty: 'mla' as const,
     playerWon: true,
     isDraw: false,
