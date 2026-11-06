@@ -1,13 +1,15 @@
 /**
  * Builds the page and GPU resources of one match, and takes them all down again: a fresh canvas and
  * view, the keyboard listeners, the HUD and, against the AI, the on-screen keys. Hotseat has no
- * on-screen keys, as they would suit only one of the two players (ruling R22).
+ * on-screen keys, as they would suit only one of the two players (ruling R22). The pause button sits
+ * under the timer in both modes.
  */
 
 import type { GameEvent } from '../core/types';
 import { KEY_LAYOUTS, KeyboardInput } from '../input/keyboard';
 import { MatchView } from '../render/matchView';
 import { Hud } from '../ui/hud';
+import { buildPauseButton } from '../ui/pauseButton';
 import { ScreenKeys } from '../ui/screenKeys';
 import type { MatchSession, MatchSetup } from './game';
 
@@ -20,7 +22,11 @@ export interface LiveSession extends MatchSession {
 }
 
 /** Builds a session; hudRoot holds the HUD and the canvas goes in just before it. */
-export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): LiveSession {
+export function createMatchSession(
+  setup: MatchSetup,
+  hudRoot: HTMLElement,
+  onPause: () => void,
+): LiveSession {
   const canvas = document.createElement('canvas');
   canvas.id = STAGE_ID;
   hudRoot.before(canvas);
@@ -36,7 +42,8 @@ export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): Liv
   keyboard.attach(window);
   const isAi = setup.mode === 'ai';
   const names = [setup.defs[0].name, setup.defs[1].name] as const;
-  const hud = new Hud(hudRoot, names, isAi, setup.introLabel ?? null);
+  const pauseButton = buildPauseButton(onPause);
+  const hud = new Hud(hudRoot, names, isAi, setup.introLabel ?? null, pauseButton);
   const screenKeys = isAi ? new ScreenKeys(hudRoot, keyboard, KEY_LAYOUTS[0]) : null;
   const eventLog: GameEvent[] = [];
   return {
@@ -44,8 +51,8 @@ export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): Liv
     eventLog,
     view: matchView,
     hud: {
-      update: (state) => {
-        const mine = hud.update(state).fighters[0];
+      update: (state, elapsedMs) => {
+        const mine = hud.update(state, elapsedMs).fighters[0];
         screenKeys?.update(state.phase !== 'matchEnd', {
           special: mine.specialReady,
           super: mine.superReady,
@@ -57,10 +64,12 @@ export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): Liv
       },
     },
     readHeld: () => keyboard.read(),
+    releaseInput: () => keyboard.releaseAll(),
     dispose: () => {
       keyboard.dispose();
       screenKeys?.dispose();
       hud.dispose();
+      pauseButton.remove();
       matchView.dispose();
       canvas.remove();
     },

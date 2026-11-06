@@ -5,6 +5,7 @@ import {
   CREATOR_ROWS,
   creatorKeyAction,
   DEFAULT_STYLE,
+  draftChanged,
   draftFrom,
   draftProblem,
   draftToSpec,
@@ -166,5 +167,24 @@ describe('creatorKeyAction', () => {
   it('ignores unrelated keys', () => {
     expect(creatorKeyAction('KeyQ', false)).toBeNull();
     expect(creatorKeyAction('Tab', false)).toBeNull();
+  });
+});
+
+describe('draftChanged', () => {
+  it('is false for an untouched draft and true after any edit', () => {
+    const start = draftFrom(null);
+    expect(draftChanged(start, draftFrom(null))).toBe(false);
+    expect(draftChanged(start, { ...start, name: 'Tez' })).toBe(true);
+    expect(draftChanged(start, setOption(start, 'style', 'cyber'))).toBe(true);
+    const row = CREATOR_ROWS.find((candidate) => candidate.key === 'hair');
+    const other = row?.options.find((option) => option.id !== optionOf(start, 'hair'));
+    expect(draftChanged(start, setOption(start, 'hair', other?.id ?? ''))).toBe(true);
+  });
+
+  it('is false again when an edit is undone', () => {
+    const start = draftFrom(null);
+    const edited = stepOption(start, 'hair', 1);
+    expect(draftChanged(start, edited)).toBe(true);
+    expect(draftChanged(start, stepOption(edited, 'hair', -1))).toBe(false);
   });
 });

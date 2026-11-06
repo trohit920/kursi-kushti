@@ -1,9 +1,11 @@
 /* Menu screens: the shared poster backdrop, shared parts, the title and the menu lists. */
 
+/* The layer itself lets taps through to the HUD and on-screen keys beneath it; screens catch their own. */
 #screens {
   position: fixed;
   inset: 0;
   z-index: 1;
+  pointer-events: none;
 }
 
 .screen {
@@ -14,6 +16,7 @@
   overflow: hidden;
   background: #241338;
   isolation: isolate;
+  pointer-events: auto;
 }
 
 /* Hard-edged rally rays: the poster's only background device. */

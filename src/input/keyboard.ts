@@ -65,6 +65,21 @@ export function framesFromHeld(held: ReadonlySet<string>, layout: KeyLayout): In
   return frame;
 }
 
+/** What the keyboard needs to know about one browser key event. */
+export interface KeyEventInfo {
+  code: string;
+  isDown: boolean;
+  /** True for the auto-repeat events a held key keeps sending. */
+  repeat: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  /** True when a button has focus, where the browser should keep its own key handling. */
+  onButton: boolean;
+}
+
+/** Codes of the Meta keys; browsers stop sending key ups for other keys while Meta is held. */
+const META_CODES: ReadonlySet<string> = new Set(['MetaLeft', 'MetaRight']);
+
 /** Tracks held keys from browser events and hands them to the game once per simulation step. */
 export class KeyboardInput {
   private held: ReadonlySet<string> = clearHeld();
@@ -72,10 +87,23 @@ export class KeyboardInput {
   private tapped: ReadonlySet<string> = clearHeld();
   private detach: (() => void) | null = null;
 
-  /** Records a key going down or up. */
-  handleKey(code: string, isDown: boolean): void {
+  /**
+   * Records a key going down or up. The auto-repeat of a key that is not already held is ignored:
+   * it means the key went down before this input was listening (held across a menu or a rematch),
+   * or was let go of by release-all, and it must not act until it has been released and pressed.
+   */
+  handleKey(code: string, isDown: boolean, repeat = false): void {
+    if (isDown && repeat && !this.held.has(code)) return;
     this.held = applyKeyEvent(this.held, code, isDown);
     if (isDown) this.tapped = applyKeyEvent(this.tapped, code, true);
+  }
+
+  /** Takes one browser key event; returns true when the page's own handling should be stopped. */
+  handleEvent(event: KeyEventInfo): boolean {
+    if (!event.isDown && META_CODES.has(event.code)) this.releaseAll();
+    this.handleKey(event.code, event.isDown, event.repeat);
+    if (event.ctrlKey || event.metaKey) return false;
+    return GAME_KEYS.has(event.code) && !event.onButton;
   }
 
   /** Holds a key from an on-screen button; a physical press of the same key is tracked apart. */
@@ -111,9 +139,15 @@ export class KeyboardInput {
   /** Starts listening to the window; keys stop being held when focus or visibility is lost. */
   attach(target: Window): void {
     const onKey = (event: KeyboardEvent): void => {
-      this.handleKey(event.code, event.type === 'keydown');
-      const onButton = event.target instanceof HTMLButtonElement;
-      if (GAME_KEYS.has(event.code) && !onButton) event.preventDefault();
+      const claimed = this.handleEvent({
+        code: event.code,
+        isDown: event.type === 'keydown',
+        repeat: event.repeat,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        onButton: event.target instanceof HTMLButtonElement,
+      });
+      if (claimed) event.preventDefault();
     };
     const onBlur = (): void => this.releaseAll();
     const onVisibility = (): void => {

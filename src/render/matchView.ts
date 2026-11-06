@@ -362,12 +362,13 @@ export class MatchView {
     this.camera.lookAt(frame.centerX, frame.lookY, 0);
   }
 
-  /** Matches renderer and camera to the window size. */
+  /** Matches renderer and camera to the window size; redraws, as resizing blanks a paused canvas. */
   private resize(): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
     this.renderer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    if (this.current !== null) this.renderer.render(this.scene, this.camera);
   }
 }

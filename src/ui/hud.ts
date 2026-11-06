@@ -1,11 +1,13 @@
 /**
  * DOM heads-up display: health and meter bars, round pips, timer, and round and event callouts.
  * The pure modules decide what to show from the match state and events, and the Hud class only
- * writes the result into the page, touching the DOM when a value changes.
+ * writes the result into the page, touching the DOM when a value changes. Callout expiry runs on the
+ * game time it is given, so a paused match holds every callout where it is.
  */
 
 import { ROUND_TICKS, ROUNDS_TO_WIN } from '../core/constants';
 import type { GameEvent, MatchState } from '../core/types';
+import { CalloutClock } from './calloutClock';
 import { calloutsForEvents, type EventCallout } from './eventCallouts';
 import {
   type FighterHudModel,
@@ -151,6 +153,7 @@ export class Hud {
   private readonly comboNodes: [HTMLElement, HTMLElement];
   private readonly comboTimers: [number | null, number | null] = [null, null];
   private readonly calloutTimers = new Set<number>();
+  private readonly clock = new CalloutClock();
   private readonly hint = element('p', 'controls-hint', CONTROLS_HINT);
   private lastSeconds = -1;
   private lastCallout: string | null = null;
@@ -161,12 +164,14 @@ export class Hud {
   /**
    * Builds the HUD in the root; showControlsHint is the player 1 key list during round 1's intro. An
    * introLabel marks a single-fall fight: it replaces the round number, and round pips mean nothing.
+   * The centre extra, such as the pause button, sits under the timer so the two never overlap.
    */
   constructor(
     root: HTMLElement,
     names: readonly [string, string],
     showControlsHint: boolean,
     introLabel: string | null = null,
+    centreExtra: HTMLElement | null = null,
   ) {
     this.showControlsHint = showControlsHint;
     this.introLabel = introLabel;
@@ -174,15 +179,21 @@ export class Hud {
     this.comboNodes = [this.buildComboNode(0), this.buildComboNode(1)];
     const top = element('header', 'hud-top');
     top.classList.toggle('single-fall', introLabel !== null);
-    top.append(this.bars[0].node, this.timer, this.bars[1].node);
+    const centre = element('div', 'hud-centre');
+    centre.append(this.timer, ...(centreExtra === null ? [] : [centreExtra]));
+    top.append(this.bars[0].node, centre, this.bars[1].node);
     this.callout.setAttribute('aria-live', 'polite');
     this.hint.hidden = true;
     this.nodes = [top, this.callout, this.eventLayer, this.hint];
     root.append(...this.nodes);
   }
 
-  /** Writes the current match state into the page and returns the model it showed. */
-  update(state: MatchState): HudModel {
+  /**
+   * Writes the current match state into the page and returns the model it showed. elapsedMs is the
+   * game time since the last update; it expires callouts, and is zero or absent when none passed.
+   */
+  update(state: MatchState, elapsedMs = 0): HudModel {
+    this.clock.advance(elapsedMs);
     const model = hudModel(state);
     this.bars[0].update(model.fighters[0]);
     this.bars[1].update(model.fighters[1]);
@@ -203,11 +214,11 @@ export class Hud {
 
   /** Clears every event and combo callout and cancels their timers, for a new round or match. */
   reset(): void {
-    for (const timer of this.calloutTimers) window.clearTimeout(timer);
+    for (const timer of this.calloutTimers) this.clock.cancel(timer);
     this.calloutTimers.clear();
     for (const side of [0, 1] as const) {
       const pending = this.comboTimers[side];
-      if (pending !== null) window.clearTimeout(pending);
+      if (pending !== null) this.clock.cancel(pending);
       this.comboTimers[side] = null;
       this.comboNodes[side].hidden = true;
     }
@@ -215,7 +226,7 @@ export class Hud {
       node.remove();
   }
 
-  /** Cancels every timer and removes the HUD from the page. */
+  /** Cancels every timer and removes the HUD from the page. The centre extra is the caller's. */
   dispose(): void {
     this.reset();
     for (const node of this.nodes) node.remove();
@@ -239,10 +250,10 @@ export class Hud {
     this.eventLayer.append(node);
     const live = this.eventLayer.querySelectorAll('.event-callout:not(.combo)');
     if (live.length > MAX_EVENT_CALLOUTS) live[0]?.remove();
-    const timer = window.setTimeout(() => {
+    const timer = this.clock.schedule(EVENT_CALLOUT_MS, () => {
       node.remove();
       this.calloutTimers.delete(timer);
-    }, EVENT_CALLOUT_MS);
+    });
     this.calloutTimers.add(timer);
   }
 
@@ -253,11 +264,11 @@ export class Hud {
     node.textContent = callout.text;
     replayAnimation(node);
     const pending = this.comboTimers[callout.side];
-    if (pending !== null) window.clearTimeout(pending);
-    this.comboTimers[callout.side] = window.setTimeout(() => {
+    if (pending !== null) this.clock.cancel(pending);
+    this.comboTimers[callout.side] = this.clock.schedule(COMBO_CALLOUT_MS, () => {
       node.hidden = true;
       this.comboTimers[callout.side] = null;
-    }, COMBO_CALLOUT_MS);
+    });
   }
 
   /** Changes the callout text, replaying its pop-in animation for each new message. */

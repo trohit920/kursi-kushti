@@ -76,6 +76,13 @@ export class RunFlow {
     this.showStep(run, null);
   }
 
+  /** Drops the run with no award, for a quit from the pause menu. */
+  abandon(): void {
+    this.run = null;
+    this.fightsPlayed = 0;
+    this.lastOpponentId = null;
+  }
+
   /** Takes in a finished fight, and either moves on or ends the run, awarding it this one time. */
   fightEnded(state: MatchState): void {
     const before = this.run;
@@ -137,7 +144,7 @@ export class RunFlow {
     this.host.showFight(this.setupFor(run, fight), { title, note }, onBack);
   }
 
-  /** The way out of a run with no fight yet; after that there is none until a pause menu exists. */
+  /** The back button of the screens before the first fight; after that the pause menu is the way out. */
   private leaveIfUnfought(): (() => void) | null {
     if (this.fightsPlayed > 0) return null;
     return () => {

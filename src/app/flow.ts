@@ -10,13 +10,12 @@ import { sfxForEvent } from '../audio/sfxMap';
 import type { DifficultyId } from '../core/ai/difficulty';
 import { type CustomFighterSpec, newCustomId, resolveFighterDef } from '../core/customFighter';
 import { type ArenaId, MATCH_TYPES, type MatchTypeId } from '../core/matchTypes';
-import type { RunResult, SaveData } from '../core/progression';
-import type { FighterDef, GameEvent, MatchState } from '../core/types';
+import type { Options, SaveData } from '../core/progression';
+import type { FighterDef, GameEvent } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
 import { PortraitStage } from '../render/portrait';
 import { WebGlUnavailableError } from '../render/webgl';
 import { DIFFICULTY_NAMES, RUMBLE_RIVAL_NAME, TOURNAMENT_RIVAL_NAME } from '../ui/copy';
-import { resultsModel, runResultsModel } from '../ui/resultsModel';
 import { Router, type Screen } from '../ui/router';
 import { aboutScreen } from '../ui/screens/about';
 import { characterSelectScreen } from '../ui/screens/characterSelect';
@@ -25,8 +24,9 @@ import { difficultyScreen } from '../ui/screens/difficulty';
 import { leaderboardScreen } from '../ui/screens/leaderboard';
 import { mainMenuScreen } from '../ui/screens/mainMenu';
 import { matchTypeScreen } from '../ui/screens/matchType';
+import { optionsScreen } from '../ui/screens/options';
 import { preMatchScreen } from '../ui/screens/preMatch';
-import { resultsScreen } from '../ui/screens/results';
+import { recoveryScreen } from '../ui/screens/recovery';
 import { titleScreen } from '../ui/screens/title';
 import {
   MissingFighterError,
@@ -37,9 +37,11 @@ import {
   slotFighter,
   slotLayout,
 } from '../ui/selectModel';
-import { Game, type MatchSetup } from './game';
-import { buildMatchResult } from './matchResult';
+import { failureSentence } from './failure';
+import { Game, type LoopPart, type MatchSetup } from './game';
 import { createMatchSession, type LiveSession } from './matchSession';
+import { PauseFlow } from './pauseFlow';
+import { ResultsFlow } from './resultsFlow';
 import { type FightBanner, RunFlow } from './runFlow';
 import { SaveKeeper } from './saveKeeper';
 import { randomSeed } from './seed';
@@ -50,8 +52,6 @@ const PLAYER_ONE = 'Player 1';
 const PLAYER_TWO = 'Player 2';
 /** Stage slots of the select and pre-match screens, as shares of the half-width from the centre. */
 const DUEL_ANCHORS = [-0.25, 0.25] as const;
-/** Stage slots on the results screen: winner, then the loser, clear of the text on the left. */
-const RESULTS_ANCHORS = [0.16, 0.62] as const;
 /** Stage slots of the creator: the preview fighter stands right of the option rows, the other slot is empty. */
 const CREATOR_ANCHORS = [0.64, 0.64] as const;
 
@@ -76,17 +76,23 @@ export class AppFlow {
   private matchType: MatchTypeId = 'classic';
   private lastFirstCursor: number | null = null;
   private readonly runs: RunFlow;
+  private readonly pause: PauseFlow;
+  private readonly results: ResultsFlow;
 
   constructor(elements: FlowElements) {
     this.elements = elements;
-    this.router = new Router(elements.screens, () => this.audio.play('blip'));
+    this.router = new Router(
+      elements.screens,
+      () => this.audio.play('blip'),
+      (event) => this.pause.onMatchKey(event),
+    );
     this.audio.unlockOnFirstGesture(window);
     this.audio.setVolumes(this.keeper.save.options);
     this.runs = new RunFlow({
       requireDef: (fighterId) => this.requireDef(fighterId),
       showPlain: (screen) => this.showPlain(screen),
       showFight: (setup, banner, onBack) => this.showPreMatch(setup, banner, onBack),
-      finishRun: (result, lastOpponentId) => this.finishRun(result, lastOpponentId),
+      finishRun: (result, lastOpponentId) => this.results.finishRun(result, lastOpponentId),
       leave: () => this.showSelect('ai'),
     });
     this.game = new Game({
@@ -95,15 +101,32 @@ export class AppFlow {
         cancel: (handle) => cancelAnimationFrame(handle),
       },
       createSession: (setup) => {
-        this.session = createMatchSession(setup, elements.hud);
+        this.session = createMatchSession(setup, elements.hud, () => this.pause.request('toggle'));
         return this.session;
       },
-      onMatchEnd: (state, setup) => this.finishMatch(state, setup),
+      onMatchEnd: (state, setup) => this.results.finishMatch(state, setup),
       audio: {
         consume: (events) => this.playEvents(events),
         stop: () => this.audio.stopAll(),
       },
+      onCrash: (part, cause) => this.matchCrashed(part, cause),
     });
+    this.results = new ResultsFlow(this.keeper, this.runs, this.game, {
+      requireDef: (fighterId) => this.requireDef(fighterId),
+      showWithStage: (screen, anchors) => this.showWithStage(screen, anchors),
+      startMatch: (setup) => this.startMatch(setup),
+      showSelect: (mode) => this.showSelect(mode),
+      showMenu: () => this.showMenu(),
+    });
+    this.pause = new PauseFlow({
+      game: this.game,
+      audio: this.audio,
+      router: this.router,
+      runs: this.runs,
+      showOptions: (onBack) => this.showOptions(onBack, true),
+      goToMenu: () => this.showMenu(),
+    });
+    document.addEventListener('visibilitychange', () => this.pause.onVisibility(document.hidden));
   }
 
   /** The save as it is now. */
@@ -147,12 +170,13 @@ export class AppFlow {
   }
 
   /** Shows a screen with the live stage behind its type, creating the stage if needed. */
-  private showWithStage(screen: Screen, anchors: readonly [number, number]): void {
+  private showWithStage(screen: Screen, anchors: readonly [number, number]): PortraitStage | null {
     this.playTrack('menu');
     const stage = this.acquireStage();
     stage?.setAnchors(anchors);
     this.router.show(screen);
     stage?.attachTo(screen.node);
+    return stage;
   }
 
   /** Returns the shared stage; without WebGL the menus simply show no fighters. */
@@ -185,6 +209,7 @@ export class AppFlow {
           versusAi: () => this.showMatchType('ai'),
           twoPlayers: () => this.showMatchType('hotseat'),
           leaderboard: () => this.showLeaderboard(),
+          options: () => this.showOptions(() => this.showMenu(), false),
           about: () => this.showAbout(),
           back: () => this.showTitle(),
         },
@@ -226,6 +251,26 @@ export class AppFlow {
     this.showPlain(
       leaderboardScreen(this.save.leaderboard, this.save.customFighters, () => this.showMenu()),
     );
+  }
+
+  /** Shows the Options screen; over a paused match it leaves the match and the music alone. */
+  private showOptions(onBack: () => void, overMatch: boolean): void {
+    const screen = optionsScreen({
+      options: this.save.options,
+      touch: window.matchMedia('(pointer: coarse)').matches,
+      overMatch,
+      onChange: (options) => this.applyOptions(options),
+      onPreview: () => this.audio.play('hitLight'),
+      onBack,
+    });
+    if (overMatch) this.router.show(screen);
+    else this.showPlain(screen);
+  }
+
+  /** Stores new volumes and applies them to the sound straight away. */
+  private applyOptions(options: Options): void {
+    this.keeper.setOptions(options);
+    this.audio.setVolumes(options);
   }
 
   /** Shows the About screen. */
@@ -386,13 +431,30 @@ export class AppFlow {
   private startMatch(setup: MatchSetup): void {
     this.router.clear();
     this.releaseStage();
+    this.pause.reset();
     try {
       this.game.start(setup);
       this.playTrack('match');
     } catch (error) {
-      if (!(error instanceof WebGlUnavailableError)) throw error;
-      this.elements.onWebGlLost();
+      if (error instanceof WebGlUnavailableError) {
+        this.elements.onWebGlLost();
+        return;
+      }
+      console.error(error);
+      this.showRecovery(failureSentence('start', error));
     }
+  }
+
+  /** A frame threw and the match was stopped: say which part failed rather than freezing. */
+  private matchCrashed(part: LoopPart, cause: unknown): void {
+    console.error(cause);
+    this.pause.reset();
+    this.showRecovery(failureSentence(part, cause));
+  }
+
+  /** Shows a plain screen naming what failed, with the way back to the menu. */
+  private showRecovery(sentence: string): void {
+    this.showPlain(recoveryScreen(sentence, () => this.showMenu()));
   }
 
   /** Starts a match in any arena, for the dev-only hooks; a normal game reaches one through menus. */
@@ -405,58 +467,5 @@ export class AppFlow {
       seed: randomSeed(),
       arena,
     });
-  }
-
-  /** Awards a finished run, once, because the run flow calls this as it drops the run; shows results. */
-  private finishRun(result: RunResult, lastOpponentId: string | null): void {
-    const { before, after } = this.keeper.awardRun(result);
-    const model = runResultsModel(before, after, result);
-    const screen = resultsScreen(model, this.keeper.storageAvailable, {
-      rematch: () => this.runs.begin(result.kind, result.playerFighterId, result.difficulty),
-      changeFighter: () => this.showSelect('ai'),
-      mainMenu: () => this.showMenu(),
-    });
-    this.showWithStage(screen, RESULTS_ANCHORS);
-    const player = this.requireDef(result.playerFighterId);
-    if (result.won || lastOpponentId === null) {
-      this.stage?.show(0, player, 'winner');
-      this.stage?.show(1, null);
-      return;
-    }
-    this.stage?.show(0, this.requireDef(lastOpponentId), 'winner');
-    this.stage?.show(1, player, 'knockedOut');
-  }
-
-  /** Hands a fight of a run to the run; any other match is awarded and stored exactly once here. */
-  private finishMatch(state: MatchState, setup: MatchSetup): void {
-    if (this.runs.isActive()) {
-      this.game.stop();
-      this.runs.fightEnded(state);
-      return;
-    }
-    const result = buildMatchResult(state, setup);
-    const { before, after } = this.keeper.awardMatch(result);
-    this.game.stop();
-    const names = [setup.defs[0].name, setup.defs[1].name] as const;
-    const model = resultsModel({ before, after, result, state, names });
-    const screen = resultsScreen(model, this.keeper.storageAvailable, {
-      rematch: () => this.startMatch({ ...setup, seed: randomSeed() }),
-      changeFighter: () => this.showSelect(setup.mode),
-      mainMenu: () => this.showMenu(),
-    });
-    this.showWithStage(screen, RESULTS_ANCHORS);
-    this.showFinalStandings(state, setup);
-  }
-
-  /** Stands the winner on the stage and lays the loser flat; a draw leaves both standing. */
-  private showFinalStandings(state: MatchState, setup: MatchSetup): void {
-    if (state.winner === null) {
-      this.stage?.show(0, setup.defs[0]);
-      this.stage?.show(1, setup.defs[1]);
-      return;
-    }
-    const loser = state.winner === 0 ? 1 : 0;
-    this.stage?.show(0, setup.defs[state.winner], 'winner');
-    this.stage?.show(1, setup.defs[loser], 'knockedOut');
   }
 }

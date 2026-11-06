@@ -46,7 +46,8 @@ export interface GameView {
 
 /** What the game needs from the HUD. */
 export interface GameHud {
-  update(state: MatchState): void;
+  /** Draws the state; elapsedMs is the real time since the last update, zero while nothing runs. */
+  update(state: MatchState, elapsedMs?: number): void;
   /** Receives the events of one simulation step, with the state after that step. */
   consume(events: readonly GameEvent[], state: MatchState): void;
 }
@@ -57,6 +58,8 @@ export interface MatchSession {
   hud: GameHud;
   /** Returns the keys to apply to the next simulation step. */
   readHeld(): ReadonlySet<string>;
+  /** Forgets every held key and press, when the match pauses; absent means nothing to forget. */
+  releaseInput?(): void;
   dispose(): void;
 }
 
@@ -74,6 +77,9 @@ export interface GameAudio {
   stop(): void;
 }
 
+/** The part of a frame that failed, in words a player can read. */
+export type LoopPart = 'simulation' | 'effects and sound' | 'drawing' | 'match end';
+
 /** Everything a game is built from. */
 export interface GameConfig {
   frames: FrameScheduler;
@@ -82,6 +88,8 @@ export interface GameConfig {
   onMatchEnd(state: MatchState, setup: MatchSetup): void;
   /** Sound for each step's events; absent means silent. */
   audio?: GameAudio;
+  /** Called after a frame threw and the match was stopped; absent means nothing is told. */
+  onCrash?(part: LoopPart, cause: unknown): void;
 }
 
 /** The state of the match being played. */
@@ -95,6 +103,8 @@ interface RunningMatch {
   frameHandle: number | null;
   lastFrameMs: number | null;
   endReported: boolean;
+  /** True while the pause menu is up; no frame is pending then. */
+  paused: boolean;
 }
 
 /** Raised when a Versus AI match is started with no difficulty. */
@@ -110,6 +120,28 @@ export class NoMatchError extends Error {
   constructor() {
     super('No match has been started.');
     this.name = 'NoMatchError';
+  }
+}
+
+/** Marks which part of a frame threw, so the loop can say what stopped. */
+class LoopError extends Error {
+  readonly part: LoopPart;
+  readonly origin: unknown;
+
+  constructor(part: LoopPart, origin: unknown) {
+    super(`The ${part} failed.`);
+    this.name = 'LoopError';
+    this.part = part;
+    this.origin = origin;
+  }
+}
+
+/** Runs a piece of a frame, naming the part if it throws. */
+function guarded<T>(part: LoopPart, work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    throw new LoopError(part, error);
   }
 }
 
@@ -139,9 +171,45 @@ export class Game {
   start(setup: MatchSetup): void {
     if (this.match !== null) return;
     if (setup.mode === 'ai' && setup.difficulty === null) throw new MissingDifficultyError();
-    this.match = {
+    const session = this.config.createSession(setup);
+    try {
+      this.match = this.buildMatch(setup, session);
+    } catch (error) {
+      session.dispose();
+      throw error;
+    }
+    this.match.frameHandle = this.config.frames.request(this.onFrame);
+  }
+
+  /** Whether the running match is paused. */
+  isPaused(): boolean {
+    return this.match?.paused ?? false;
+  }
+
+  /** Freezes the match: no frame is pending, held keys are forgotten, and time stands still. */
+  pause(): void {
+    const match = this.match;
+    if (match === null || match.paused) return;
+    match.paused = true;
+    if (match.frameHandle !== null) this.config.frames.cancel(match.frameHandle);
+    match.frameHandle = null;
+    match.session.releaseInput?.();
+  }
+
+  /** Carries on from the same tick; the first frame back counts no time, so the clock never jumps. */
+  resume(): void {
+    const match = this.match;
+    if (match === null || !match.paused) return;
+    match.paused = false;
+    match.lastFrameMs = null;
+    match.frameHandle = this.config.frames.request(this.onFrame);
+  }
+
+  /** Builds the state of a new match around its session. */
+  private buildMatch(setup: MatchSetup, session: MatchSession): RunningMatch {
+    return {
       setup,
-      session: this.config.createSession(setup),
+      session,
       state: createMatch({
         fighterIds: setup.fighterIds,
         seed: setup.seed,
@@ -154,8 +222,8 @@ export class Game {
       frameHandle: null,
       lastFrameMs: null,
       endReported: false,
+      paused: false,
     };
-    this.match.frameHandle = this.config.frames.request(this.onFrame);
   }
 
   /** Stops the loop and disposes the session; does nothing when no match is running. */
@@ -172,15 +240,17 @@ export class Game {
   /** Advances the clock by real elapsed time, runs the steps due, and updates view and HUD. */
   advance(elapsedMs: number): void {
     const match = this.match;
-    if (match === null) return;
+    if (match === null || match.paused) return;
     const { clock, steps } = advanceClock(match.clock, elapsedMs);
     match.clock = clock;
     for (let i = 0; i < steps; i++) this.step(match);
-    match.session.view.sync(match.state, match.clock.carry / MS_PER_SECOND);
-    match.session.hud.update(match.state);
+    guarded('drawing', () => {
+      match.session.view.sync(match.state, match.clock.carry / MS_PER_SECOND);
+      match.session.hud.update(match.state, elapsedMs);
+    });
     if (match.state.phase === 'matchEnd' && !match.endReported) {
       match.endReported = true;
-      this.config.onMatchEnd(match.state, match.setup);
+      guarded('match end', () => this.config.onMatchEnd(match.state, match.setup));
     }
   }
 
@@ -193,23 +263,42 @@ export class Game {
   private readonly onFrame = (nowMs: number): void => {
     const match = this.match;
     if (match === null) return;
-    this.advance(nowMs - (match.lastFrameMs ?? nowMs));
-    if (this.match !== match) return;
+    try {
+      this.advance(nowMs - (match.lastFrameMs ?? nowMs));
+    } catch (error) {
+      if (!(error instanceof LoopError)) throw error;
+      this.abort(match, error);
+      return;
+    }
+    if (this.match !== match || match.paused) return;
     match.lastFrameMs = nowMs;
     match.frameHandle = this.config.frames.request(this.onFrame);
   };
 
+  /** Ends a match whose frame threw, then tells the app which part failed. */
+  private abort(match: RunningMatch, error: LoopError): void {
+    try {
+      if (this.match === match) this.stop();
+    } finally {
+      this.config.onCrash?.(error.part, error.origin);
+    }
+  }
+
   /** Runs one simulation step and hands its events to the view straight away. */
   private step(match: RunningMatch): void {
-    const held = match.session.readHeld();
-    const inputs: [InputFrame, InputFrame] = [
-      framesFromHeld(held, KEY_LAYOUTS[0]),
-      this.playerTwoInput(match, held),
-    ];
-    match.state = stepMatch(match.state, inputs);
-    match.session.view.consume(match.state.events);
-    match.session.hud.consume(match.state.events, match.state);
-    this.config.audio?.consume(match.state.events);
+    match.state = guarded('simulation', () => {
+      const held = match.session.readHeld();
+      const inputs: [InputFrame, InputFrame] = [
+        framesFromHeld(held, KEY_LAYOUTS[0]),
+        this.playerTwoInput(match, held),
+      ];
+      return stepMatch(match.state, inputs);
+    });
+    guarded('effects and sound', () => {
+      match.session.view.consume(match.state.events);
+      match.session.hud.consume(match.state.events, match.state);
+      this.config.audio?.consume(match.state.events);
+    });
   }
 
   /** Player 2's input: the second key layout in hotseat, otherwise the AI's decision. */

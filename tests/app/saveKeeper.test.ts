@@ -80,6 +80,16 @@ describe('SaveKeeper', () => {
     expect(keeper.save.customFighters).toEqual([]);
   });
 
+  it('stores new volumes so a reload finds them', () => {
+    const store = memoryStore();
+    new SaveKeeper(store).setOptions({ masterVolume: 30, musicVolume: 0, sfxVolume: 75 });
+    expect(new SaveKeeper(store).save.options).toEqual({
+      masterVolume: 30,
+      musicVolume: 0,
+      sfxVolume: 75,
+    });
+  });
+
   it('keeps playing from memory and says so when storage refuses a write', () => {
     const keeper = new SaveKeeper(fullStore());
     expect(keeper.storageAvailable).toBe(true);

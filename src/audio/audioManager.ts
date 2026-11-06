@@ -45,6 +45,13 @@ const GESTURE_EVENTS = ['keydown', 'pointerdown', 'touchend'] as const;
 
 /** Full volume, used until the saved options arrive. */
 const DEFAULT_FULL = 100;
+/** Share of its level the music keeps while the game is paused; it is ducked, not stopped. */
+export const DUCK_FACTOR = 0.3;
+/** Why the sound gave up, in plain words, for the one console warning. */
+const REASON_UNLOCK = 'the audio context could not start';
+const REASON_EFFECT = 'a sound effect could not play';
+const REASON_MUSIC = 'the music could not start';
+const REASON_SCHEDULER = 'the music scheduler stopped working';
 
 /** Raised when the browser offers no audio context. */
 export class AudioUnavailableError extends Error {
@@ -120,6 +127,7 @@ export class AudioManager {
   private timer: ReturnType<typeof setInterval> | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private activeSfx = 0;
+  private ducked = false;
 
   constructor(createContext: ContextFactory = browserContextFactory) {
     this.createContext = createContext;
@@ -145,7 +153,7 @@ export class AudioManager {
       this.wake();
       if (this.wantedTrack !== null && this.run === null) this.beginMusic(this.wantedTrack);
     } catch {
-      this.failSilently();
+      this.failSilently(REASON_UNLOCK);
     }
   }
 
@@ -171,7 +179,7 @@ export class AudioManager {
         this.activeSfx = Math.max(0, this.activeSfx - 1);
       };
     } catch {
-      this.failSilently();
+      this.failSilently(REASON_EFFECT);
     }
   }
 
@@ -185,7 +193,7 @@ export class AudioManager {
       this.wake();
       this.beginMusic(track);
     } catch {
-      this.failSilently();
+      this.failSilently(REASON_MUSIC);
     }
   }
 
@@ -196,18 +204,29 @@ export class AudioManager {
     this.scheduleIdleSuspend();
   }
 
-  /** Cuts every sound effect still ringing, for a reset or a stopped match. */
+  /** Stops the music and its scheduler; effects already sounding, such as a final KO, ring out. */
   stopAll(): void {
+    this.stopMusic();
+  }
+
+  /** Cuts every sound effect still ringing, for a match that was quit. */
+  cutSfx(): void {
     const graph = this.graph;
     if (graph === null) return;
     graph.sfxBus.disconnect();
     graph.sfxBus = this.newBus(graph.sfxGain);
   }
 
+  /** Lowers the music for a pause menu, or brings it back; effects keep their level. */
+  setDucked(ducked: boolean): void {
+    this.ducked = ducked;
+    this.applyVolumes(false);
+  }
+
   /** Applies the master, music and effects volumes (each 0..100) from the saved options. */
   setVolumes(options: Pick<Options, 'masterVolume' | 'musicVolume' | 'sfxVolume'>): void {
     this.volumes = options;
-    this.applyVolumes();
+    this.applyVolumes(false);
   }
 
   /** Builds the context and the mixing graph; the volumes saved so far apply straight away. */
@@ -222,7 +241,7 @@ export class AudioManager {
     const graph: Graph = { ctx, musicGain, sfxGain, sfxBus: ctx.createGain(), musicBus: null };
     graph.sfxBus.connect(sfxGain);
     this.graph = graph;
-    this.applyVolumes();
+    this.applyVolumes(true);
     return graph;
   }
 
@@ -233,14 +252,24 @@ export class AudioManager {
     return bus;
   }
 
-  /** Writes the channel gains from the stored volumes, or full volume if none were set. */
-  private applyVolumes(): void {
+  /**
+   * Writes the channel gains from the stored volumes, or full volume if none were set. A new graph
+   * takes them directly, as a gain node starts at 1 and a smoothed change would let a muted game
+   * blip at full volume; later changes are smoothed to avoid zipper noise.
+   */
+  private applyVolumes(direct: boolean): void {
     const graph = this.graph;
     if (graph === null) return;
     const master = this.volumes?.masterVolume ?? DEFAULT_FULL;
-    const now = graph.ctx.currentTime;
-    const music = effectiveGain(master, this.volumes?.musicVolume ?? DEFAULT_FULL);
+    const duck = this.ducked ? DUCK_FACTOR : 1;
+    const music = effectiveGain(master, this.volumes?.musicVolume ?? DEFAULT_FULL) * duck;
     const sfx = effectiveGain(master, this.volumes?.sfxVolume ?? DEFAULT_FULL);
+    if (direct) {
+      graph.musicGain.gain.value = music;
+      graph.sfxGain.gain.value = sfx;
+      return;
+    }
+    const now = graph.ctx.currentTime;
     graph.musicGain.gain.setTargetAtTime(music, now, VOLUME_SMOOTHING_SECONDS);
     graph.sfxGain.gain.setTargetAtTime(sfx, now, VOLUME_SMOOTHING_SECONDS);
   }
@@ -280,17 +309,24 @@ export class AudioManager {
     setTimeout(() => bus.disconnect(), MUSIC_FADE_SECONDS * 1000 * 2);
   }
 
-  /** Schedules every step that falls inside the look-ahead window. */
+  /** Schedules every step that falls inside the look-ahead window; a failure silences the game. */
   private readonly tick = (): void => {
     const graph = this.graph;
     const run = this.run;
     if (graph === null || run === null || graph.musicBus === null) return;
     const { ctx } = graph;
     if (ctx.state !== 'running') return;
-    this.realignIfLate(run, ctx.currentTime);
-    while (stepTime(run.track, run.startTime, run.nextStep) < ctx.currentTime + LOOKAHEAD_SECONDS) {
-      this.scheduleStep(graph, run);
-      run.nextStep += 1;
+    try {
+      this.realignIfLate(run, ctx.currentTime);
+      while (
+        stepTime(run.track, run.startTime, run.nextStep) <
+        ctx.currentTime + LOOKAHEAD_SECONDS
+      ) {
+        this.scheduleStep(graph, run);
+        run.nextStep += 1;
+      }
+    } catch {
+      this.failSilently(REASON_SCHEDULER);
     }
   };
 
@@ -347,8 +383,11 @@ export class AudioManager {
     }
   };
 
-  /** Gives audio up for the rest of the session: stops timers and drops the graph. */
-  private failSilently(): void {
+  /** Gives audio up for the rest of the session: warns once, stops timers and drops the graph. */
+  private failSilently(reason: string): void {
+    if (!this.failed) {
+      console.warn(`Web Audio stopped: ${reason}. The game carries on without sound.`);
+    }
     this.failed = true;
     this.endMusic();
     this.clearIdleTimer();

@@ -132,6 +132,13 @@ export function draftFrom(spec: CustomFighterSpec | null): Draft {
   };
 }
 
+/** True when the draft differs from where it started, so leaving would throw work away. */
+export function draftChanged(before: Draft, after: Draft): boolean {
+  if (before.name !== after.name || before.style !== after.style) return true;
+  const keys = Object.keys(after.choices) as Array<keyof Draft['choices']>;
+  return keys.some((key) => before.choices[key] !== after.choices[key]);
+}
+
 /** The id of the option a row currently holds. */
 export function optionOf(draft: Draft, key: Exclude<RowKey, 'name'>): string {
   return key === 'style' ? draft.style : draft.choices[key];

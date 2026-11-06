@@ -1,5 +1,5 @@
 /**
- * The main menu: the game's four doors in big type, and the player's Approval in the corner.
+ * The main menu: the game's five doors in big type, and the player's Approval in the corner.
  */
 
 import type { Screen } from '../router';
@@ -12,6 +12,7 @@ export interface MainMenuActions {
   versusAi(): void;
   twoPlayers(): void;
   leaderboard(): void;
+  options(): void;
   about(): void;
   back(): void;
 }
@@ -34,6 +35,7 @@ export function mainMenuScreen(actions: MainMenuActions, approval: number): Scre
       { label: 'Versus AI', onSelect: actions.versusAi },
       { label: '2 Players', onSelect: actions.twoPlayers },
       { label: 'Leaderboard', onSelect: actions.leaderboard },
+      { label: 'Options', onSelect: actions.options },
       { label: 'About', onSelect: actions.about },
     ],
     'menu-list',

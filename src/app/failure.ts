@@ -1,0 +1,28 @@
+/**
+ * Turns a failure into one plain sentence for the recovery screen: what was happening, and the cause
+ * in words. Raw error text is never shown, because it can carry driver or file details.
+ */
+
+/** What the app was doing when it failed: starting a match, or a part of a running one. */
+export type FailureStage = 'start' | 'simulation' | 'effects and sound' | 'drawing' | 'match end';
+
+/** Plain causes for the errors the app throws itself, by error name. */
+const KNOWN_CAUSES: Readonly<Record<string, string>> = {
+  MissingFighterError: 'a chosen fighter could not be found',
+  MissingDifficultyError: 'no difficulty was chosen',
+  MissingPageElementError: 'part of the page is missing',
+};
+const UNKNOWN_CAUSE = 'an unexpected error occurred';
+
+/** The cause in words: a known one by name, otherwise the error's class name, otherwise unknown. */
+export function plainCause(error: unknown): string {
+  if (!(error instanceof Error)) return UNKNOWN_CAUSE;
+  return KNOWN_CAUSES[error.name] ?? `${UNKNOWN_CAUSE} (${error.name})`;
+}
+
+/** One sentence naming the stage that failed and why. */
+export function failureSentence(stage: FailureStage, error: unknown): string {
+  const cause = plainCause(error);
+  if (stage === 'start') return `The match could not start: ${cause}.`;
+  return `The match stopped because the ${stage} failed: ${cause}.`;
+}

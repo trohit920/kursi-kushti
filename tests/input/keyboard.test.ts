@@ -107,3 +107,66 @@ describe('KeyboardInput', () => {
     expect([...keyboard.read()]).toEqual([]);
   });
 });
+
+describe('KeyboardInput key gate', () => {
+  it('ignores the auto-repeat of a key that was already down before listening began', () => {
+    const input = new KeyboardInput();
+    input.handleKey('KeyJ', true, true);
+    expect([...input.read()]).toEqual([]);
+    input.handleKey('KeyJ', true, true);
+    expect(input.isHeld('KeyJ')).toBe(false);
+  });
+
+  it('acts again on a fresh press after the key was let go', () => {
+    const input = new KeyboardInput();
+    input.handleKey('KeyJ', true, true);
+    input.handleKey('KeyJ', false, false);
+    input.handleKey('KeyJ', true, false);
+    expect([...input.read()]).toEqual(['KeyJ']);
+  });
+
+  it('keeps a genuinely held key held through its own repeats', () => {
+    const input = new KeyboardInput();
+    input.handleKey('KeyD', true, false);
+    input.handleKey('KeyD', true, true);
+    expect(input.isHeld('KeyD')).toBe(true);
+  });
+
+  it('does not let repeats bring a key back after release-all', () => {
+    const input = new KeyboardInput();
+    input.handleKey('KeyD', true, false);
+    input.releaseAll();
+    input.handleKey('KeyD', true, true);
+    expect(input.isHeld('KeyD')).toBe(false);
+  });
+});
+
+describe('KeyboardInput.handleEvent', () => {
+  const base = { code: 'KeyA', isDown: true, repeat: false, ctrlKey: false, metaKey: false };
+
+  it('claims game keys so the page does not scroll or type', () => {
+    expect(new KeyboardInput().handleEvent({ ...base, onButton: false })).toBe(true);
+  });
+
+  it('leaves a game key alone on a focused button, and keys the game does not use', () => {
+    const input = new KeyboardInput();
+    expect(input.handleEvent({ ...base, onButton: true })).toBe(false);
+    expect(input.handleEvent({ ...base, code: 'F5', onButton: false })).toBe(false);
+  });
+
+  it('leaves Ctrl and Meta shortcuts to the browser', () => {
+    const input = new KeyboardInput();
+    expect(input.handleEvent({ ...base, ctrlKey: true, onButton: false })).toBe(false);
+    expect(input.handleEvent({ ...base, metaKey: true, onButton: false })).toBe(false);
+  });
+
+  it('forgets every held key when Meta is released, as the browser then stops sending key ups', () => {
+    const input = new KeyboardInput();
+    input.handleKey('KeyD', true, false);
+    input.handleEvent({ ...base, code: 'MetaLeft', isDown: false, onButton: false });
+    expect(input.isHeld('KeyD')).toBe(false);
+    input.handleKey('KeyD', true, false);
+    input.handleEvent({ ...base, code: 'MetaRight', isDown: false, onButton: false });
+    expect(input.isHeld('KeyD')).toBe(false);
+  });
+});

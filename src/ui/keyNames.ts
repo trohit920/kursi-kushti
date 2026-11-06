@@ -24,8 +24,10 @@ const SPECIAL_KEY_NAMES: Readonly<Record<string, string>> = {
   ArrowLeft: 'Left arrow',
   ArrowRight: 'Right arrow',
   ArrowUp: 'Up arrow',
+  ArrowDown: 'Down arrow',
   ShiftLeft: 'Left Shift',
   ShiftRight: 'Right Shift',
+  Escape: 'Esc',
 };
 
 /** Actions listed one per row, after the combined Move row. */

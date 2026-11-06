@@ -9,6 +9,7 @@ import {
   awardMatch,
   awardRun,
   type MatchResult,
+  type Options,
   purchaseUnlock,
   type RunResult,
   type SaveData,
@@ -63,6 +64,11 @@ export class SaveKeeper {
       ...this.current,
       customFighters: removeCustomSpec(this.current.customFighters, id),
     });
+  }
+
+  /** Keeps new volume options. */
+  setOptions(options: Options): void {
+    this.replace({ ...this.current, options });
   }
 
   /** Awards a finished match, once. */

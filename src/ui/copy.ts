@@ -128,3 +128,25 @@ export function runScoreLine(kind: 'rally' | 'tournament', beaten: number): stri
     ? `${beaten} of ${RUMBLE_OPPONENTS} rivals beaten.`
     : `${beaten} of ${BRACKET_ROUNDS} matches won.`;
 }
+
+/** Pause menu words. */
+export const PAUSE_HEADING = 'Paused';
+export const PAUSE_NOTE = 'Quitting a match earns no Approval.';
+export const PAUSE_RESUME_LABEL = 'Resume';
+export const PAUSE_OPTIONS_LABEL = 'Options';
+export const PAUSE_QUIT_LABEL = 'Quit to menu';
+
+/** The extra step before a quit that would end a Rally Rumble or Tournament. */
+export const QUIT_RUN_HEADING = 'Quit this run?';
+export const QUIT_RUN_LINE = 'The run ends now and earns no Approval.';
+export const QUIT_RUN_KEEP_LABEL = 'Keep fighting';
+export const QUIT_RUN_CONFIRM_LABEL = 'Quit run';
+
+/** Options screen words. */
+export const OPTIONS_HEADING = 'Options';
+export const OPTIONS_VOLUME_HEADING = 'Volume';
+export const OPTIONS_CONTROLS_HEADING = 'Controls';
+
+/** Recovery screen words, for a match that could not start or stopped part-way. */
+export const RECOVERY_HEADING = 'Something went wrong';
+export const RECOVERY_BACK_LABEL = 'Back to menu';

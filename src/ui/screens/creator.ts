@@ -10,6 +10,7 @@ import {
   CREATOR_ROWS,
   creatorKeyAction,
   type Draft,
+  draftChanged,
   draftFrom,
   draftProblem,
   draftToSpec,
@@ -43,6 +44,7 @@ const EDIT_HEADING = 'Edit fighter';
 const DELETE_LABEL = 'Delete';
 const DELETE_CONFIRM_LABEL = 'Delete for good?';
 const SAVE_LABEL = 'Save';
+const DISCARD_NOTE = 'Unsaved changes. Press Back or Esc again to discard them, or Save.';
 const NAME_LABEL = 'Name';
 const STEP_BACK_MARK = '<';
 const STEP_FORWARD_MARK = '>';
@@ -65,11 +67,14 @@ class Creator {
   private draft: Draft;
   private active = 0;
   private confirmingDelete = false;
+  private askedAboutDiscard = false;
+  private readonly initial: Draft;
   private nameInput: HTMLInputElement | null = null;
 
   constructor(options: CreatorOptions) {
     this.options = options;
     this.draft = draftFrom(options.editing);
+    this.initial = this.draft;
     this.problem.setAttribute('role', 'status');
     this.rows = CREATOR_ROWS.map((def, index) => this.buildRow(def, index));
     const grid = element('div', 'creator-rows');
@@ -83,7 +88,7 @@ class Creator {
     actions.append(save, ...(this.deleteButton === null ? [] : [this.deleteButton]), this.problem);
     const bar = element('header', 'creator-bar');
     bar.append(
-      backButton(() => options.onBack()),
+      backButton(() => this.requestBack()),
       element(
         'h2',
         'screen-heading creator-title',
@@ -109,7 +114,7 @@ class Creator {
     const action = creatorKeyAction(event.code, event.target instanceof HTMLInputElement);
     if (action === null) return;
     event.preventDefault();
-    if (action.kind === 'back') this.options.onBack();
+    if (action.kind === 'back') this.requestBack();
     else if (action.kind === 'save') this.save();
     else if (action.kind === 'row') this.focusRow(moveRow(this.active, action.delta));
     else this.step(action.delta);
@@ -254,8 +259,22 @@ class Creator {
     this.refreshAll();
   }
 
+  /** Leaves at once if nothing changed; otherwise the first press warns and the second discards. */
+  private requestBack(): void {
+    if (!draftChanged(this.initial, this.draft) || this.askedAboutDiscard) {
+      this.options.onBack();
+      return;
+    }
+    this.askedAboutDiscard = true;
+    this.problem.textContent = DISCARD_NOTE;
+  }
+
   /** Brings every row and the preview up to date. */
   private refreshAll(): void {
+    if (this.askedAboutDiscard) {
+      this.askedAboutDiscard = false;
+      this.problem.textContent = '';
+    }
     for (const row of this.rows) row.refresh(this.draft);
     this.options.preview(previewDef(this.draft));
   }

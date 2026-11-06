@@ -1,0 +1,183 @@
+/* Pause: the button under the timer, the menus drawn over the frozen match, Options and recovery. */
+
+.hud-centre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pause-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 34px;
+  padding: 3px 10px 3px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--purple);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+  font-family: var(--display-font);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.pause-button:hover,
+.pause-button:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .pause-button {
+    min-height: 44px;
+    padding-right: 14px;
+  }
+}
+
+/* While any screen is up during a match, the HUD's own animations hold still too. */
+body[data-screen] #hud * {
+  animation-play-state: paused;
+}
+
+/* The big callouts would show through the veil and muddle the menu, so they wait out of sight. */
+body[data-screen] #hud .callout,
+body[data-screen] #hud .event-callouts,
+body[data-screen] #hud .controls-hint {
+  visibility: hidden;
+}
+
+/* Screens shown over a frozen match keep the match visible behind a dim veil. */
+.screen.over-match {
+  background: rgb(23 18 31 / 0.74);
+}
+
+.screen.over-match::before {
+  display: none;
+}
+
+.screen-pause,
+.screen-pause-confirm,
+.screen-recovery {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--gutter) var(--gutter) var(--footer-room);
+}
+
+.pause-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 2vh, 18px);
+  max-width: 100%;
+  text-align: center;
+}
+
+.pause-list {
+  --item-size: clamp(30px, min(5.4vw, 11vh), 64px);
+  align-items: center;
+}
+
+.pause-note,
+.recovery-cause {
+  max-width: 34em;
+  margin: 0;
+  font-size: clamp(14px, 1.7vw, 20px);
+  font-weight: 700;
+}
+
+.recovery-cause {
+  padding: 4px 12px;
+  border: 3px solid var(--ink);
+  background: var(--danger);
+  color: var(--ink);
+}
+
+/* Options */
+
+.screen-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(6px, 1.6vh, 16px);
+  padding: clamp(10px, 2.5vh, 22px) var(--gutter) var(--footer-room);
+}
+
+.options-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(16px, 4vw, 56px);
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 6px 12px 4px;
+}
+
+.options-subheading {
+  margin: 0 0 8px;
+  color: var(--marigold);
+  font-family: var(--display-font);
+  font-size: clamp(20px, 2.6vw, 30px);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.options-section-title {
+  margin: 10px 0 4px;
+  font-size: clamp(13px, 1.5vw, 17px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.option-row {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) 3em;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: clamp(16px, 2vw, 22px);
+  font-weight: 700;
+}
+
+.option-value {
+  font-family: var(--display-font);
+  font-size: 1.3em;
+  text-align: right;
+}
+
+.option-slider {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  accent-color: var(--marigold);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.option-slider:focus-visible {
+  outline: 4px solid var(--marigold);
+  outline-offset: 4px;
+}
+
+.options-controls-list {
+  margin: 0;
+  font-size: clamp(12px, 1.5vw, 17px);
+}
+
+@media (max-width: 720px) {
+  .options-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .option-row {
+    grid-template-columns: 5.5em minmax(0, 1fr) 2.6em;
+    gap: 8px;
+  }
+}
