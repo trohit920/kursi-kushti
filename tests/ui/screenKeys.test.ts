@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InputFrame } from '../../src/core/types';
 import { framesFromHeld, KEY_LAYOUTS, KeyboardInput } from '../../src/input/keyboard';
-import { screenKeyLayout } from '../../src/ui/screenKeys';
+import { type ScreenKeySlot, screenKeyLayout } from '../../src/ui/screenKeys';
 
 const ACTIONS: ReadonlyArray<keyof InputFrame> = [
   'left',
@@ -14,6 +14,28 @@ const ACTIONS: ReadonlyArray<keyof InputFrame> = [
   'parry',
 ];
 
+const ALL_SLOTS: ReadonlyArray<ScreenKeySlot> = [
+  'dpadTop',
+  'dpadLeft',
+  'dpadRight',
+  'faceTop',
+  'faceLeft',
+  'faceRight',
+  'faceBottom',
+  'shoulder',
+];
+
+const SLOT_FOR_ACTION: Readonly<Record<keyof InputFrame, ScreenKeySlot>> = {
+  jump: 'dpadTop',
+  left: 'dpadLeft',
+  right: 'dpadRight',
+  super: 'faceTop',
+  punch: 'faceLeft',
+  special: 'faceRight',
+  kick: 'faceBottom',
+  parry: 'shoulder',
+};
+
 /** Reads one input frame for player 1 from the keyboard, as the game does each step. */
 function readFrame(keyboard: KeyboardInput): InputFrame {
   return framesFromHeld(keyboard.read(), KEY_LAYOUTS[0]);
@@ -22,8 +44,19 @@ function readFrame(keyboard: KeyboardInput): InputFrame {
 describe('screenKeyLayout', () => {
   const keys = screenKeyLayout(KEY_LAYOUTS[0]);
 
-  it('covers each action exactly once, in display order', () => {
-    expect(keys.map((key) => key.action)).toEqual(ACTIONS);
+  it('covers each action exactly once', () => {
+    expect(keys.map((key) => key.action).sort()).toEqual([...ACTIONS].sort());
+  });
+
+  it('puts each key in a distinct slot, all eight slots used', () => {
+    const slots = keys.map((key) => key.slot);
+    expect(new Set(slots).size).toBe(slots.length);
+    expect(slots).toHaveLength(ALL_SLOTS.length);
+    expect([...slots].sort()).toEqual([...ALL_SLOTS].sort());
+  });
+
+  it.each(Object.entries(SLOT_FOR_ACTION))('places %s in slot %s', (action, slot) => {
+    expect(keys.find((key) => key.action === action)?.slot).toBe(slot);
   });
 
   it.each(ACTIONS)('uses the first player 1 code for %s', (action) => {
@@ -32,16 +65,17 @@ describe('screenKeyLayout', () => {
   });
 
   it('labels keys with letters and the action name', () => {
-    expect(keys.map((key) => [key.label, key.caption])).toEqual([
-      ['A', 'Left'],
-      ['D', 'Right'],
-      ['W', 'Jump'],
-      ['J', 'Punch'],
-      ['K', 'Kick'],
-      ['L', 'Special'],
-      ['I', 'Super'],
-      ['Shift', 'Parry'],
-    ]);
+    const byAction = Object.fromEntries(keys.map((key) => [key.action, [key.label, key.caption]]));
+    expect(byAction).toEqual({
+      left: ['A', 'Left'],
+      right: ['D', 'Right'],
+      jump: ['W', 'Jump'],
+      punch: ['J', 'Punch'],
+      kick: ['K', 'Kick'],
+      special: ['L', 'Special'],
+      super: ['I', 'Super'],
+      parry: ['Shift', 'Parry'],
+    });
   });
 });
 

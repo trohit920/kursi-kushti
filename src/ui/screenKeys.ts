@@ -7,24 +7,46 @@
 import type { InputFrame } from '../core/types';
 import type { KeyboardInput, KeyLayout } from '../input/keyboard';
 
-/** One on-screen key: the key code it holds, its large label, its action and small caption. */
+/** Where a key sits: a D-pad diamond slot, a face-button diamond slot, or the shoulder pill. */
+export type ScreenKeySlot =
+  | 'dpadTop'
+  | 'dpadLeft'
+  | 'dpadRight'
+  | 'faceTop'
+  | 'faceLeft'
+  | 'faceRight'
+  | 'faceBottom'
+  | 'shoulder';
+
+/** One on-screen key: its code, large label, action, small caption and slot (CSS places it). */
 export interface ScreenKeyDef {
   code: string;
   label: string;
   caption: string;
   action: keyof InputFrame;
+  slot: ScreenKeySlot;
 }
 
-/** Actions in the left cluster (movement), in display order. */
-const MOVE_ACTIONS: ReadonlyArray<keyof InputFrame> = ['left', 'right', 'jump'];
-/** Actions in the right cluster (fighting), in display order. */
-const FIGHT_ACTIONS: ReadonlyArray<keyof InputFrame> = [
-  'punch',
-  'kick',
-  'special',
-  'super',
-  'parry',
-];
+/** Slot per action: movement on the D-pad, attacks on the face diamond, parry on the shoulder. */
+const SLOTS: Readonly<Record<keyof InputFrame, ScreenKeySlot>> = {
+  jump: 'dpadTop',
+  left: 'dpadLeft',
+  right: 'dpadRight',
+  super: 'faceTop',
+  punch: 'faceLeft',
+  special: 'faceRight',
+  kick: 'faceBottom',
+  parry: 'shoulder',
+};
+/** Slots that belong to the left D-pad cluster. */
+const DPAD_SLOTS: ReadonlySet<ScreenKeySlot> = new Set(['dpadTop', 'dpadLeft', 'dpadRight']);
+/** Slots that form the right-hand face-button diamond. */
+const FACE_SLOTS: ReadonlySet<ScreenKeySlot> = new Set([
+  'faceTop',
+  'faceLeft',
+  'faceRight',
+  'faceBottom',
+]);
 const CAPTIONS: Readonly<Record<keyof InputFrame, string>> = {
   left: 'Left',
   right: 'Right',
@@ -49,11 +71,17 @@ function labelForCode(code: string): string {
   return code;
 }
 
-/** Returns the on-screen keys for a layout: movement first, then fighting, one key per action. */
+/** Returns the on-screen keys for a layout: one key per action, each with its diamond slot. */
 export function screenKeyLayout(layout: KeyLayout): ScreenKeyDef[] {
-  return [...MOVE_ACTIONS, ...FIGHT_ACTIONS].map((action) => {
+  return (Object.keys(SLOTS) as Array<keyof InputFrame>).map((action) => {
     const code = layout[action][0] ?? '';
-    return { code, label: labelForCode(code), caption: CAPTIONS[action], action };
+    return {
+      code,
+      label: labelForCode(code),
+      caption: CAPTIONS[action],
+      action,
+      slot: SLOTS[action],
+    };
   });
 }
 
@@ -64,6 +92,7 @@ function buildButton(def: ScreenKeyDef): HTMLButtonElement {
   button.className = 'screen-key';
   button.tabIndex = -1;
   button.dataset.code = def.code;
+  button.dataset.slot = def.slot;
   button.setAttribute('aria-label', `${def.caption}, key ${def.label}`);
   const letter = document.createElement('span');
   letter.className = 'screen-key-letter';
@@ -76,7 +105,16 @@ function buildButton(def: ScreenKeyDef): HTMLButtonElement {
   return button;
 }
 
-/** The on-screen key row; presses feed KeyboardInput so the game reads one input path. */
+/** Captures a pointer on a button; a pointer the browser no longer knows is ignored, not thrown. */
+function capturePointer(button: HTMLButtonElement, pointerId: number): void {
+  try {
+    button.setPointerCapture(pointerId);
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+/** The on-screen key clusters; presses feed KeyboardInput so the game reads one input path. */
 export class ScreenKeys {
   private readonly keyboard: KeyboardInput;
   private readonly root = document.createElement('div');
@@ -91,10 +129,15 @@ export class ScreenKeys {
     this.root.addEventListener('contextmenu', (event) => event.preventDefault());
     this.root.addEventListener('selectstart', (event) => event.preventDefault());
     const keys = screenKeyLayout(layout);
-    this.root.append(
-      this.buildCluster(keys.slice(0, MOVE_ACTIONS.length), 'move'),
-      this.buildCluster(keys.slice(MOVE_ACTIONS.length), 'fight'),
+    const inSlots = (slots: ReadonlySet<ScreenKeySlot>): ScreenKeyDef[] =>
+      keys.filter((key) => slots.has(key.slot));
+    const fight = document.createElement('div');
+    fight.className = 'screen-keys-fight';
+    fight.append(
+      ...keys.filter((key) => key.slot === 'shoulder').map((key) => this.buildKey(key)),
+      this.buildCluster(inSlots(FACE_SLOTS), 'face'),
     );
+    this.root.append(this.buildCluster(inSlots(DPAD_SLOTS), 'dpad'), fight);
     parent.append(this.root);
     window.addEventListener('blur', () => this.releasePointers());
     document.addEventListener('visibilitychange', () => {
@@ -122,22 +165,26 @@ export class ScreenKeys {
   private buildCluster(defs: readonly ScreenKeyDef[], name: string): HTMLElement {
     const cluster = document.createElement('div');
     cluster.className = `screen-keys-cluster ${name}`;
-    for (const def of defs) {
-      const button = buildButton(def);
-      this.buttons.set(def.code, button);
-      this.wire(button, def.code);
-      cluster.append(button);
-    }
+    cluster.append(...defs.map((def) => this.buildKey(def)));
     return cluster;
+  }
+
+  /** Builds one wired button and registers it for lighting. */
+  private buildKey(def: ScreenKeyDef): HTMLButtonElement {
+    const button = buildButton(def);
+    this.buttons.set(def.code, button);
+    this.wire(button, def.code);
+    return button;
   }
 
   /** Connects pointer down, up, cancel and lost-capture on a button to its key code. */
   private wire(button: HTMLButtonElement, code: string): void {
+    button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       if (event.pointerType === 'mouse' && event.button !== PRIMARY_MOUSE_BUTTON) return;
-      button.setPointerCapture(event.pointerId);
       this.press(event.pointerId, code);
+      capturePointer(button, event.pointerId);
     });
     const release = (event: PointerEvent): void => this.release(event.pointerId);
     button.addEventListener('pointerup', release);
