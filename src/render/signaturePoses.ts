@@ -11,7 +11,7 @@ import { type FighterPoses, variantOf } from './signaturePoseKit';
 const ROSTER_POSES: Readonly<Record<string, FighterPoses>> = {
   mody: POSES_ORATOR,
   cyber: POSES_PRESENTER,
-  khargosh: POSES_HEAVY,
+  gavel: POSES_HEAVY,
   cockroach: POSES_TALL,
   shaw: POSES_BROAD,
   kejri: POSES_CLERK,
@@ -35,7 +35,7 @@ const ROSTER_POSES: Readonly<Record<string, FighterPoses>> = {
     super: { bodyPitch: 0.08 },
     win: { leftShoulder: 0.5 },
   }),
-  autobhau: variantOf(POSES_HEAVY, {
+  ribbon: variantOf(POSES_HEAVY, {
     stance: { legSpread: 0.18, headPitch: 0.08 },
     special: { bodyTurn: 0.1 },
     super: { spineBend: 0.12 },

@@ -4,6 +4,7 @@
  */
 
 import type { MoveDef } from '../types';
+import { BASE_SPECIAL_ZONE, BASE_SUPER_ZONE, MOVE_FEEL } from './moveFeel';
 import { MOVE_NAMES } from './moveNames';
 
 const PUNCH: MoveDef = {
@@ -53,34 +54,41 @@ const BASE_DAMAGE: DamageTuning = { finisher: 110, special: 120, super: 750 };
  * super > special > finisher > kick (60) > punch (40).
  */
 const DAMAGE_TUNING: Readonly<Record<string, DamageTuning>> = {
-  khargosh: { finisher: 75, special: 85, super: 520 },
-  autobhau: { finisher: 70, special: 80, super: 480 },
-  tez: { finisher: 85, special: 95, super: 570 },
-  anna: { finisher: 130, special: 140, super: 850 },
-  rahool: { finisher: 130, special: 140, super: 850 },
-  palti: { finisher: 120, special: 130, super: 800 },
-  maya: { finisher: 130, special: 140, super: 850 },
+  gavel: { finisher: 75, special: 85, super: 520 },
+  ribbon: { finisher: 70, special: 80, super: 480 },
+  tez: { finisher: 80, special: 90, super: 540 },
+  anna: { finisher: 110, special: 120, super: 750 },
+  rahool: { finisher: 150, special: 160, super: 950 },
+  kejri: { finisher: 120, special: 130, super: 800 },
+  camera: { finisher: 120, special: 130, super: 800 },
+  palti: { finisher: 130, special: 140, super: 850 },
+  maya: { finisher: 140, special: 150, super: 900 },
 };
 
 /** Damage of a move of the given kind for the fighter whose id starts the move id. */
 function damageOf(moveId: string, kind: keyof DamageTuning): number {
-  const fighterId = moveId.split('_')[0] ?? '';
-  return (DAMAGE_TUNING[fighterId] ?? BASE_DAMAGE)[kind];
+  return (DAMAGE_TUNING[fighterOf(moveId)] ?? BASE_DAMAGE)[kind];
 }
 
-/** Builds a guard-breaking finisher; every finisher shares the same timing, only damage is per fighter. */
+/** Fighter id at the start of a move id. */
+function fighterOf(moveId: string): string {
+  return moveId.split('_')[0] ?? '';
+}
+
+/** Builds a guard-breaking finisher; damage, reach and startup can differ per fighter. */
 function finisher(id: string, name: string): MoveDef {
+  const feel = MOVE_FEEL[fighterOf(id)];
   return {
     id,
     name,
     kind: 'finisher',
-    startup: 10,
+    startup: feel?.finisherStartup ?? 10,
     active: 4,
     recovery: 16,
     damage: damageOf(id, 'finisher'),
     hitstun: 30,
     blockstun: 20,
-    reach: 140,
+    reach: feel?.finisherReach ?? 140,
     knockback: 18,
     guardBreak: true,
     zone: null,
@@ -117,7 +125,6 @@ const SPECIAL_TUNING = {
   hitstun: 30,
   blockstun: 20,
   knockback: 16,
-  zone: { offset: 40, width: 300 },
 };
 
 const SUPER_TUNING = {
@@ -127,14 +134,24 @@ const SUPER_TUNING = {
   hitstun: 45,
   blockstun: 30,
   knockback: 24,
-  zone: { offset: -100, width: 700 },
 };
 
 const ZONE_MOVES: ReadonlyArray<MoveDef> = Object.entries(MOVE_NAMES).flatMap(
-  ([fighterId, names]) => [
-    zoneMove(`${fighterId}_special`, names[2], 'special', SPECIAL_TUNING),
-    zoneMove(`${fighterId}_super`, names[3], 'super', SUPER_TUNING),
-  ],
+  ([fighterId, names]) => {
+    const feel = MOVE_FEEL[fighterId];
+    return [
+      zoneMove(`${fighterId}_special`, names[2], 'special', {
+        ...SPECIAL_TUNING,
+        startup: feel?.specialStartup ?? SPECIAL_TUNING.startup,
+        zone: feel?.specialZone ?? BASE_SPECIAL_ZONE,
+      }),
+      zoneMove(`${fighterId}_super`, names[3], 'super', {
+        ...SUPER_TUNING,
+        startup: feel?.superStartup ?? SUPER_TUNING.startup,
+        zone: feel?.superZone ?? BASE_SUPER_ZONE,
+      }),
+    ];
+  },
 );
 
 const MOVES: Readonly<Record<string, MoveDef>> = {

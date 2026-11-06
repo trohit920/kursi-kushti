@@ -44,6 +44,16 @@ export const ABOUT_LINE =
 export const DISCLAIMER =
   'Parody for fun. Caricatures of public figures. Events are fictional, and no person or party has endorsed this game.';
 
+/** Heading of the difficulty screen. */
+export const DIFFICULTY_HEADING = 'Pick your opposition';
+
+/** Heading of the leaderboard screen. */
+export const LEADERBOARD_HEADING = 'Leaderboard';
+
+/** Heading words of the character select, for the first and second pick. */
+export const SELECT_HEADING_FIRST = 'Choose your neta';
+export const SELECT_HEADING_SECOND = 'Choose your rival';
+
 /** Shown on an empty leaderboard. */
 export const LEADERBOARD_EMPTY = 'No mandate yet. Win a match.';
 

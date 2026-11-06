@@ -246,6 +246,8 @@ export interface FighterVisual {
 export interface FighterDef {
   id: string;
   name: string;
+  /** Short one-word label for the narrow select tiles. */
+  tileLabel: string;
   archetype: string;
   passive: PassiveId;
   /** Display name of the passive for this fighter; the engine id stays in `passive`. */

@@ -9,7 +9,8 @@ import { DEFAULT_TUNING, RETAKE_TUNING, THICK_SKIN_TUNING } from './fighterTunin
 const TEZ: FighterDef = {
   id: 'tez',
   name: 'Tez Bhaiya',
-  archetype: 'Jobs Rally Sprinter',
+  tileLabel: 'Tez',
+  archetype: 'Rally Sprinter',
   passive: 'onARoll',
   passiveName: 'On a Roll',
   passiveLine: 'Unanswered hits stack bonus damage.',
@@ -28,7 +29,7 @@ const TEZ: FighterDef = {
     limbRadius: 10,
     headScalePct: 98,
     palette: {
-      skin: 0x9e6b47,
+      skin: 0xac7b53,
       hair: 0x1c1618,
       shirt: 0x2e8a57,
       vest: 0x1d5a3a,
@@ -50,6 +51,7 @@ const TEZ: FighterDef = {
 const PALTI: FighterDef = {
   id: 'palti',
   name: 'Palti Babu',
+  tileLabel: 'Palti',
   archetype: 'Coalition Shifter',
   passive: 'retake',
   passiveName: 'U-Turn',
@@ -57,7 +59,7 @@ const PALTI: FighterDef = {
   ...RETAKE_TUNING,
   combos: [
     { sequence: ['punch', 'kick', 'punch'], finisherMoveId: 'palti_finisher_a' },
-    { sequence: ['kick', 'kick', 'punch'], finisherMoveId: 'palti_finisher_b' },
+    { sequence: ['kick', 'punch', 'kick'], finisherMoveId: 'palti_finisher_b' },
   ],
   specialMoveId: 'palti_special',
   superMoveId: 'palti_super',
@@ -69,7 +71,7 @@ const PALTI: FighterDef = {
     limbRadius: 10,
     headScalePct: 92,
     palette: {
-      skin: 0xc09068,
+      skin: 0xa97952,
       hair: 0x9a9a9a,
       shirt: 0x6dbb7a,
       vest: 0x3e7a52,
@@ -91,6 +93,7 @@ const PALTI: FighterDef = {
 const MAYA: FighterDef = {
   id: 'maya',
   name: 'Maya Behen',
+  tileLabel: 'Maya',
   archetype: 'Podium Commander',
   passive: 'retake',
   passiveName: 'Command',
@@ -98,7 +101,7 @@ const MAYA: FighterDef = {
   ...RETAKE_TUNING,
   combos: [
     { sequence: ['punch', 'punch', 'kick'], finisherMoveId: 'maya_finisher_a' },
-    { sequence: ['kick', 'kick', 'punch'], finisherMoveId: 'maya_finisher_b' },
+    { sequence: ['kick', 'punch', 'punch'], finisherMoveId: 'maya_finisher_b' },
   ],
   specialMoveId: 'maya_special',
   superMoveId: 'maya_super',
@@ -110,7 +113,7 @@ const MAYA: FighterDef = {
     limbRadius: 9,
     headScalePct: 100,
     palette: {
-      skin: 0x946446,
+      skin: 0xa47450,
       hair: 0x14110f,
       shirt: 0x2f58c8,
       vest: 0x1c2f78,
@@ -132,6 +135,7 @@ const MAYA: FighterDef = {
 const CYBER: FighterDef = {
   id: 'cyber',
   name: 'Cyber Babu',
+  tileLabel: 'Cyber',
   archetype: 'Slideshow Visionary',
   passive: 'firewallPatch',
   passiveName: 'Firewall Patch',
@@ -151,7 +155,7 @@ const CYBER: FighterDef = {
     limbRadius: 8,
     headScalePct: 92,
     palette: {
-      skin: 0xd0a07a,
+      skin: 0xab7b54,
       hair: 0x37303d,
       shirt: 0xf2c230,
       vest: 0x8a6a10,
@@ -170,20 +174,21 @@ const CYBER: FighterDef = {
   },
 };
 
-const AUTOBHAU: FighterDef = {
-  id: 'autobhau',
-  name: 'Auto Bhau',
+const RIBBON: FighterDef = {
+  id: 'ribbon',
+  name: 'Ribbon Bhau',
+  tileLabel: 'Ribbon',
   archetype: 'Ribbon Cutter',
   passive: 'thickSkin',
   passiveName: 'Thick Skin',
-  passiveLine: 'Takes less damage and sometimes will not flinch, but walks slowly.',
+  passiveLine: 'Takes less damage and sometimes will not flinch, at a steady pace.',
   ...THICK_SKIN_TUNING,
   combos: [
-    { sequence: ['kick', 'kick', 'kick'], finisherMoveId: 'autobhau_finisher_a' },
-    { sequence: ['kick', 'punch', 'punch'], finisherMoveId: 'autobhau_finisher_b' },
+    { sequence: ['kick', 'kick', 'punch'], finisherMoveId: 'ribbon_finisher_a' },
+    { sequence: ['kick', 'punch', 'punch'], finisherMoveId: 'ribbon_finisher_b' },
   ],
-  specialMoveId: 'autobhau_special',
-  superMoveId: 'autobhau_super',
+  specialMoveId: 'ribbon_special',
+  superMoveId: 'ribbon_super',
   visual: {
     torsoWidth: 96,
     torsoHeight: 60,
@@ -192,7 +197,7 @@ const AUTOBHAU: FighterDef = {
     limbRadius: 15,
     headScalePct: 90,
     palette: {
-      skin: 0xb08058,
+      skin: 0xa77751,
       hair: 0x1b1b1f,
       shirt: 0xf07a1a,
       vest: 0x5a3a24,
@@ -214,14 +219,15 @@ const AUTOBHAU: FighterDef = {
 const CAMERA: FighterDef = {
   id: 'camera',
   name: 'Camera Saheb',
+  tileLabel: 'Camera',
   archetype: 'Lens Orator',
   passive: 'redTape',
   passiveName: 'Flash',
   passiveLine: 'Landed hits slow the opponent.',
   ...DEFAULT_TUNING,
   combos: [
-    { sequence: ['punch', 'punch', 'punch'], finisherMoveId: 'camera_finisher_a' },
-    { sequence: ['kick', 'kick', 'kick'], finisherMoveId: 'camera_finisher_b' },
+    { sequence: ['kick', 'kick', 'kick'], finisherMoveId: 'camera_finisher_a' },
+    { sequence: ['punch', 'kick', 'kick'], finisherMoveId: 'camera_finisher_b' },
   ],
   specialMoveId: 'camera_special',
   superMoveId: 'camera_super',
@@ -233,7 +239,7 @@ const CAMERA: FighterDef = {
     limbRadius: 8,
     headScalePct: 98,
     palette: {
-      skin: 0xe0b890,
+      skin: 0xa8784f,
       hair: 0x9a9a9a,
       shirt: 0xb8480f,
       vest: 0x2a2a3a,
@@ -255,6 +261,7 @@ const CAMERA: FighterDef = {
 const ANNA: FighterDef = {
   id: 'anna',
   name: 'Scarf Anna',
+  tileLabel: 'Anna',
   archetype: 'Opposition Walker',
   passive: 'homeTurf',
   passiveName: 'Home Turf',
@@ -262,7 +269,7 @@ const ANNA: FighterDef = {
   ...DEFAULT_TUNING,
   combos: [
     { sequence: ['kick', 'punch', 'punch'], finisherMoveId: 'anna_finisher_a' },
-    { sequence: ['kick', 'kick', 'punch'], finisherMoveId: 'anna_finisher_b' },
+    { sequence: ['punch', 'punch', 'punch'], finisherMoveId: 'anna_finisher_b' },
   ],
   specialMoveId: 'anna_special',
   superMoveId: 'anna_super',
@@ -274,7 +281,7 @@ const ANNA: FighterDef = {
     limbRadius: 11,
     headScalePct: 100,
     palette: {
-      skin: 0x7a5a42,
+      skin: 0xa57652,
       hair: 0x8a8a90,
       shirt: 0xc42a2a,
       vest: 0x1c1c22,
@@ -294,4 +301,4 @@ const ANNA: FighterDef = {
 };
 
 /** The last seven fighters, in roster order. */
-export const ROSTER_B: readonly FighterDef[] = [TEZ, PALTI, MAYA, CYBER, AUTOBHAU, CAMERA, ANNA];
+export const ROSTER_B: readonly FighterDef[] = [TEZ, PALTI, MAYA, CYBER, RIBBON, CAMERA, ANNA];

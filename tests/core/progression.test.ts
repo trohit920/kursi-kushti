@@ -27,7 +27,7 @@ function result(overrides: Partial<MatchResult> = {}): MatchResult {
   return {
     mode: 'ai',
     playerFighterId: 'mody',
-    opponentFighterId: 'khargosh',
+    opponentFighterId: 'gavel',
     difficulty: 'panchayat',
     playerWon: true,
     isDraw: false,
@@ -75,11 +75,11 @@ describe('parseSave', () => {
   it('drops unknown fighter ids and keeps starters', () => {
     const raw = JSON.stringify({
       ...defaultSave(),
-      unlocked: ['khargosh', 'ghost'],
+      unlocked: ['gavel', 'ghost'],
       beaten: ['ghost', 'cockroach'],
     });
     const save = parseSave(raw);
-    expect(save.unlocked).toEqual([...STARTERS, 'khargosh']);
+    expect(save.unlocked).toEqual([...STARTERS, 'gavel']);
     expect(save.beaten).toEqual(['cockroach']);
   });
 
@@ -87,7 +87,7 @@ describe('parseSave', () => {
     const raw = JSON.stringify({
       version: 1,
       approval: 640,
-      unlocked: [...OLD_ROSTER_IDS, 'khargosh'],
+      unlocked: [...OLD_ROSTER_IDS, 'gavel'],
       beaten: [...OLD_ROSTER_IDS, 'shaw'],
       leaderboard: [
         { fighterId: 'bhashan', difficulty: 'cm', approval: 200, score: 300 },
@@ -98,7 +98,7 @@ describe('parseSave', () => {
     const save = parseSave(raw);
     expect(save.version).toBe(2);
     expect(save.approval).toBe(640);
-    expect(save.unlocked).toEqual([...STARTERS, 'khargosh']);
+    expect(save.unlocked).toEqual([...STARTERS, 'gavel']);
     expect(save.beaten).toEqual(['shaw']);
     expect(save.leaderboard).toEqual([
       { fighterId: 'mody', difficulty: 'cm', approval: 200, score: 250 },
@@ -188,8 +188,8 @@ describe('awardMatch', () => {
     ['pm', true],
   ] as const)('beating locked fighter on %s unlocks=%s', (difficulty, unlocks) => {
     const save = awardMatch(defaultSave(), result({ difficulty }));
-    expect(save.beaten).toContain('khargosh');
-    expect(save.unlocked.includes('khargosh')).toBe(unlocks);
+    expect(save.beaten).toContain('gavel');
+    expect(save.unlocked.includes('gavel')).toBe(unlocks);
   });
 
   it('losing to a locked fighter does not unlock or mark beaten', () => {
@@ -201,8 +201,8 @@ describe('awardMatch', () => {
   it('repeat unlock does not duplicate', () => {
     const once = awardMatch(defaultSave(), result({ difficulty: 'cm' }));
     const twice = awardMatch(once, result({ difficulty: 'cm' }));
-    expect(twice.unlocked.filter((id) => id === 'khargosh')).toHaveLength(1);
-    expect(twice.beaten.filter((id) => id === 'khargosh')).toHaveLength(1);
+    expect(twice.unlocked.filter((id) => id === 'gavel')).toHaveLength(1);
+    expect(twice.beaten.filter((id) => id === 'gavel')).toHaveLength(1);
   });
 
   it('keeps the leaderboard at 10, sorted by score descending', () => {
@@ -220,11 +220,11 @@ describe('awardMatch', () => {
 describe('unlocks by purchase', () => {
   it.each([
     ['shaw', 300],
-    ['khargosh', 300],
+    ['gavel', 300],
     ['tez', 300],
     ['palti', 300],
     ['cyber', 500],
-    ['autobhau', 500],
+    ['ribbon', 500],
     ['camera', 500],
     ['anna', 500],
   ])('cost of %s is %i', (id, cost) => {
@@ -232,20 +232,20 @@ describe('unlocks by purchase', () => {
   });
 
   it('buying deducts approval and unlocks', () => {
-    const save = purchaseUnlock({ ...defaultSave(), approval: 350 }, 'khargosh');
+    const save = purchaseUnlock({ ...defaultSave(), approval: 350 }, 'gavel');
     expect(save.approval).toBe(50);
-    expect(save.unlocked).toContain('khargosh');
+    expect(save.unlocked).toContain('gavel');
   });
 
   it('shortfall throws NotEnoughApprovalError', () => {
-    expect(() => purchaseUnlock({ ...defaultSave(), approval: 299 }, 'khargosh')).toThrow(
+    expect(() => purchaseUnlock({ ...defaultSave(), approval: 299 }, 'gavel')).toThrow(
       NotEnoughApprovalError,
     );
   });
 
   it('repeat purchase is a no-op and costs nothing', () => {
-    const once = purchaseUnlock({ ...defaultSave(), approval: 600 }, 'khargosh');
-    expect(purchaseUnlock(once, 'khargosh')).toEqual(once);
+    const once = purchaseUnlock({ ...defaultSave(), approval: 600 }, 'gavel');
+    expect(purchaseUnlock(once, 'gavel')).toEqual(once);
   });
 
   it('starters are already unlocked, so buying is a no-op', () => {

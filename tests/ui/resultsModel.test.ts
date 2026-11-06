@@ -16,7 +16,7 @@ function resultWith(overrides: Partial<MatchResult>): MatchResult {
   return {
     mode: 'ai',
     playerFighterId: 'mody',
-    opponentFighterId: 'khargosh',
+    opponentFighterId: 'gavel',
     difficulty: 'cm',
     playerWon: true,
     isDraw: false,
@@ -48,9 +48,9 @@ describe('resultsModel', () => {
   });
 
   it('names only the fighters this match unlocked', () => {
-    const after = { ...before, unlocked: [...before.unlocked, 'khargosh'] };
+    const after = { ...before, unlocked: [...before.unlocked, 'gavel'] };
     const model = resultsModel({ before, after, result: resultWith({}), state, names: NAMES });
-    expect(model.newUnlocks).toEqual(['Khargosh Saheb']);
+    expect(model.newUnlocks).toEqual(['Gavel Saheb']);
     const same = resultsModel({
       before: after,
       after,

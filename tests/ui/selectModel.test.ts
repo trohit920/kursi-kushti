@@ -11,6 +11,7 @@ import {
   pointSelect,
   RANDOM_SLOT,
   ROSTER_IDS,
+  randomUnlockedSlot,
   resolveFighters,
   type SelectState,
   selectKeyAction,
@@ -19,7 +20,7 @@ import {
   undoConfirm,
 } from '../../src/ui/selectModel';
 
-const LOCKED_ID = 'khargosh';
+const LOCKED_ID = 'gavel';
 const LOCKED_SLOT = ROSTER_IDS.indexOf(LOCKED_ID);
 const STARTER_SLOT = ROSTER_IDS.indexOf('mody');
 
@@ -33,6 +34,22 @@ function hotseatAt(first: number, second: number): SelectState {
   return pointSelect(pointSelect(createSelect('hotseat'), 0, first), 1, second);
 }
 
+describe('randomUnlockedSlot', () => {
+  it.each([0, 1, 5, 6, 13, 1000])('lands on an unlocked fighter for draw %i', (draw) => {
+    const save = defaultSave();
+    const slot = randomUnlockedSlot(save, draw);
+    expect(save.unlocked).toContain(slotFighter(slot));
+  });
+
+  it('can reach every unlocked fighter and nobody locked', () => {
+    const save = defaultSave();
+    const slots = new Set(
+      Array.from({ length: save.unlocked.length }, (_, i) => randomUnlockedSlot(save, i)),
+    );
+    expect(slots.size).toBe(save.unlocked.length);
+  });
+});
+
 describe('selectModel', () => {
   it('lists all 14 fighters once, with copy from data', () => {
     const { entries } = selectModel(defaultSave(), 0);
@@ -40,6 +57,7 @@ describe('selectModel', () => {
     expect(entries).toHaveLength(14);
     const mody = entries.find((entry) => entry.id === 'mody');
     expect(mody?.name).toBe('Mitron Mody');
+    expect(mody?.tileLabel).toBe('Mody');
     expect(mody?.archetype).toBe('Rally Showman');
     expect(mody?.passiveName).toBe('On a Roll');
     expect(mody?.specialName).toBe('Rally Wave');
@@ -59,11 +77,11 @@ describe('selectModel', () => {
     const locked = entries.filter((entry) => entry.locked).map((entry) => entry.id);
     expect(locked.sort()).toEqual([
       'anna',
-      'autobhau',
       'camera',
       'cyber',
-      'khargosh',
+      'gavel',
       'palti',
+      'ribbon',
       'shaw',
       'tez',
     ]);

@@ -9,6 +9,7 @@ import { DEFAULT_TUNING, HOSTEL_TUNING, THICK_SKIN_TUNING } from './fighterTunin
 const MODY: FighterDef = {
   id: 'mody',
   name: 'Mitron Mody',
+  tileLabel: 'Mody',
   archetype: 'Rally Showman',
   passive: 'onARoll',
   passiveName: 'On a Roll',
@@ -28,7 +29,7 @@ const MODY: FighterDef = {
     limbRadius: 11,
     headScalePct: 108,
     palette: {
-      skin: 0xb57a52,
+      skin: 0xa87850,
       hair: 0xd6d6dc,
       shirt: 0xe8761c,
       vest: 0x2c2f6e,
@@ -50,6 +51,7 @@ const MODY: FighterDef = {
 const SHAW: FighterDef = {
   id: 'shaw',
   name: 'Shaw Saheb',
+  tileLabel: 'Shaw',
   archetype: 'Booth Strategist',
   passive: 'homeTurf',
   passiveName: 'Home Turf',
@@ -69,7 +71,7 @@ const SHAW: FighterDef = {
     limbRadius: 13,
     headScalePct: 104,
     palette: {
-      skin: 0xd9a678,
+      skin: 0xad7c54,
       hair: 0x3a3a3a,
       shirt: 0xd9671a,
       vest: 0x7a4a2a,
@@ -91,10 +93,11 @@ const SHAW: FighterDef = {
 const RAHOOL: FighterDef = {
   id: 'rahool',
   name: 'Yatra Rahool',
+  tileLabel: 'Rahool',
   archetype: 'Marathon Marcher',
   passive: 'hostelHustle',
   passiveName: 'Long Walk',
-  passiveLine: 'Faster, with a quicker special recharge, but less health.',
+  passiveLine: 'Faster, with a quicker special recharge, but has a smaller life bar.',
   ...HOSTEL_TUNING,
   combos: [
     { sequence: ['kick', 'punch', 'punch'], finisherMoveId: 'rahool_finisher_a' },
@@ -110,7 +113,7 @@ const RAHOOL: FighterDef = {
     limbRadius: 7,
     headScalePct: 114,
     palette: {
-      skin: 0xc98d5f,
+      skin: 0xa57550,
       hair: 0x4a4040,
       shirt: 0x7ec8f0,
       vest: 0x2a6f9e,
@@ -129,29 +132,30 @@ const RAHOOL: FighterDef = {
   },
 };
 
-const KHARGOSH: FighterDef = {
-  id: 'khargosh',
-  name: 'Khargosh Saheb',
+const GAVEL: FighterDef = {
+  id: 'gavel',
+  name: 'Gavel Saheb',
+  tileLabel: 'Gavel',
   archetype: 'Meeting Chair',
   passive: 'thickSkin',
   passiveName: 'Thick Skin',
-  passiveLine: 'Takes less damage and sometimes will not flinch, but walks slowly.',
+  passiveLine: 'Takes less damage and sometimes will not flinch, at a steady pace.',
   ...THICK_SKIN_TUNING,
   combos: [
-    { sequence: ['kick', 'punch', 'kick'], finisherMoveId: 'khargosh_finisher_a' },
-    { sequence: ['kick', 'kick', 'kick'], finisherMoveId: 'khargosh_finisher_b' },
+    { sequence: ['kick', 'punch', 'kick'], finisherMoveId: 'gavel_finisher_a' },
+    { sequence: ['kick', 'kick', 'kick'], finisherMoveId: 'gavel_finisher_b' },
   ],
-  specialMoveId: 'khargosh_special',
-  superMoveId: 'khargosh_super',
+  specialMoveId: 'gavel_special',
+  superMoveId: 'gavel_super',
   visual: {
-    torsoWidth: 112,
-    torsoHeight: 70,
-    armLength: 66,
-    legLength: 44,
-    limbRadius: 19,
-    headScalePct: 76,
+    torsoWidth: 56,
+    torsoHeight: 62,
+    armLength: 58,
+    legLength: 60,
+    limbRadius: 9,
+    headScalePct: 100,
     palette: {
-      skin: 0x8a5a3c,
+      skin: 0xa27250,
       hair: 0xcfcfd6,
       shirt: 0x6bb4e0,
       vest: 0x9aa4c0,
@@ -163,7 +167,7 @@ const KHARGOSH: FighterDef = {
     moustache: 'handlebar',
     brows: 'bushy',
     mouth: 'flat',
-    sleeves: 'none',
+    sleeves: 'fitted',
     worn: [],
     specialProp: null,
     superProp: null,
@@ -173,14 +177,15 @@ const KHARGOSH: FighterDef = {
 const AKHIL: FighterDef = {
   id: 'akhil',
   name: 'Lal Topi Akhil',
+  tileLabel: 'Akhil',
   archetype: 'Alliance Builder',
   passive: 'homeTurf',
   passiveName: 'Home Turf',
   passiveLine: 'Hits harder on their home half of the arena.',
   ...DEFAULT_TUNING,
   combos: [
-    { sequence: ['punch', 'punch', 'kick'], finisherMoveId: 'akhil_finisher_a' },
-    { sequence: ['kick', 'punch', 'punch'], finisherMoveId: 'akhil_finisher_b' },
+    { sequence: ['punch', 'kick', 'punch'], finisherMoveId: 'akhil_finisher_a' },
+    { sequence: ['kick', 'kick', 'punch'], finisherMoveId: 'akhil_finisher_b' },
   ],
   specialMoveId: 'akhil_special',
   superMoveId: 'akhil_super',
@@ -192,7 +197,7 @@ const AKHIL: FighterDef = {
     limbRadius: 8,
     headScalePct: 100,
     palette: {
-      skin: 0xa8734a,
+      skin: 0xaa7a52,
       hair: 0x181214,
       shirt: 0xc8283c,
       vest: 0x2c8a4a,
@@ -214,6 +219,7 @@ const AKHIL: FighterDef = {
 const KEJRI: FighterDef = {
   id: 'kejri',
   name: 'Muffler Kejri',
+  tileLabel: 'Kejri',
   archetype: 'Sit-In Specialist',
   passive: 'redTape',
   passiveName: 'Dharna',
@@ -233,7 +239,7 @@ const KEJRI: FighterDef = {
     limbRadius: 8,
     headScalePct: 96,
     palette: {
-      skin: 0x7e5236,
+      skin: 0xa67652,
       hair: 0x2c2624,
       shirt: 0x4fb3e8,
       vest: 0x2f7fb8,
@@ -255,6 +261,7 @@ const KEJRI: FighterDef = {
 const COCKROACH: FighterDef = {
   id: 'cockroach',
   name: 'Cockroach Convenor',
+  tileLabel: 'Roach',
   archetype: 'Couch Campaigner',
   passive: 'familySeat',
   passiveName: 'Unkillable',
@@ -294,12 +301,4 @@ const COCKROACH: FighterDef = {
 };
 
 /** The first seven fighters, in roster order. */
-export const ROSTER_A: readonly FighterDef[] = [
-  MODY,
-  SHAW,
-  RAHOOL,
-  KHARGOSH,
-  AKHIL,
-  KEJRI,
-  COCKROACH,
-];
+export const ROSTER_A: readonly FighterDef[] = [MODY, SHAW, RAHOOL, GAVEL, AKHIL, KEJRI, COCKROACH];

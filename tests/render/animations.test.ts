@@ -276,7 +276,7 @@ describe('animationFor', () => {
       const walker = inAction(id, 'walk', 0);
       return Math.abs(animationFor(walker, 5).pose.leftHip);
     };
-    expect(swing('khargosh')).toBeLessThan(swing('rahool'));
+    expect(swing('gavel')).toBeLessThan(swing('rahool'));
   });
 });
 
@@ -300,8 +300,8 @@ describe('reduced motion', () => {
   });
 
   it('removes squash and stretch from every frame, and only when reduced', () => {
-    const move = getMove('khargosh_special');
-    const frame = animationFor(attacking('khargosh', 'khargosh_special', move.startup), 0);
+    const move = getMove('gavel_special');
+    const frame = animationFor(attacking('gavel', 'gavel_special', move.startup), 0);
     expect(frame.squash).not.toBe(1);
     expect(motionFrame(frame, true).squash).toBe(1);
     expect(motionFrame(frame, true).pose).toEqual(frame.pose);

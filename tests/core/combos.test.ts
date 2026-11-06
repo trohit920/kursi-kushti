@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveChainMove } from '../../src/core/combos';
 import { CHAIN_LENGTH, CHAIN_WINDOW_TICKS } from '../../src/core/constants';
 import { getFighterDef } from '../../src/core/data/fighters';
+import { MOVE_FEEL } from '../../src/core/data/moveFeel';
 import { getMove } from '../../src/core/data/moves';
 import { createMatch, stepMatch } from '../../src/core/match';
 import {
@@ -87,6 +88,7 @@ function inOpenSpace(gap: number, side: 'left' | 'right'): Placement {
 
 describe('finisher data', () => {
   it.each(ROSTER_IDS)('defines %s finishers with the specified values', (id) => {
+    const feel = MOVE_FEEL[id];
     for (const combo of getFighterDef(id).combos) {
       expect(getMove(combo.finisherMoveId)).toMatchObject({
         kind: 'finisher',
@@ -94,10 +96,10 @@ describe('finisher data', () => {
         blockstun: 20,
         knockback: 18,
         guardBreak: true,
-        startup: 10,
+        startup: feel?.finisherStartup ?? 10,
         active: 4,
         recovery: 16,
-        reach: 140,
+        reach: feel?.finisherReach ?? 140,
       });
       expect(combo.finisherMoveId.startsWith(`${id}_`)).toBe(true);
       expect(getMove(combo.finisherMoveId).damage).toBeGreaterThan(getMove('kick').damage);

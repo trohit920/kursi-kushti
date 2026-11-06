@@ -15,6 +15,7 @@ import type { AudioManager } from './audio/audioManager';
 import type { GameEvent, MatchState } from './core/types';
 import type { ShakeOffset } from './render/fx';
 import { webGlAvailable } from './render/webgl';
+import { DISCLAIMER } from './ui/copy';
 
 const WEBGL_MESSAGE =
   'Neta Brawls needs WebGL. Please enable hardware acceleration or try another browser.';
@@ -81,6 +82,7 @@ function exposeDevHooks(flow: AppFlow): void {
 
 /** Starts the game at the title, or explains why it cannot run. */
 function boot(): void {
+  requireElement<HTMLElement>('#disclaimer').textContent = DISCLAIMER;
   if (!webGlAvailable()) {
     showWebGlMessage();
     return;

@@ -3,11 +3,19 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ABOUT_LINE,
+  DIFFICULTY_HEADING,
   DIFFICULTY_NAMES,
   DIFFICULTY_QUIPS,
   DISCLAIMER,
+  HOTSEAT_NO_POINTS,
   LEADERBOARD_EMPTY,
+  LEADERBOARD_HEADING,
+  RANDOM_OPPONENT_LINE,
+  RANDOM_OPPONENT_NAME,
   RESULT_QUIPS,
+  SELECT_HEADING_FIRST,
+  SELECT_HEADING_SECOND,
+  STORAGE_BLOCKED_NOTE,
 } from '../../src/ui/copy';
 import { BANNED_WORDS, WORD_PATTERN } from '../core/contentWords';
 
@@ -52,10 +60,14 @@ describe('disclaimer', () => {
     expect(DISCLAIMER).toBe(EXACT_DISCLAIMER);
   });
 
-  it('sits verbatim in the page footer, which the title and about screens show large', () => {
+  it('is rendered into the page footer from DISCLAIMER, the only copy of it', () => {
     const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
     const footer = /<footer>([\s\S]*?)<\/footer>/.exec(page)?.[1] ?? '';
-    expect(footer).toContain(EXACT_DISCLAIMER);
+    expect(footer).toContain('id="disclaimer"');
+    expect(footer).not.toContain('Parody');
+    const main = readFileSync(join(SRC_DIR, 'main.ts'), 'utf8');
+    expect(main).toContain("'#disclaimer'");
+    expect(main).toContain('= DISCLAIMER');
     const css = readFileSync(join(SRC_DIR, 'ui', 'screens.css'), 'utf8');
     expect(css).toContain('body[data-screen="title"] footer');
     expect(css).toContain('body[data-screen="about"] footer');
@@ -84,6 +96,15 @@ describe('content guardrails', () => {
     const lines = [
       ABOUT_LINE,
       LEADERBOARD_EMPTY,
+      LEADERBOARD_HEADING,
+      DIFFICULTY_HEADING,
+      SELECT_HEADING_FIRST,
+      SELECT_HEADING_SECOND,
+      HOTSEAT_NO_POINTS,
+      RANDOM_OPPONENT_LINE,
+      RANDOM_OPPONENT_NAME,
+      STORAGE_BLOCKED_NOTE,
+      DISCLAIMER,
       ...Object.values(DIFFICULTY_NAMES),
       ...Object.values(DIFFICULTY_QUIPS),
       ...Object.values(RESULT_QUIPS),

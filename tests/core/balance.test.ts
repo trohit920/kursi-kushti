@@ -13,8 +13,8 @@ const MIN_ROUND_SECONDS = 25;
 const MAX_ROUND_SECONDS = 50;
 const ROUND_SEEDS = [SEED, SEED + 1, SEED + 2, SEED + 3];
 const SUITE_TIMEOUT_MS = 120000;
-/** Win-rate points a party may lead the median party by before it counts as favoured, not noise. */
-const PARTY_NOISE_PCT = 12;
+/** Win-rate points a party may sit above or below the median party before it counts as favoured or handicapped, not noise. */
+const PARTY_NOISE_PCT = 8;
 
 /** Ordered pairs of two different fighters, in roster order. */
 const ORDERED_PAIRS: Array<[string, string]> = ROSTER_IDS.flatMap((first) =>
@@ -67,7 +67,7 @@ describe('cm round robin', () => {
     expect(rate).toBeLessThanOrEqual(MAX_WIN_PCT);
   });
 
-  it('does not let any one party top the table by more than noise', () => {
+  it('keeps every party within noise of the median, above and below', () => {
     const rates = new Map<string, number[]>();
     for (const id of ROSTER_IDS) {
       const rate = ((wins.get(id) ?? 0) * PERCENT) / (played.get(id) ?? 1);
@@ -79,6 +79,7 @@ describe('cm round robin', () => {
       .sort((left, right) => left - right);
     const medianParty = partyMeans[Math.trunc(partyMeans.length / 2)] ?? 0;
     expect((partyMeans.at(-1) ?? 0) - medianParty).toBeLessThanOrEqual(PARTY_NOISE_PCT);
+    expect(medianParty - (partyMeans[0] ?? 0)).toBeLessThanOrEqual(PARTY_NOISE_PCT);
   });
 });
 

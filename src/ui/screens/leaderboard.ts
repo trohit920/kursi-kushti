@@ -5,7 +5,7 @@
 
 import { getFighterDef } from '../../core/data/fighters';
 import type { LeaderboardEntry } from '../../core/progression';
-import { DIFFICULTY_NAMES, LEADERBOARD_EMPTY } from '../copy';
+import { DIFFICULTY_NAMES, LEADERBOARD_EMPTY, LEADERBOARD_HEADING } from '../copy';
 import type { Screen } from '../router';
 import { backButton, element, screenRoot } from './dom';
 
@@ -54,7 +54,7 @@ export function leaderboardScreen(
     entries.length === 0
       ? element('p', 'leaderboard-empty', LEADERBOARD_EMPTY)
       : buildTable(entries);
-  node.append(back, element('h2', 'screen-heading', 'Leaderboard'), content);
+  node.append(back, element('h2', 'screen-heading', LEADERBOARD_HEADING), content);
   return {
     name: 'leaderboard',
     node,

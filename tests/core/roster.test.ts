@@ -6,15 +6,19 @@ import { BANNED_WORDS, WORD_PATTERN } from './contentWords';
 import { ROSTER_IDS } from './helpers';
 
 const ROSTER_SIZE = 14;
-/** Least gap between the lightest and darkest skin tone, summed over the three channels. */
-const SKIN_RANGE_FLOOR = 180;
+/** Most gap between the lightest and darkest human skin tone, summed over the three channels. */
+const SKIN_RANGE_CEILING = 60;
+/** Ids of the fighters in orange party colours. */
+const ORANGE_FIGHTERS = ['mody', 'shaw', 'ribbon', 'camera'];
+/** Id of the costume fighter, whose brown is a costume and not a skin tone. */
+const COSTUME_FIGHTER = 'cockroach';
 
 /** Fighter ids, names and passive engines exactly as the spec's Revision 2 table lists them. */
 const SPEC_TABLE: ReadonlyArray<readonly [string, string, string]> = [
   ['mody', 'Mitron Mody', 'onARoll'],
   ['shaw', 'Shaw Saheb', 'homeTurf'],
   ['rahool', 'Yatra Rahool', 'hostelHustle'],
-  ['khargosh', 'Khargosh Saheb', 'thickSkin'],
+  ['gavel', 'Gavel Saheb', 'thickSkin'],
   ['akhil', 'Lal Topi Akhil', 'homeTurf'],
   ['kejri', 'Muffler Kejri', 'redTape'],
   ['cockroach', 'Cockroach Convenor', 'familySeat'],
@@ -22,7 +26,7 @@ const SPEC_TABLE: ReadonlyArray<readonly [string, string, string]> = [
   ['palti', 'Palti Babu', 'retake'],
   ['maya', 'Maya Behen', 'retake'],
   ['cyber', 'Cyber Babu', 'firewallPatch'],
-  ['autobhau', 'Auto Bhau', 'thickSkin'],
+  ['ribbon', 'Ribbon Bhau', 'thickSkin'],
   ['camera', 'Camera Saheb', 'redTape'],
   ['anna', 'Scarf Anna', 'homeTurf'],
 ];
@@ -39,10 +43,10 @@ const RENAMED_PASSIVES: Readonly<Record<string, string>> = {
 
 const WHITE_FLOOR = 0xe0;
 const GREEN_LEAD = 24;
-const SAFFRON_RED_FLOOR = 0xe0;
-const SAFFRON_GREEN_LOW = 0x80;
-const SAFFRON_GREEN_HIGH = 0xb8;
-const SAFFRON_BLUE_CEIL = 0x60;
+const SAFFRON_HUE_MIN = 10;
+const SAFFRON_HUE_MAX = 50;
+const SAFFRON_SATURATION_FLOOR = 0.55;
+const SAFFRON_VALUE_FLOOR = 0.65;
 const CHANNEL_MASK = 0xff;
 const RED_SHIFT = 16;
 const GREEN_SHIFT = 8;
@@ -67,14 +71,26 @@ function isGreen(colour: number): boolean {
   return green > red + GREEN_LEAD && green > blue + GREEN_LEAD;
 }
 
-/** True for the saffron band. */
-function isSaffron(colour: number): boolean {
+/** Hue of a colour in degrees, with its saturation and brightness in 0..1. */
+function hueOf(colour: number): { hue: number; saturation: number; value: number } {
   const [red, green, blue] = channels(colour);
+  const top = Math.max(red, green, blue);
+  const span = top - Math.min(red, green, blue);
+  let hue = 0;
+  if (span > 0 && top === red) hue = (((green - blue) / span + 6) % 6) * 60;
+  else if (span > 0 && top === green) hue = ((blue - red) / span + 2) * 60;
+  else if (span > 0) hue = ((red - green) / span + 4) * 60;
+  return { hue, saturation: top === 0 ? 0 : span / top, value: top / CHANNEL_MASK };
+}
+
+/** True for any vivid orange, from deep burnt orange to bright saffron. */
+function isSaffron(colour: number): boolean {
+  const { hue, saturation, value } = hueOf(colour);
   return (
-    red >= SAFFRON_RED_FLOOR &&
-    green >= SAFFRON_GREEN_LOW &&
-    green <= SAFFRON_GREEN_HIGH &&
-    blue <= SAFFRON_BLUE_CEIL
+    hue >= SAFFRON_HUE_MIN &&
+    hue <= SAFFRON_HUE_MAX &&
+    saturation >= SAFFRON_SATURATION_FLOOR &&
+    value >= SAFFRON_VALUE_FLOOR
   );
 }
 
@@ -236,23 +252,74 @@ describe('roster', () => {
     expect(trio.every(Boolean)).toBe(false);
   });
 
+  it.each(ORANGE_FIGHTERS)('detects the orange of %s as saffron-family', (id) => {
+    expect(clothColours(getFighterDef(id)).some(isSaffron)).toBe(true);
+  });
+
   it.each([
     [[0xff9933, 0xffffff, 0x138808], true],
+    [[0xe8761c, 0xf0f0f0, 0x2e8a57], true],
+    [[0xb8480f, 0xf0f0f0, 0x2e8a57], true],
     [[0xff9933, 0xffffff, 0x2255aa], false],
     [[0xe8891c, 0x2255aa, 0x138808], false],
+    [[0xf0f0f0, 0x2255aa, 0x138808], false],
   ])('detects the trio in %j: %s', (colours, expected) => {
     const found = [colours.some(isSaffron), colours.some(isWhite), colours.some(isGreen)];
     expect(found.every(Boolean)).toBe(expected);
   });
 
-  it('spreads skin tones across a natural range, with a tone of their own for everyone', () => {
-    const tones = defs.map((def) => def.visual.palette.skin);
-    expect(new Set(tones).size).toBe(ROSTER_SIZE);
+  it('keeps human skin tones in one narrow natural range, each its own', () => {
+    const humans = defs.filter((def) => def.id !== COSTUME_FIGHTER);
+    const tones = humans.map((def) => def.visual.palette.skin);
+    expect(new Set(tones).size).toBe(humans.length);
     const brightness = tones.map((tone) => {
       const [red, green, blue] = channels(tone);
       return red + green + blue;
     });
-    expect(Math.max(...brightness) - Math.min(...brightness)).toBeGreaterThan(SKIN_RANGE_FLOOR);
+    expect(Math.max(...brightness) - Math.min(...brightness)).toBeLessThanOrEqual(
+      SKIN_RANGE_CEILING,
+    );
+  });
+
+  it('gives every fighter a short one-word tile label', () => {
+    for (const def of defs) expect(def.tileLabel).toMatch(/^[A-Za-z]{2,9}$/);
+  });
+
+  it('keeps Gavel Saheb slim-medium with a normal head', () => {
+    const { visual } = getFighterDef('gavel');
+    expect(visual.torsoWidth).toBeLessThanOrEqual(60);
+    expect(visual.headScalePct).toBeGreaterThanOrEqual(95);
+  });
+
+  describe('fighters sharing a passive engine', () => {
+    const groups = new Map<string, FighterDef[]>();
+    for (const def of defs) groups.set(def.passive, [...(groups.get(def.passive) ?? []), def]);
+    const byEngine = [...groups.entries()].filter(([, group]) => group.length > 1);
+
+    it.each(byEngine)('%s fighters share no signature sequence', (_engine, group) => {
+      const sequences = group.flatMap((def) => def.combos.map((combo) => combo.sequence.join('-')));
+      expect(new Set(sequences).size).toBe(sequences.length);
+    });
+
+    it.each(byEngine)('%s fighters differ in special and super zones', (_engine, group) => {
+      const zones = group.map((def) =>
+        JSON.stringify([getMove(def.specialMoveId).zone, getMove(def.superMoveId).zone]),
+      );
+      expect(new Set(zones).size).toBe(zones.length);
+    });
+
+    it.each(byEngine)('%s fighters differ in some move frame or reach', (_engine, group) => {
+      const feels = group.map((def) => {
+        const finisher = getMove(def.combos[0].finisherMoveId);
+        return [
+          finisher.reach,
+          finisher.startup,
+          getMove(def.specialMoveId).startup,
+          getMove(def.superMoveId).startup,
+        ].join();
+      });
+      expect(new Set(feels).size).toBe(feels.length);
+    });
   });
 
   it('gives every fighter a different set of face, worn things and sleeves', () => {

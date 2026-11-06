@@ -29,6 +29,8 @@ const HEX_DIGITS = 6;
 export interface SelectEntry {
   id: string;
   name: string;
+  /** One-word label for the roster tile. */
+  tileLabel: string;
   archetype: string;
   passiveName: string;
   passiveLine: string;
@@ -93,6 +95,7 @@ function buildEntry(id: string, save: SaveData): SelectEntry {
   return {
     id,
     name: def.name,
+    tileLabel: def.tileLabel,
     archetype: def.archetype,
     passiveName: def.passiveName,
     passiveLine: def.passiveLine,
@@ -118,6 +121,12 @@ export function selectModel(save: SaveData, cursor: number): SelectModel {
 /** The fighter in a slot, or null for the random slot. */
 export function slotFighter(slot: number): string | null {
   return ROSTER_IDS[slot] ?? null;
+}
+
+/** Picks a roster slot among the unlocked fighters from a random draw, so no party starts first. */
+export function randomUnlockedSlot(save: SaveData, draw: number): number {
+  const open = ROSTER_IDS.flatMap((id, slot) => (save.unlocked.includes(id) ? [slot] : []));
+  return open[draw % open.length] ?? 0;
 }
 
 /** Starts a selection: Versus AI defaults the opponent to random; hotseat players start apart. */

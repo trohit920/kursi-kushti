@@ -25,7 +25,12 @@ import { mainMenuScreen } from '../ui/screens/mainMenu';
 import { preMatchScreen } from '../ui/screens/preMatch';
 import { resultsScreen } from '../ui/screens/results';
 import { titleScreen } from '../ui/screens/title';
-import { resolveFighters, type SelectMode, type SelectState } from '../ui/selectModel';
+import {
+  randomUnlockedSlot,
+  resolveFighters,
+  type SelectMode,
+  type SelectState,
+} from '../ui/selectModel';
 import { Game, type MatchSetup } from './game';
 import { buildMatchResult } from './matchResult';
 import { createMatchSession, type LiveSession } from './matchSession';
@@ -60,7 +65,7 @@ export class AppFlow {
   private stage: PortraitStage | null = null;
   private session: LiveSession | null = null;
   private difficulty: DifficultyId | null = null;
-  private lastFirstCursor = 0;
+  private lastFirstCursor: number | null = null;
 
   constructor(elements: FlowElements) {
     this.elements = elements;
@@ -200,7 +205,7 @@ export class AppFlow {
       matchLabel: difficulty === null ? HOTSEAT_LABEL : DIFFICULTY_NAMES[difficulty],
       save: this.save,
       storageAvailable: this.storageAvailable,
-      firstCursor: this.lastFirstCursor,
+      firstCursor: this.lastFirstCursor ?? randomUnlockedSlot(this.save, randomSeed()),
       preview: (side, fighterId) => this.stage?.show(side, fighterId),
       buy: (fighterId) => this.buy(fighterId),
       onBack: () => (mode === 'ai' ? this.showDifficulty() : this.showMenu()),

@@ -6,7 +6,7 @@ import type { MatchState } from '../../src/core/types';
 
 const AI_SETUP: MatchSetup = {
   mode: 'ai',
-  fighterIds: ['mody', 'khargosh'],
+  fighterIds: ['mody', 'gavel'],
   difficulty: 'cm',
   seed: 9,
 };
@@ -23,7 +23,7 @@ describe('buildMatchResult', () => {
     const result = buildMatchResult(endedMatch(1500), AI_SETUP);
     expect(result.mode).toBe('ai');
     expect(result.playerFighterId).toBe('mody');
-    expect(result.opponentFighterId).toBe('khargosh');
+    expect(result.opponentFighterId).toBe('gavel');
     expect(result.difficulty).toBe('cm');
   });
 

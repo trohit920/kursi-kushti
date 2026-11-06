@@ -5,7 +5,12 @@
  */
 
 import type { SaveData } from '../../core/progression';
-import { RANDOM_OPPONENT_LINE, RANDOM_OPPONENT_NAME } from '../copy';
+import {
+  RANDOM_OPPONENT_LINE,
+  RANDOM_OPPONENT_NAME,
+  SELECT_HEADING_FIRST,
+  SELECT_HEADING_SECOND,
+} from '../copy';
 import type { Screen } from '../router';
 import {
   buyTarget,
@@ -167,7 +172,7 @@ class CharacterSelect {
     this.roster.setAttribute('aria-label', 'Fighters');
     const { entries } = selectModel(this.save, 0);
     entries.forEach((entry, slot) => {
-      this.addTile(slot, entry.name, entry.shirtColor, entry.vestColor);
+      this.addTile(slot, entry.tileLabel, entry.shirtColor, entry.vestColor);
     });
     if (this.options.mode === 'ai') this.addTile(RANDOM_SLOT, RANDOM_OPPONENT_NAME, null, null);
   }
@@ -245,7 +250,7 @@ class CharacterSelect {
   /** The heading: whose choice it is, and against what. */
   private headingText(): string {
     if (this.options.mode === 'hotseat') return this.options.matchLabel;
-    const stage = this.state.confirmed[0] ? 'Choose your rival' : 'Choose your neta';
+    const stage = this.state.confirmed[0] ? SELECT_HEADING_SECOND : SELECT_HEADING_FIRST;
     return `${stage}: ${this.options.matchLabel}`;
   }
 

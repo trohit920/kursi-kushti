@@ -41,11 +41,11 @@ export const WIN_APPROVAL: Readonly<Record<DifficultyId, number>> = {
 /** Approval cost to buy each lockable fighter. */
 export const UNLOCK_COSTS: Readonly<Record<string, number>> = {
   shaw: 300,
-  khargosh: 300,
+  gavel: 300,
   tez: 300,
   palti: 300,
   cyber: 500,
-  autobhau: 500,
+  ribbon: 500,
   camera: 500,
   anna: 500,
 };

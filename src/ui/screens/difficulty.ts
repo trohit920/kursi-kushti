@@ -4,7 +4,7 @@
  */
 
 import type { DifficultyId } from '../../core/ai/difficulty';
-import { DIFFICULTY_NAMES, DIFFICULTY_ORDER, DIFFICULTY_QUIPS } from '../copy';
+import { DIFFICULTY_HEADING, DIFFICULTY_NAMES, DIFFICULTY_ORDER, DIFFICULTY_QUIPS } from '../copy';
 import type { Screen } from '../router';
 import { backButton, element, screenRoot } from './dom';
 import { MenuList } from './menuList';
@@ -23,11 +23,7 @@ export function difficultyScreen(
     })),
     'menu-list ladder',
   );
-  node.append(
-    backButton(onBack),
-    element('h2', 'screen-heading', 'Pick your opposition'),
-    list.node,
-  );
+  node.append(backButton(onBack), element('h2', 'screen-heading', DIFFICULTY_HEADING), list.node);
   return {
     name: 'difficulty',
     node,

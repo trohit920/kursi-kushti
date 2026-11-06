@@ -95,8 +95,8 @@ describe('roster tuning values', () => {
     ['mody', 'onARoll', 6],
     ['tez', 'onARoll', 6],
     ['cyber', 'firewallPatch', 6],
-    ['khargosh', 'thickSkin', 5],
-    ['autobhau', 'thickSkin', 5],
+    ['gavel', 'thickSkin', 5],
+    ['ribbon', 'thickSkin', 5],
     ['cockroach', 'familySeat', 6],
     ['shaw', 'homeTurf', 6],
     ['akhil', 'homeTurf', 6],
@@ -139,7 +139,7 @@ describe('roster tuning values', () => {
 });
 
 describe('Thick Skin', () => {
-  const strong = (): FighterState => createFighter('khargosh', 1100, -1);
+  const strong = (): FighterState => createFighter('gavel', 1100, -1);
 
   it('takes 15 percent less damage, truncated, and keeps its action on the first hit', () => {
     const first = applyIncoming(strong(), 100);
@@ -173,7 +173,7 @@ describe('Thick Skin', () => {
   });
 
   it('takes damage with no shield, no hitstun and no knockback from a real punch', () => {
-    const { state, events } = strike(placed(['mody', 'khargosh']), 0, PUNCH);
+    const { state, events } = strike(placed(['mody', 'gavel']), 0, PUNCH);
     const defender = state.fighters[1];
     expect(hitDamages(events)).toEqual([PUNCH_DAMAGE]);
     expect(defender.passive.shieldHp).toBe(0);
@@ -184,7 +184,7 @@ describe('Thick Skin', () => {
   });
 
   it('flinches on a second punch inside the cooldown and is armoured again after it', () => {
-    const first = strike(placed(['rahool', 'khargosh']), 0, PUNCH).state;
+    const first = strike(placed(['rahool', 'gavel']), 0, PUNCH).state;
     expect(first.fighters[1].passive.armorCooldown).toBeGreaterThan(0);
     const second = strike(first, 0, PUNCH).state;
     expect(second.fighters[1].health).toBe(first.fighters[1].health - THICK_SKIN_DAMAGE);
@@ -194,7 +194,7 @@ describe('Thick Skin', () => {
   });
 
   it('takes full reduced damage and stays blocking when a guard-break finisher lands on ready armour', () => {
-    const start = guarding(placed(['mody', 'khargosh']));
+    const start = guarding(placed(['mody', 'gavel']));
     const finisher = getMove('mody_finisher_a');
     start.fighters[0].action = 'attack';
     start.fighters[0].attack = {
@@ -213,7 +213,7 @@ describe('Thick Skin', () => {
   });
 
   it('does not spend the armour on a blocked punch', () => {
-    const blocked = strike(guarding(placed(['mody', 'khargosh'])), 0, PUNCH, PARRY);
+    const blocked = strike(guarding(placed(['mody', 'gavel'])), 0, PUNCH, PARRY);
     expect(blocked.events.some((event) => event.type === 'block')).toBe(true);
     expect(blocked.state.fighters[1].passive.armorCooldown).toBe(0);
   });
@@ -416,9 +416,9 @@ describe('Retake', () => {
   });
 
   it('keeps the 8 tick window and 250 super for other fighters', () => {
-    const late = kickIntoParry('khargosh', PERFECT_BLOCK_WINDOW_TICKS + 1);
+    const late = kickIntoParry('gavel', PERFECT_BLOCK_WINDOW_TICKS + 1);
     expect(late.events.some((event) => event.type === 'perfectBlock')).toBe(false);
-    const exact = kickIntoParry('khargosh', PERFECT_BLOCK_WINDOW_TICKS);
+    const exact = kickIntoParry('gavel', PERFECT_BLOCK_WINDOW_TICKS);
     expect(exact.state.fighters[1].super).toBe(PERFECT_SUPER_BONUS);
   });
 });
