@@ -92,6 +92,9 @@ export interface FighterState {
 /** Something that happened during a step, for audio and visual feedback; later tasks add members. */
 export type GameEvent =
   | { type: 'roundStart' }
+  | { type: 'ko'; fighter: 0 | 1 }
+  | { type: 'roundEnd'; winner: 0 | 1 | null }
+  | { type: 'matchEnd'; winner: 0 | 1 | null }
   | {
       type: 'hit';
       attacker: 0 | 1;

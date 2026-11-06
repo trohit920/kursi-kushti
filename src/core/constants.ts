@@ -32,3 +32,18 @@ export const GRAVITY = 1;
 
 /** Starting and maximum health of a fighter. */
 export const MAX_HEALTH = 1000;
+
+/** Ticks in a round of fighting (60 seconds). */
+export const ROUND_TICKS = 3600;
+
+/** Ticks of the intro before each round, during which inputs are ignored. */
+export const INTRO_TICKS = 120;
+
+/** Ticks the round result is shown before the next round or the match end. */
+export const ROUND_END_TICKS = 150;
+
+/** Round wins needed to take the match. */
+export const ROUNDS_TO_WIN = 2;
+
+/** Maximum number of rounds played in a match. */
+export const MAX_ROUNDS = 5;

@@ -11,7 +11,7 @@ import {
   startAttack,
   tickActionTimers,
 } from './attacks';
-import { MAX_HEALTH, START_X, TICKS_PER_SECOND } from './constants';
+import { ROUND_TICKS, START_X } from './constants';
 import {
   applyJumpInput,
   applyWalkInput,
@@ -20,10 +20,8 @@ import {
   updateFacing,
   updateMovementAction,
 } from './physics';
+import { advanceIntro, advanceRoundEnd, checkRoundEnd, createFighter } from './rounds';
 import { type FighterState, type InputFrame, type MatchState, NO_INPUT } from './types';
-
-/** Seconds in a round, until Task 4 introduces real round timing. */
-const ROUND_SECONDS = 60;
 
 /** Match setup: fighter ids and the seed for the random generator. */
 export interface MatchConfig {
@@ -31,36 +29,16 @@ export interface MatchConfig {
   seed: number;
 }
 
-/** Builds a fighter standing at x, facing the given direction. */
-function createFighter(id: string, x: number, facing: 1 | -1): FighterState {
-  return {
-    id,
-    x,
-    y: 0,
-    velocityX: 0,
-    velocityY: 0,
-    knockbackX: 0,
-    facing,
-    grounded: true,
-    health: MAX_HEALTH,
-    maxHealth: MAX_HEALTH,
-    action: 'idle',
-    actionTicks: 0,
-    attack: null,
-    previousInput: { ...NO_INPUT },
-  };
-}
-
-/** Creates a fresh match in the fight phase (Task 4 adds the intro). */
+/** Creates a fresh match in the intro phase. */
 export function createMatch(config: MatchConfig): MatchState {
   return {
     tick: 0,
     seed: config.seed,
     rngState: config.seed >>> 0,
-    phase: 'fight',
+    phase: 'intro',
     phaseTicks: 0,
     round: 1,
-    roundTicksLeft: ROUND_SECONDS * TICKS_PER_SECOND,
+    roundTicksLeft: ROUND_TICKS,
     roundWins: [0, 0],
     winner: null,
     isDraw: false,
@@ -108,15 +86,23 @@ function stepFighter(fighter: FighterState, input: InputFrame): void {
   fighter.previousInput = { ...input };
 }
 
-/** Advances one tick: movement, attacks, separation and hits. Input state is never mutated. */
+/** Runs one fight tick: movement, attacks, separation, hits, then the round-end check. */
+function stepFight(state: MatchState, inputs: [InputFrame, InputFrame]): void {
+  state.fighters.forEach((fighter, index) => {
+    stepFighter(fighter, inputs[index] ?? NO_INPUT);
+  });
+  separateFighters(state.fighters);
+  updateFacing(state.fighters);
+  resolveHits(state);
+  checkRoundEnd(state);
+}
+
+/** Advances one tick according to the phase. Input state is never mutated. */
 export function stepMatch(state: MatchState, inputs: [InputFrame, InputFrame]): MatchState {
   const next = cloneMatch(state);
   next.tick += 1;
-  next.fighters.forEach((fighter, index) => {
-    stepFighter(fighter, inputs[index] ?? NO_INPUT);
-  });
-  separateFighters(next.fighters);
-  updateFacing(next.fighters);
-  resolveHits(next);
+  if (next.phase === 'intro') advanceIntro(next);
+  else if (next.phase === 'fight') stepFight(next, inputs);
+  else if (next.phase === 'roundEnd') advanceRoundEnd(next);
   return next;
 }

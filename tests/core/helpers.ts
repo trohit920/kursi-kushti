@@ -1,7 +1,8 @@
 /** Test helpers: deep freezing and repeated stepping of a match. */
 
+import { INTRO_TICKS } from '../../src/core/constants';
 import { stepMatch } from '../../src/core/match';
-import type { InputFrame, MatchState } from '../../src/core/types';
+import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
 
 /** Recursively freezes a value so any mutation attempt throws in strict mode. */
 export function deepFreeze<T>(value: T): T {
@@ -17,4 +18,9 @@ export function run(state: MatchState, inputs: [InputFrame, InputFrame], n: numb
   let current = state;
   for (let i = 0; i < n; i++) current = stepMatch(current, inputs);
   return current;
+}
+
+/** Steps a fresh match through its intro so it starts in the fight phase. */
+export function skipIntro(state: MatchState): MatchState {
+  return run(state, [NO_INPUT, NO_INPUT], INTRO_TICKS);
 }

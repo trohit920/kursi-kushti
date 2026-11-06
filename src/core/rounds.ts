@@ -1,0 +1,139 @@
+/**
+ * Round rules: intro and round-end countdowns, KO and timeout detection, best-of-three scoring
+ * and fighter reset between rounds. All functions mutate the already-cloned match they receive.
+ */
+
+import {
+  INTRO_TICKS,
+  MAX_HEALTH,
+  MAX_ROUNDS,
+  ROUND_END_TICKS,
+  ROUND_TICKS,
+  ROUNDS_TO_WIN,
+  START_X,
+} from './constants';
+import { type FighterState, type MatchState, NO_INPUT } from './types';
+
+/** Index of a fighter in the match. */
+type Side = 0 | 1;
+
+/** Builds a fighter standing at x, facing the given direction, at full health. */
+export function createFighter(id: string, x: number, facing: 1 | -1): FighterState {
+  return {
+    id,
+    x,
+    y: 0,
+    velocityX: 0,
+    velocityY: 0,
+    knockbackX: 0,
+    facing,
+    grounded: true,
+    health: MAX_HEALTH,
+    maxHealth: MAX_HEALTH,
+    action: 'idle',
+    actionTicks: 0,
+    attack: null,
+    previousInput: { ...NO_INPUT },
+  };
+}
+
+/** Puts both fighters back at their start positions with full health; round wins are kept. */
+function resetFighters(state: MatchState): void {
+  state.fighters = [
+    createFighter(state.fighters[0].id, START_X[0], 1),
+    createFighter(state.fighters[1].id, START_X[1], -1),
+  ];
+}
+
+/** Counts the intro down and starts the fight when it ends. */
+export function advanceIntro(state: MatchState): void {
+  state.phaseTicks += 1;
+  if (state.phaseTicks < INTRO_TICKS) return;
+  state.phase = 'fight';
+  state.phaseTicks = 0;
+  state.events.push({ type: 'roundStart' });
+}
+
+/** Marks every fighter at zero health as KO'd and records a ko event for each. */
+function applyKnockouts(state: MatchState): boolean {
+  let anyKo = false;
+  for (const side of [0, 1] as const) {
+    const fighter = state.fighters[side];
+    if (fighter.health > 0) continue;
+    anyKo = true;
+    fighter.action = 'ko';
+    fighter.actionTicks = 0;
+    fighter.attack = null;
+    fighter.velocityX = 0;
+    state.events.push({ type: 'ko', fighter: side });
+  }
+  return anyKo;
+}
+
+/** Picks the round winner by health share of maxHealth (integer cross-multiplication). */
+function winnerByHealth(state: MatchState): Side | null {
+  const [first, second] = state.fighters;
+  const firstScore = first.health * second.maxHealth;
+  const secondScore = second.health * first.maxHealth;
+  if (firstScore === secondScore) return null;
+  return firstScore > secondScore ? 0 : 1;
+}
+
+/** Picks the winner of a round that ended by KO: the fighter still standing, or none. */
+function winnerByKnockout(state: MatchState): Side | null {
+  const firstDown = state.fighters[0].health <= 0;
+  const secondDown = state.fighters[1].health <= 0;
+  if (firstDown && secondDown) return null;
+  return firstDown ? 1 : 0;
+}
+
+/** Records the round result, awards the point and moves to the round-end phase. */
+function endRound(state: MatchState, winner: Side | null): void {
+  if (winner !== null) state.roundWins[winner] += 1;
+  state.phase = 'roundEnd';
+  state.phaseTicks = 0;
+  state.events.push({ type: 'roundEnd', winner });
+}
+
+/** Counts the fight clock down and ends the round on a KO or when time runs out. */
+export function checkRoundEnd(state: MatchState): void {
+  state.roundTicksLeft = Math.max(0, state.roundTicksLeft - 1);
+  if (applyKnockouts(state)) {
+    endRound(state, winnerByKnockout(state));
+  } else if (state.roundTicksLeft === 0) {
+    endRound(state, winnerByHealth(state));
+  }
+}
+
+/** True when a fighter has enough wins or the round limit has been reached. */
+function isMatchOver(state: MatchState): boolean {
+  const mostWins = Math.max(state.roundWins[0], state.roundWins[1]);
+  return mostWins >= ROUNDS_TO_WIN || state.round >= MAX_ROUNDS;
+}
+
+/** Ends the match, naming the player with more round wins or flagging a draw. */
+function endMatch(state: MatchState): void {
+  const [first, second] = state.roundWins;
+  state.phase = 'matchEnd';
+  state.phaseTicks = 0;
+  state.isDraw = first === second;
+  state.winner = state.isDraw ? null : first > second ? 0 : 1;
+  state.events.push({ type: 'matchEnd', winner: state.winner });
+}
+
+/** Starts the next round: new intro, full health, start positions, fresh clock. */
+function startNextRound(state: MatchState): void {
+  state.round += 1;
+  state.phase = 'intro';
+  state.phaseTicks = 0;
+  state.roundTicksLeft = ROUND_TICKS;
+  resetFighters(state);
+}
+
+/** Counts the round-end pause down, then ends the match or starts the next round. */
+export function advanceRoundEnd(state: MatchState): void {
+  state.phaseTicks += 1;
+  if (state.phaseTicks < ROUND_END_TICKS) return;
+  if (isMatchOver(state)) endMatch(state);
+  else startNextRound(state);
+}

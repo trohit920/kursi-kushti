@@ -3,7 +3,7 @@ import { ARENA_WIDTH, FIGHTER_HALF_WIDTH, MAX_HEALTH } from '../../src/core/cons
 import { getMove } from '../../src/core/data/moves';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
-import { deepFreeze, run } from './helpers';
+import { deepFreeze, run, skipIntro } from './helpers';
 
 const SEED = 42;
 const PUNCH: InputFrame = { ...NO_INPUT, punch: true };
@@ -17,7 +17,7 @@ const AIR_ATTACKER_Y = 50;
 
 /** Builds a match with the two fighters placed at the given x positions. */
 function placed(x0: number, x1: number): MatchState {
-  const base = createMatch({ fighterIds: ['a', 'b'], seed: SEED });
+  const base = skipIntro(createMatch({ fighterIds: ['a', 'b'], seed: SEED }));
   base.fighters[0].x = x0;
   base.fighters[1].x = x1;
   return base;

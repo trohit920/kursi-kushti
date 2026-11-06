@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARENA_WIDTH, FIGHTER_HALF_WIDTH, START_X, WALK_SPEED } from '../../src/core/constants';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { type InputFrame, NO_INPUT } from '../../src/core/types';
-import { deepFreeze, run } from './helpers';
+import { deepFreeze, run, skipIntro } from './helpers';
 
 const SEED = 42;
 const WALK_STEPS = 10;
@@ -12,7 +12,7 @@ const RIGHT: InputFrame = { ...NO_INPUT, right: true };
 const LEFT: InputFrame = { ...NO_INPUT, left: true };
 const BOTH: InputFrame = { ...NO_INPUT, left: true, right: true };
 const JUMP: InputFrame = { ...NO_INPUT, jump: true };
-const fresh = () => createMatch({ fighterIds: ['a', 'b'], seed: SEED });
+const fresh = () => skipIntro(createMatch({ fighterIds: ['a', 'b'], seed: SEED }));
 
 describe('movement', () => {
   it('walks right at WALK_SPEED per tick', () => {
@@ -95,7 +95,7 @@ describe('collision', () => {
 
 describe('purity', () => {
   it('steps a deep-frozen state and equals its JSON round-trip', () => {
-    const frozen = deepFreeze(fresh());
+    const frozen = deepFreeze(createMatch({ fighterIds: ['a', 'b'], seed: SEED }));
     const next = stepMatch(frozen, [RIGHT, LEFT]);
     expect(next).toEqual(JSON.parse(JSON.stringify(next)));
     expect(frozen.tick).toBe(0);
