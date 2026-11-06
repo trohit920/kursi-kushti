@@ -13,6 +13,7 @@ import {
   START_X,
 } from './constants';
 import { getFighterDef } from './data/fighters';
+import { createPassiveState } from './passives';
 import { integrate, updateMovementAction } from './physics';
 import { type FighterState, type MatchState, NO_INPUT } from './types';
 
@@ -46,6 +47,7 @@ export function createFighter(id: string, x: number, facing: 1 | -1): FighterSta
     parryHeldTicks: 0,
     parryLockoutTicks: 0,
     perfectWindow: false,
+    passive: createPassiveState(id),
   };
 }
 

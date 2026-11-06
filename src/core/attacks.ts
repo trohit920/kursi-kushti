@@ -26,7 +26,7 @@ import {
   type DefenseOutcome,
   resolveDefense,
 } from './guard';
-import { gainSuper } from './meters';
+import { inflictDamage, outgoingDamage, settleRollStacks } from './passives';
 import { createTelegraph, findTelegraph, zoneContains } from './telegraphs';
 import type {
   AttackButton,
@@ -214,7 +214,10 @@ export function findHits(
       move.zone === null
         ? overlaps(source, fighters[defender], move)
         : zoneHits(telegraphs, attacker, move.id, fighters[defender]);
-    if (landed) hits.push({ attacker, defender, move });
+    if (landed) {
+      const damage = outgoingDamage(source, fighters[defender], move.damage);
+      hits.push({ attacker, defender, move, damage });
+    }
   }
   return hits;
 }
@@ -234,7 +237,7 @@ function pushHitEvent(state: MatchState, hit: Hit, attacker: FighterState): void
     attacker: hit.attacker,
     defender: hit.defender,
     moveId: hit.move.id,
-    damage: hit.move.damage,
+    damage: hit.damage,
     x: state.fighters[hit.defender].x,
     y: attacker.y + Math.trunc((HITBOX_BOTTOM + HITBOX_TOP) / MIDPOINT_DIVISOR),
     blocked: false,
@@ -258,12 +261,9 @@ function applyHit(state: MatchState, hit: Hit, outcome: DefenseOutcome): void {
   const defender = state.fighters[hit.defender];
   const attacker = state.fighters[hit.attacker];
   const { move } = hit;
-  const dealt = Math.min(defender.health, move.damage);
-  defender.health -= dealt;
-  attacker.super = gainSuper(attacker, dealt, 0);
-  defender.super = gainSuper(defender, 0, dealt);
+  const flinch = inflictDamage(state, hit, hit.damage);
   attacker.comboHits += 1;
-  if (hasStartupArmour(defender)) {
+  if (hasStartupArmour(defender) || !flinch) {
     pushHitEvent(state, hit, attacker);
     return;
   }
@@ -274,6 +274,11 @@ function applyHit(state: MatchState, hit: Hit, outcome: DefenseOutcome): void {
   defender.knockbackX = attacker.facing * move.knockback;
   pushHitEvent(state, hit, attacker);
   if (outcome === 'guardBreak') applyGuardBreak(state, hit);
+}
+
+/** True when a defense outcome let the hit through to the defender. */
+function isUnblocked(outcome: DefenseOutcome): boolean {
+  return outcome === 'hit' || outcome === 'guardBreak';
 }
 
 /** Resolves all hits of the tick; every hit and its defense outcome is decided before any is applied. */
@@ -297,4 +302,8 @@ export function resolveHits(state: MatchState): void {
   hits.forEach((hit, index) => {
     applyHit(state, hit, outcomes[index] ?? 'hit');
   });
+  settleRollStacks(
+    state,
+    hits.filter((_hit, index) => isUnblocked(outcomes[index] ?? 'hit')),
+  );
 }

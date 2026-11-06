@@ -93,6 +93,22 @@ export type PassiveId =
   | 'hostelHustle'
   | 'retake';
 
+/** Mutable passive-ability state of one fighter; unused fields stay at their starting values. */
+export interface PassiveState {
+  /** On a Roll: consecutive unanswered hits, 0 to ROLL_MAX_STACKS. */
+  rollStacks: number;
+  /** Firewall Patch: damage the shield can still absorb. */
+  shieldHp: number;
+  /** Firewall Patch: ticks until a broken shield returns; 0 while not recharging. */
+  shieldCooldown: number;
+  /** Ticks until the armour of a later passive is ready again. */
+  armorCooldown: number;
+  /** True once the one-use Family Seat save has been spent this round. */
+  usedFamilySeat: boolean;
+  /** Ticks of slow left on the fighter. */
+  slowTicks: number;
+}
+
 /** Full simulation state of one fighter. */
 export interface FighterState {
   id: string;
@@ -127,6 +143,8 @@ export interface FighterState {
   parryLockoutTicks: number;
   /** True while a hit landing now would be a perfect block (the press is within the window). */
   perfectWindow: boolean;
+  /** Passive ability state; reset every round. */
+  passive: PassiveState;
 }
 
 /** One resolved hit, computed before any state changes are applied. */
@@ -134,6 +152,8 @@ export interface Hit {
   attacker: 0 | 1;
   defender: 0 | 1;
   move: MoveDef;
+  /** Damage after the attacker's passive scaling, before guard and shield. */
+  damage: number;
 }
 
 /** Colours of a fighter's model, as 0xRRGGBB numbers. */
@@ -228,6 +248,7 @@ export type GameEvent =
   | { type: 'guardBreak'; defender: 0 | 1 }
   | { type: 'specialStart'; fighter: 0 | 1 }
   | { type: 'superStart'; fighter: 0 | 1 }
+  | { type: 'passive'; player: 0 | 1; passive: PassiveId }
   | ({ type: 'telegraph' } & Telegraph);
 
 /** High-level stage of a match. */

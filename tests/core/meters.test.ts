@@ -27,6 +27,8 @@ const fighting = () => skipIntro(newMatch());
 /** Lands one punch from fighter 0 on fighter 1. */
 function afterPunchHit(): MatchState {
   const start = fighting();
+  // Mechanics under test predate Firewall Patch; start with the shield spent so damage is unabsorbed.
+  start.fighters[1].passive.shieldHp = 0;
   start.fighters[0].x = ATTACKER_X;
   start.fighters[1].x = DEFENDER_X;
   return run(stepMatch(start, [PUNCH, NO_INPUT]), IDLE, HIT_STEP - 1);

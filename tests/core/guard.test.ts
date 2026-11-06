@@ -47,6 +47,8 @@ const PUNCH_TOTAL_TICKS = PUNCH_MOVE.startup + PUNCH_MOVE.active + PUNCH_MOVE.re
 /** Fresh fight with the pair standing close enough for a punch or kick to connect. */
 function nearFight(): MatchState {
   const base = skipIntro(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
+  // Mechanics under test predate Firewall Patch; start with the shield spent so damage is unabsorbed.
+  base.fighters[1].passive.shieldHp = 0;
   base.fighters[0].x = NEAR_ATTACKER_X;
   base.fighters[1].x = NEAR_DEFENDER_X;
   return base;

@@ -110,3 +110,18 @@ export const BLOCK_KNOCKBACK_DIVISOR = 2;
 
 /** A special or super zone only hits targets whose feet are below this height, in world units. */
 export const ZONE_MAX_HIT_Y = 120;
+
+/** Percentages are expressed out of this many. */
+export const PERCENT_SCALE = 100;
+
+/** On a Roll: extra outgoing damage per stack, in percent of the base damage. */
+export const ROLL_PCT_PER_STACK = 5;
+
+/** On a Roll: the most stacks a fighter can hold. */
+export const ROLL_MAX_STACKS = 5;
+
+/** Firewall Patch: damage the shield absorbs before it breaks; it starts each round full. */
+export const SHIELD_HP = 80;
+
+/** Firewall Patch: ticks from the moment the shield breaks until it returns full. */
+export const SHIELD_COOLDOWN_TICKS = 600;

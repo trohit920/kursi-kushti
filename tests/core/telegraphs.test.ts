@@ -32,6 +32,8 @@ const JUMP_LEAD = 14;
 /** Fresh fight with both meters full, fighter 0 at ATTACKER_X and fighter 1 at the given x. */
 function readyFight(defenderX: number): MatchState {
   const base = skipIntro(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
+  // Mechanics under test predate Firewall Patch; start with the shield spent so damage is unabsorbed.
+  base.fighters[1].passive.shieldHp = 0;
   base.fighters[0].x = ATTACKER_X;
   base.fighters[1].x = defenderX;
   base.fighters[0].special = SPECIAL_MAX;

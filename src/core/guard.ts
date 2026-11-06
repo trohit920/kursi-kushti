@@ -18,7 +18,7 @@ import {
   PERFECT_SUPER_BONUS,
   SUPER_MAX,
 } from './constants';
-import { gainSuper } from './meters';
+import { inflictDamage } from './passives';
 import type { FighterDef, FighterState, Hit, InputFrame, MatchState, MoveDef } from './types';
 
 /** How an incoming hit is received by its defender. */
@@ -102,14 +102,12 @@ export function resolveDefense(
   return attackMove.guardBreak ? 'guardBreak' : 'block';
 }
 
-/** Applies a normal block: chip damage, shared super gain, blockstun and halved knockback. */
+/** Applies a normal block: chip damage through any passive, blockstun and halved knockback. */
 export function applyBlock(state: MatchState, hit: Hit): void {
   const attacker = state.fighters[hit.attacker];
   const defender = state.fighters[hit.defender];
-  const chip = Math.min(defender.health, Math.trunc(hit.move.damage / CHIP_DIVISOR));
-  defender.health -= chip;
-  attacker.super = gainSuper(attacker, chip, 0);
-  defender.super = gainSuper(defender, 0, chip);
+  const chip = Math.trunc(hit.damage / CHIP_DIVISOR);
+  inflictDamage(state, hit, chip);
   defender.action = 'blockstun';
   defender.actionTicks = hit.move.blockstun;
   defender.knockbackX = attacker.facing * Math.trunc(hit.move.knockback / BLOCK_KNOCKBACK_DIVISOR);

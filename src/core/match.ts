@@ -17,6 +17,7 @@ import { resetStaleCombos, tickChainWindow } from './combos';
 import { ROUND_TICKS, START_X } from './constants';
 import { updateParry } from './guard';
 import { rechargedSpecial } from './meters';
+import { advancePassive } from './passives';
 import {
   applyJumpInput,
   applyWalkInput,
@@ -63,6 +64,7 @@ function cloneFighter(fighter: FighterState): FighterState {
     ...fighter,
     previousInput: { ...fighter.previousInput },
     chain: [...fighter.chain],
+    passive: { ...fighter.passive },
     attack: fighter.attack === null ? null : { ...fighter.attack },
   };
 }
@@ -82,6 +84,7 @@ function cloneMatch(state: MatchState): MatchState {
 function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame): void {
   const fighter = state.fighters[side];
   fighter.special = rechargedSpecial(fighter);
+  advancePassive(state, side);
   tickActionTimers(fighter);
   tickChainWindow(fighter);
   advanceAttack(fighter);

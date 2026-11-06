@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createAiMemory, decideAi } from '../../src/core/ai/ai';
 import { DIFFICULTIES, type DifficultyParams } from '../../src/core/ai/difficulty';
-import { INTRO_TICKS, MAX_ROUNDS, ROUND_END_TICKS, ROUND_TICKS } from '../../src/core/constants';
+import {
+  INTRO_TICKS,
+  MAX_ROUNDS,
+  ROUND_END_TICKS,
+  ROUND_TICKS,
+  SPECIAL_MAX,
+  SUPER_MAX,
+} from '../../src/core/constants';
 import { createMatch, stepMatch } from '../../src/core/match';
-import type { GameEvent, InputFrame, MatchState } from '../../src/core/types';
+import { type GameEvent, type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
 import { deepFreeze, skipIntro } from './helpers';
 
 const IDS: [string, string] = ['bhashan', 'dashboard'];
@@ -135,4 +142,116 @@ describe('AI versus AI', () => {
       expect(events.filter((event) => event.type === 'hit').length).toBeGreaterThan(1);
     });
   }
+});
+
+describe('AI uses the full kit', () => {
+  const TRIALS = 20;
+  const DODGE_TICKS = 40;
+  const DODGE_GAP = 200;
+  const KIT_TICKS = 300;
+
+  /** True when the AI escaped the opponent's covering special without attacking to interrupt it. */
+  function avoidsSpecial(params: DifficultyParams, seed: number): boolean {
+    let state = fightWithGap(DODGE_GAP);
+    const opponent = { ...state.fighters[1], special: SPECIAL_MAX };
+    state = { ...state, fighters: [state.fighters[0], opponent] };
+    let memory = createAiMemory(seed);
+    let landed = false;
+    for (let i = 0; i < DODGE_TICKS; i++) {
+      const decision = decideAi(state, 0, params, memory);
+      memory = decision.memory;
+      const cast: InputFrame = { ...NO_INPUT, special: i === 0 };
+      state = stepMatch(state, [decision.input, cast]);
+      landed ||= state.events.some(
+        (event) => event.type === 'hit' && event.moveId === 'dashboard_special',
+      );
+    }
+    return !landed && state.fighters[1].health === state.fighters[1].maxHealth;
+  }
+
+  function avoidedCount(params: DifficultyParams): number {
+    let count = 0;
+    for (let seed = 1; seed <= TRIALS; seed++) if (avoidsSpecial(params, seed)) count += 1;
+    return count;
+  }
+
+  it('tier pm escapes a covering telegraph in at least 14 of 20 trials', () => {
+    expect(avoidedCount(DIFFICULTIES.pm)).toBeGreaterThanOrEqual(14);
+  });
+
+  it('tier panchayat escapes a covering telegraph in at most 8 of 20 trials', () => {
+    expect(avoidedCount(DIFFICULTIES.panchayat)).toBeLessThanOrEqual(8);
+  });
+
+  /** Plays the AI as side 0 against an idle opponent and returns every event. */
+  function playAgainstIdle(state: MatchState, params: DifficultyParams): GameEvent[] {
+    let memory = createAiMemory(11);
+    let current = state;
+    const events: GameEvent[] = [];
+    for (let i = 0; i < KIT_TICKS; i++) {
+      const decision = decideAi(current, 0, params, memory);
+      memory = decision.memory;
+      current = stepMatch(current, [decision.input, NO_INPUT]);
+      events.push(...current.events);
+    }
+    return events;
+  }
+
+  function withMeters(gap: number, special: number, superMeter: number): MatchState {
+    const state = fightWithGap(gap);
+    const fighter = { ...state.fighters[0], special, super: superMeter };
+    return { ...state, fighters: [fighter, state.fighters[1]] };
+  }
+
+  it('uses a full special in range when meterPct is 100', () => {
+    const params = { ...DIFFICULTIES.pm, meterPct: 100 };
+    const events = playAgainstIdle(withMeters(300, SPECIAL_MAX, 0), params);
+    expect(events).toContainEqual({ type: 'specialStart', fighter: 0 });
+  });
+
+  it('prefers a full super over a full special when meterPct is 100', () => {
+    const params = { ...DIFFICULTIES.pm, meterPct: 100 };
+    const events = playAgainstIdle(withMeters(300, SPECIAL_MAX, SUPER_MAX), params);
+    expect(events).toContainEqual({ type: 'superStart', fighter: 0 });
+  });
+
+  it('never fires a full meter when meterPct is 0', () => {
+    const params = { ...DIFFICULTIES.pm, meterPct: 0 };
+    const events = playAgainstIdle(withMeters(300, SPECIAL_MAX, SUPER_MAX), params);
+    expect(events.some((event) => event.type === 'specialStart')).toBe(false);
+    expect(events.some((event) => event.type === 'superStart')).toBe(false);
+  });
+
+  it('does not fire the special when the opponent is out of its zone', () => {
+    const params = { ...DIFFICULTIES.pm, meterPct: 100, attackPct: 0 };
+    const state = withMeters(1200, SPECIAL_MAX, 0);
+    const decision = decideAi(state, 0, params, createAiMemory(1));
+    expect(decision.input.special).toBe(false);
+  });
+
+  const BHASHAN_FINISHERS = ['bhashan_finisher_a', 'bhashan_finisher_b'];
+  const finisherHits = (events: GameEvent[]): number =>
+    events.filter(
+      (event) =>
+        event.type === 'hit' && event.attacker === 0 && BHASHAN_FINISHERS.includes(event.moveId),
+    ).length;
+
+  it('completes a signature sequence when comboPct is 100', () => {
+    const params = { ...DIFFICULTIES.pm, attackPct: 100, comboPct: 100, meterPct: 0 };
+    expect(finisherHits(playAgainstIdle(fightWithGap(90), params))).toBeGreaterThan(0);
+  });
+
+  it('never lands a finisher when comboPct is 0', () => {
+    const params = { ...DIFFICULTIES.pm, attackPct: 100, comboPct: 0, meterPct: 0 };
+    expect(finisherHits(playAgainstIdle(fightWithGap(90), params))).toBe(0);
+  });
+
+  it('holds parry against an attack in range when blockPct is 100', () => {
+    const base = { ...DIFFICULTIES.cm, attackPct: 0 };
+    const attacking = stepMatch(fightWithGap(90), [NO_INPUT, { ...NO_INPUT, punch: true }]);
+    const blocks = decideAi(attacking, 0, { ...base, blockPct: 100 }, createAiMemory(1));
+    const idle = decideAi(attacking, 0, { ...base, blockPct: 0 }, createAiMemory(1));
+    expect(blocks.input.parry).toBe(true);
+    expect(idle.input.parry).toBe(false);
+  });
 });

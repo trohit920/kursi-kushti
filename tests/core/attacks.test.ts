@@ -18,6 +18,8 @@ const AIR_ATTACKER_Y = 50;
 /** Builds a match with the two fighters placed at the given x positions. */
 function placed(x0: number, x1: number): MatchState {
   const base = skipIntro(createMatch({ fighterIds: ['bhashan', 'dashboard'], seed: SEED }));
+  // Mechanics under test predate Firewall Patch; start with the shield spent so damage is unabsorbed.
+  base.fighters[1].passive.shieldHp = 0;
   base.fighters[0].x = x0;
   base.fighters[1].x = x1;
   return base;
