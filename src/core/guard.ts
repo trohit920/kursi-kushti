@@ -54,7 +54,7 @@ function advanceParryTiming(fighter: FighterState, freshPress: boolean, windowTi
     const earned = fighter.parryLockoutTicks === 0;
     fighter.parryHeldTicks = earned ? 0 : PARRY_HELD_CAP;
     fighter.parryLockoutTicks = PARRY_REPRESS_LOCKOUT_TICKS;
-  } else if (isGuarding(fighter)) {
+  } else if (isGuarding(fighter) || fighter.perfectWindow) {
     fighter.parryHeldTicks = Math.min(PARRY_HELD_CAP, fighter.parryHeldTicks + 1);
   } else {
     fighter.parryHeldTicks = PARRY_HELD_CAP;
@@ -145,6 +145,8 @@ export function applyPerfectBlock(state: MatchState, hit: Hit): void {
 /** Puts the defender of an already-applied full-damage hit into the guard-broken state. */
 export function applyGuardBreak(state: MatchState, hit: Hit): void {
   const defender = state.fighters[hit.defender];
+  const attack = state.fighters[hit.attacker].attack;
+  if (attack !== null) attack.brokeGuard = true;
   defender.action = 'guardBroken';
   defender.actionTicks = GUARD_BROKEN_TICKS;
   defender.parryHeldTicks = 0;

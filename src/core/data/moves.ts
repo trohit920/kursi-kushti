@@ -59,13 +59,13 @@ const DAMAGE_TUNING: Readonly<Record<string, DamageTuning>> = {
   tez: { finisher: 77, special: 87, super: 520 },
   anna: { finisher: 94, special: 104, super: 650 },
   shaw: { finisher: 105, special: 115, super: 720 },
-  rahool: { finisher: 165, special: 175, super: 1000 },
+  rahool: { finisher: 170, special: 180, super: 1030 },
   kejri: { finisher: 112, special: 122, super: 750 },
-  camera: { finisher: 128, special: 138, super: 840 },
-  cockroach: { finisher: 128, special: 138, super: 850 },
-  akhil: { finisher: 122, special: 132, super: 810 },
-  palti: { finisher: 120, special: 130, super: 800 },
-  maya: { finisher: 130, special: 140, super: 860 },
+  camera: { finisher: 142, special: 152, super: 930 },
+  cockroach: { finisher: 126, special: 136, super: 835 },
+  akhil: { finisher: 117, special: 127, super: 780 },
+  palti: { finisher: 124, special: 134, super: 820 },
+  maya: { finisher: 124, special: 134, super: 830 },
 };
 
 /** Damage of a move of the given kind for the fighter whose id starts the move id. */
@@ -121,10 +121,16 @@ function zoneMove(
   return { id, name, kind, reach: 0, guardBreak: true, damage: damageOf(id, kind), ...tuning };
 }
 
+/**
+ * Special recovery in ticks. A guard-broken defender is helpless for 40 ticks, so with the guard-break
+ * bonus a recovery of 31 leaves at least 12 free ticks before the attacker's next opener lands.
+ */
+const SPECIAL_RECOVERY_TICKS = 31;
+
 const SPECIAL_TUNING = {
   startup: 30,
   active: 6,
-  recovery: 20,
+  recovery: SPECIAL_RECOVERY_TICKS,
   hitstun: 30,
   blockstun: 20,
   knockback: 16,

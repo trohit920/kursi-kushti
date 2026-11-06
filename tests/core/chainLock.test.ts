@@ -1,35 +1,45 @@
-/** A defender always gets a way out: a mashing attacker cannot chain openers into a permanent lock. */
+/**
+ * A defender always gets a way out: after a full chain or a guard break a mashing attacker leaves a
+ * free window, a first-free-tick counter-attack lands before the next opener, and a perfect-block
+ * rhythm beats holding parry. Everything is real stepping at a wall, where the lock was found.
+ */
 
 import { describe, expect, it } from 'vitest';
-import { canAct } from '../../src/core/attacks';
-import { MIN_ESCAPE_WINDOW_TICKS, TICKS_PER_SECOND } from '../../src/core/constants';
+import { CHAIN_LENGTH, SPECIAL_MAX, SUPER_MAX } from '../../src/core/constants';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
 import { ROSTER_IDS, skipIntro } from './helpers';
 
+/** Free ticks a defender must have between the end of its stun and the next opener landing. */
+const MIN_ESCAPE_WINDOW_TICKS = 12;
 const SEED = 42;
-const ATTACKER_X = 800;
+const ATTACKER_X = 1420;
+const DEFENDER_X = 1500;
+const OPEN_ATTACKER_X = 800;
 const OPEN_DEFENDER_X = 880;
-const WALL_DEFENDER_X = 1500;
-const WALL_ATTACKER_X = 1420;
-const RUN_SECONDS = 15;
-const RUN_TICKS = RUN_SECONDS * TICKS_PER_SECOND;
-/** Share of health a mashing attacker may take from a defender who jumps out of every chain in 15 s. Measured worst case is 95. */
-const MAX_DAMAGE_SHARE_PCT = 100;
-const PERCENT = 100;
+const RUN_TICKS = 900;
 const SPACING = 8;
-const AFTER_FREE_TICKS = 40;
+const PERCENT = 100;
+const COUNTER_PUNCH_PERIOD = 2;
+const COUNTER_LIMIT_TICKS = 240;
+/** Parry rising edge every 33 ticks: just past the 30 tick re-press lockout, so every press is earned. */
+const RHYTHM_PERIOD = 33;
+const ZONE_RUN_TICKS = 400;
 
 type Mash = 'punch' | 'kick' | 'alternate';
-type Escape = 'parry' | 'walk' | 'jump';
-
 const MASHES: Mash[] = ['punch', 'kick', 'alternate'];
-const START_X: Record<'open' | 'wall', [number, number]> = {
-  open: [ATTACKER_X, OPEN_DEFENDER_X],
-  wall: [WALL_ATTACKER_X, WALL_DEFENDER_X],
-};
+const PLACES = ['open', 'wall'] as const;
+type Place = (typeof PLACES)[number];
 
-/** Attacker input: walks at the defender and presses an attack button as fast as the rules allow. */
+/** Every ordered pair of different fighters. */
+const ALL_PAIRS: Array<[string, string]> = ROSTER_IDS.flatMap((first) =>
+  ROSTER_IDS.filter((second) => second !== first).map((second): [string, string] => [
+    first,
+    second,
+  ]),
+);
+
+/** Attacker input: walks at the defender and presses attack buttons as fast as the rules allow. */
 function mashInput(mash: Mash, state: MatchState, tick: number): InputFrame {
   const [me, foe] = state.fighters;
   const gapX = foe.x - me.x;
@@ -45,112 +55,193 @@ function mashInput(mash: Mash, state: MatchState, tick: number): InputFrame {
   };
 }
 
-/** Defender input for an escape plan; `freeFor` counts ticks since it last became free. */
-function escapeInput(plan: Escape, state: MatchState, freeFor: number): InputFrame {
-  const [me, foe] = state.fighters;
-  if (plan === 'parry') return { ...NO_INPUT, parry: freeFor > 0 };
-  if (plan === 'jump') return { ...NO_INPUT, jump: freeFor === 1 };
-  const towardRight = me.x >= foe.x;
-  const wallOnX = me.x > 1500 || me.x < 100;
-  return {
-    ...NO_INPUT,
-    right: !wallOnX && towardRight,
-    left: !wallOnX && !towardRight,
-    down: wallOnX && me.z >= foe.z,
-    up: wallOnX && me.z < foe.z,
-  };
+/** True while a fighter is helpless from a hit, a block or a broken guard. */
+function stunned(action: string): boolean {
+  return action === 'hitstun' || action === 'blockstun' || action === 'guardBroken';
 }
 
-interface LockRun {
-  /** Smallest run of free defender ticks between two stuns that were both caused by hits. */
-  minFreeTicks: number;
-  /** Share of the defender's health lost over the whole run, in percent. */
-  damageSharePct: number;
+/** Starts a fight with the attacker as side 0 and both fighters at the wall (or in the open). */
+function startFight(attacker: string, defender: string, place: Place): MatchState {
+  const state = skipIntro(createMatch({ fighterIds: [attacker, defender], seed: SEED }));
+  state.fighters[0].x = place === 'wall' ? ATTACKER_X : OPEN_ATTACKER_X;
+  state.fighters[1].x = place === 'wall' ? DEFENDER_X : OPEN_DEFENDER_X;
+  return state;
 }
 
-/** Plays a mashing attacker against a defender; `plan` null means the defender never acts. */
-function playLock(id: string, mash: Mash, plan: Escape | null, place: 'open' | 'wall'): LockRun {
-  let state = skipIntro(createMatch({ fighterIds: [id, 'mody'], seed: SEED }));
-  const [attackerX, defenderX] = START_X[place];
-  state.fighters[0].x = attackerX;
-  state.fighters[1].x = defenderX;
-  const startHealth = state.fighters[1].maxHealth;
-  let freeFor = 0;
-  let minFreeTicks = Number.POSITIVE_INFINITY;
-  let wasHit = false;
-  for (let tick = 0; tick < RUN_TICKS && state.phase === 'fight'; tick++) {
-    const input = plan === null ? NO_INPUT : escapeInput(plan, state, freeFor);
-    state = stepMatch(state, [mashInput(mash, state, tick), input]);
-    const hit = state.events.some((event) => event.type === 'hit' && event.attacker === 0);
-    if (hit && wasHit && freeFor > 0) minFreeTicks = Math.min(minFreeTicks, freeFor);
-    wasHit = wasHit || hit;
-    freeFor = canAct(state.fighters[1]) && !hit ? freeFor + 1 : 0;
-  }
-  const lost = startHealth - Math.max(0, state.fighters[1].health);
-  return { minFreeTicks, damageSharePct: (lost * PERCENT) / startHealth };
+/** True when the tick landed or blocked an attack of side 0 on side 1. */
+function attackerReached(state: MatchState): boolean {
+  return state.events.some(
+    (event) => (event.type === 'hit' || event.type === 'block') && event.attacker === 0,
+  );
 }
 
-/** Health the defender loses in the ticks right after its first escape from a full chain. */
-function lossAfterFirstChain(
-  id: string,
+/**
+ * Smallest run of defender ticks free of stun between the end of a stun and the next attack that
+ * reaches it. With `holdsParry` only stuns that ended a broken guard count (plain blocks are the
+ * defender's choice). Returns infinity when the defender was never reached twice.
+ */
+function minFreeWindow(
+  attacker: string,
+  defender: string,
   mash: Mash,
-  plan: Escape | null,
-  place: 'open' | 'wall',
+  holdsParry: boolean,
+  place: Place = 'wall',
 ): number {
-  let state = skipIntro(createMatch({ fighterIds: [id, 'mody'], seed: SEED }));
-  const [attackerX, defenderX] = START_X[place];
-  state.fighters[0].x = attackerX;
-  state.fighters[1].x = defenderX;
-  let freeFor = 0;
-  let chainDone = false;
-  let healthAtFree = -1;
-  let freeTick = -1;
+  let state = startFight(attacker, defender, place);
+  let free = 0;
+  let minFree = Number.POSITIVE_INFINITY;
+  let reached = false;
+  let stunSeen = false;
+  let guardBroken = false;
   for (let tick = 0; tick < RUN_TICKS && state.phase === 'fight'; tick++) {
-    const input = plan !== null && chainDone ? escapeInput(plan, state, freeFor) : NO_INPUT;
-    state = stepMatch(state, [mashInput(mash, state, tick), input]);
-    const attacker = state.fighters[0];
-    if (attacker.chain.length >= 3 && attacker.attack?.connected) chainDone = true;
-    freeFor = canAct(state.fighters[1]) ? freeFor + 1 : 0;
-    if (chainDone && freeFor === 1 && freeTick < 0) {
-      healthAtFree = state.fighters[1].health;
-      freeTick = tick;
+    state = stepMatch(state, [mashInput(mash, state, tick), { ...NO_INPUT, parry: holdsParry }]);
+    const action = state.fighters[1].action;
+    if (attackerReached(state)) {
+      const counts = stunSeen && (!holdsParry || guardBroken);
+      if (reached && counts && free > 0) minFree = Math.min(minFree, free);
+      free = 0;
+      reached = true;
+      stunSeen = false;
+      guardBroken = false;
+    } else if (stunned(action)) {
+      free = 0;
+      stunSeen = true;
+      guardBroken = guardBroken || action === 'guardBroken';
+    } else {
+      free += 1;
     }
-    if (freeTick >= 0 && tick === freeTick + AFTER_FREE_TICKS)
-      return healthAtFree - state.fighters[1].health;
   }
-  return -1;
+  return minFree;
 }
 
-const PLACES = ['open', 'wall'] as const;
-const CASES = ROSTER_IDS.flatMap((id) =>
-  PLACES.flatMap((place) => MASHES.map((mash) => [id, place, mash] as const)),
-);
+/** Same measure after a special or a super that is blocked and breaks the guard, then punches follow. */
+function minFreeAfterZone(attacker: string, defender: string, kind: 'special' | 'super'): number {
+  let state = startFight(attacker, defender, 'wall');
+  state.fighters[0].special = SPECIAL_MAX;
+  state.fighters[0].super = SUPER_MAX;
+  let free = 0;
+  let broken = false;
+  for (let tick = 0; tick < ZONE_RUN_TICKS && state.phase === 'fight'; tick++) {
+    const press = tick === 0 ? { ...NO_INPUT, [kind]: true } : mashInput('punch', state, tick);
+    state = stepMatch(state, [press, { ...NO_INPUT, parry: true }]);
+    if (state.fighters[1].action === 'guardBroken') {
+      broken = true;
+      free = 0;
+    } else if (broken) {
+      if (attackerReached(state)) return free;
+      free += 1;
+    }
+  }
+  return Number.POSITIVE_INFINITY;
+}
 
-describe('a mashing attacker cannot lock a defender in', () => {
-  it.each(CASES)(
-    '%s at the %s with %s mashing leaves a free window of 12 ticks',
-    (id, place, mash) => {
-      const run = playLock(id, mash, null, place);
-      if (run.minFreeTicks !== Number.POSITIVE_INFINITY) {
-        expect(run.minFreeTicks).toBeGreaterThanOrEqual(MIN_ESCAPE_WINDOW_TICKS);
+describe('a defender is never locked in', () => {
+  it.each(ROSTER_IDS)('%s mashing leaves a free window after every full chain', (id) => {
+    for (const place of PLACES) {
+      for (const mash of MASHES) {
+        const window = minFreeWindow(id, 'mody', mash, false, place);
+        expect(window).toBeGreaterThanOrEqual(MIN_ESCAPE_WINDOW_TICKS);
+      }
+    }
+  });
+
+  it.each(MASHES)(
+    '%s mashing leaves a free window after a broken guard, for all 182 pairs',
+    (mash) => {
+      for (const [attacker, defender] of ALL_PAIRS) {
+        const window = minFreeWindow(attacker, defender, mash, true);
+        expect(window, `${attacker} against ${defender}`).toBeGreaterThanOrEqual(
+          MIN_ESCAPE_WINDOW_TICKS,
+        );
       }
     },
   );
 
-  it.each(CASES)(
-    '%s at the %s with %s mashing: a defender who jumps out takes at most half the damage',
-    (id, place, mash) => {
-      const stayed = lossAfterFirstChain(id, mash, null, place);
-      const jumped = lossAfterFirstChain(id, mash, 'jump', place);
-      expect(jumped).toBeGreaterThanOrEqual(0);
-      expect(jumped).toBeLessThanOrEqual(Math.trunc(stayed / 2));
+  it.each(['special', 'super'] as const)(
+    'a blocked %s that breaks the guard leaves a free window, for all 182 pairs',
+    (kind) => {
+      for (const [attacker, defender] of ALL_PAIRS) {
+        const window = minFreeAfterZone(attacker, defender, kind);
+        expect(window, `${attacker} against ${defender}`).toBeGreaterThanOrEqual(
+          MIN_ESCAPE_WINDOW_TICKS,
+        );
+      }
     },
+  );
+});
+
+/** Which way the first stun comes: a hit that lands, or a guard that breaks. */
+type Path = 'hit' | 'block';
+
+/**
+ * Plays a mashing attacker against a defender who counter-punches on every second tick once its first
+ * stun has begun (a press made in the last 5 stun ticks fires on the first free tick). Returns the
+ * tick on which the defender's counter landed and the tick on which the attacker's next opener
+ * reached it, both counted from the end of the attacker's first full chain.
+ */
+function counterRace(
+  attacker: string,
+  mash: Mash,
+  path: Path,
+): { counterTick: number; openerTick: number } {
+  let state = startFight(attacker, 'mody', 'wall');
+  let counterOn = false;
+  let chainEnd = -1;
+  let counterTick = Number.POSITIVE_INFINITY;
+  let openerTick = Number.POSITIVE_INFINITY;
+  for (let tick = 0; tick < COUNTER_LIMIT_TICKS && state.phase === 'fight'; tick++) {
+    const holding = path === 'block' && !counterOn;
+    const punch = counterOn && tick % COUNTER_PUNCH_PERIOD === 0;
+    state = stepMatch(state, [
+      mashInput(mash, state, tick),
+      { ...NO_INPUT, parry: holding, punch },
+    ]);
+    const [first, second] = state.fighters;
+    const chainDone = first.chain.length >= CHAIN_LENGTH && first.attack?.connected === true;
+    if (path === 'hit' ? second.action === 'hitstun' : chainDone) counterOn = true;
+    if (chainEnd < 0 && chainDone) chainEnd = tick;
+    if (chainEnd < 0) continue;
+    if (state.events.some((event) => event.type === 'hit' && event.attacker === 1)) {
+      counterTick = Math.min(counterTick, tick);
+    }
+    if (tick > chainEnd && attackerReached(state)) openerTick = Math.min(openerTick, tick);
+  }
+  return { counterTick, openerTick };
+}
+
+describe('a first-free-tick counter-attack', () => {
+  const cases = ROSTER_IDS.flatMap((id) =>
+    MASHES.flatMap((mash) => (['hit', 'block'] as const).map((path) => [id, mash, path] as const)),
   );
 
-  it.each(CASES)(
-    '%s at the %s with %s mashing cannot knock out a defender who keeps jumping out within 15 s',
-    (id, place, mash) => {
-      expect(playLock(id, mash, 'jump', place).damageSharePct).toBeLessThan(MAX_DAMAGE_SHARE_PCT);
+  it.each(cases)(
+    '%s mashing %s, first stun by %s: the counter lands before the next opener',
+    (id, mash, path) => {
+      const race = counterRace(id, mash, path);
+      expect(race.counterTick).toBeLessThan(race.openerTick);
+      expect(race.counterTick).toBeLessThan(Number.POSITIVE_INFINITY);
     },
   );
+});
+
+/** Fraction of its health, in percent, the defender (mody) loses in 15 seconds against a mashing attacker. */
+function damageShare(attacker: string, mash: Mash, rhythm: boolean): number {
+  let state = startFight(attacker, 'mody', 'wall');
+  const start = state.fighters[1].maxHealth;
+  for (let tick = 0; tick < RUN_TICKS && state.phase === 'fight'; tick++) {
+    const parry = rhythm ? tick % RHYTHM_PERIOD !== RHYTHM_PERIOD - 1 : true;
+    state = stepMatch(state, [mashInput(mash, state, tick), { ...NO_INPUT, parry }]);
+  }
+  return ((start - Math.max(0, state.fighters[1].health)) * PERCENT) / start;
+}
+
+describe('a perfect-block rhythm', () => {
+  it.each(ROSTER_IDS)('%s mashing: takes less than half the damage of holding parry only', (id) => {
+    for (const mash of ['punch', 'alternate'] as const) {
+      const held = damageShare(id, mash, false);
+      const rhythmic = damageShare(id, mash, true);
+      expect(held).toBeGreaterThan(0);
+      expect(rhythmic).toBeLessThan(held / 2);
+    }
+  });
 });

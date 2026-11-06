@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ARENA_WIDTH, FIGHTER_HALF_WIDTH, MAX_HEALTH } from '../../src/core/constants';
+import {
+  ARENA_WIDTH,
+  ATTACK_INPUT_BUFFER_TICKS,
+  FIGHTER_HALF_WIDTH,
+  MAX_HEALTH,
+} from '../../src/core/constants';
 import { getMove } from '../../src/core/data/moves';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
@@ -132,7 +137,8 @@ describe('hitstun and recovery', () => {
     let state = stepMatch(placed(500, 900), [PUNCH, NO_INPUT]);
     expect(state.fighters[0].action).toBe('attack');
     for (let i = 1; i < total; i++) {
-      state = stepMatch(state, [i % 2 === 0 ? PUNCH : NO_INPUT, NO_INPUT]);
+      const mashes = i % 2 === 0 && i < total - ATTACK_INPUT_BUFFER_TICKS;
+      state = stepMatch(state, [mashes ? PUNCH : NO_INPUT, NO_INPUT]);
       expect(state.fighters[0].attack?.frame).toBe(i);
       expect(state.fighters[0].action).toBe('attack');
     }

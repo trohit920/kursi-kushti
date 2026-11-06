@@ -6,11 +6,13 @@
 
 import { clearChain, openChainWindow, resolveChainMove } from './combos';
 import {
+  ATTACK_INPUT_BUFFER_TICKS,
   CHAIN_LENGTH,
   CHAIN_LUNGE_KNOCKBACK,
   FIGHTER_HALF_WIDTH,
   FIGHTER_HEIGHT,
   FULL_CHAIN_RECOVERY_BONUS,
+  GUARD_BREAK_RECOVERY_BONUS,
   HIT_HALF_DEPTH,
   HITBOX_BOTTOM,
   HITBOX_TOP,
@@ -61,6 +63,13 @@ export function tickActionTimers(fighter: FighterState): void {
   }
 }
 
+/** Extra recovery ticks an attack earns: a connected full chain and a broken guard both cost the attacker time. */
+function recoveryBonus(fighter: FighterState, attack: ActiveAttack): number {
+  const chainBonus =
+    attack.connected && fighter.chain.length >= CHAIN_LENGTH ? FULL_CHAIN_RECOVERY_BONUS : 0;
+  return chainBonus + (attack.brokeGuard ? GUARD_BREAK_RECOVERY_BONUS : 0);
+}
+
 /**
  * Advances an attack by one tick and clears it, freeing the fighter, once recovery ends. A whiffed
  * attack or a finished chain drops the chain; a connected one leaves it open for the next hit.
@@ -70,9 +79,9 @@ export function advanceAttack(fighter: FighterState): void {
   if (attack === null) return;
   attack.frame += 1;
   const move = getMove(attack.moveId);
-  const fullChainPenalty =
-    attack.connected && fighter.chain.length >= CHAIN_LENGTH ? FULL_CHAIN_RECOVERY_BONUS : 0;
-  if (attack.frame < move.startup + move.active + move.recovery + fullChainPenalty) return;
+  if (attack.frame < move.startup + move.active + move.recovery + recoveryBonus(fighter, attack)) {
+    return;
+  }
   fighter.attack = null;
   fighter.action = 'idle';
   fighter.bufferedButton = null;
@@ -95,11 +104,13 @@ function commitToMove(fighter: FighterState, moveId: string, foe: FloorPoint): v
     frame: 0,
     hasHit: false,
     connected: false,
+    brokeGuard: false,
     dirX: fighter.facingX,
     dirZ: fighter.facingZ,
   };
   fighter.action = 'attack';
   fighter.actionTicks = 0;
+  fighter.attackBuffer = null;
   stopWalking(fighter);
 }
 
@@ -119,7 +130,7 @@ function beginAttack(
   fighter.bufferedButton = null;
 }
 
-/** Starts an attack on a rising-edge button press; ground and air attacks are both allowed. */
+/** Starts an attack on a fresh press, or on one remembered from the last few ticks of a stun or recovery. */
 export function startAttack(
   fighter: FighterState,
   input: InputFrame,
@@ -127,8 +138,36 @@ export function startAttack(
   foe: FloorPoint,
 ): void {
   if (!canAct(fighter)) return;
-  const button = pressedButton(fighter, input);
+  const button = pressedButton(fighter, input) ?? fighter.attackBuffer?.button ?? null;
+  fighter.attackBuffer = null;
   if (button !== null) beginAttack(fighter, button, def, foe);
+}
+
+/** Ages the remembered press by one tick and forgets it once it is older than the buffer. */
+export function tickAttackBuffer(fighter: FighterState): void {
+  const buffer = fighter.attackBuffer;
+  if (buffer === null) return;
+  buffer.ticksLeft -= 1;
+  if (buffer.ticksLeft < 0) fighter.attackBuffer = null;
+}
+
+/** True when a connected attack may cancel into the next hit of the chain with a press now. */
+function canChainCancel(fighter: FighterState): boolean {
+  const attack = fighter.attack;
+  if (attack === null || !attack.connected || fighter.chain.length >= CHAIN_LENGTH) return false;
+  const move = getMove(attack.moveId);
+  return move.zone === null && attack.frame >= move.startup;
+}
+
+/**
+ * Remembers an attack press made while the fighter cannot act (hitstun, blockstun, guard broken or
+ * recovering), unless the press belongs to a chain cancel. It fires on the first free tick if the
+ * fighter becomes free within ATTACK_INPUT_BUFFER_TICKS; during the stun it still cannot act.
+ */
+export function rememberAttackPress(fighter: FighterState, input: InputFrame): void {
+  const button = pressedButton(fighter, input);
+  if (button === null || fighter.action === 'block' || canChainCancel(fighter)) return;
+  fighter.attackBuffer = { button, ticksLeft: ATTACK_INPUT_BUFFER_TICKS };
 }
 
 /** Picks the zone move a fresh press starts: the super when ready, else the special when ready. */
@@ -180,9 +219,8 @@ export function chainCancel(
   foe: FloorPoint,
 ): void {
   const attack = fighter.attack;
-  if (attack === null || !attack.connected || fighter.chain.length >= CHAIN_LENGTH) return;
+  if (attack === null || !canChainCancel(fighter)) return;
   const move = getMove(attack.moveId);
-  if (move.zone !== null || attack.frame < move.startup) return;
   fighter.bufferedButton = pressedButton(fighter, input) ?? fighter.bufferedButton;
   if (fighter.bufferedButton !== null && attack.frame >= move.startup + move.active) {
     beginAttack(fighter, fighter.bufferedButton, def, foe);

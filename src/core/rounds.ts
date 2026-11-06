@@ -56,6 +56,7 @@ export function createFighter(def: FighterDef, x: number, facing: 1 | -1): Fight
     chain: [],
     chainTicksLeft: 0,
     bufferedButton: null,
+    attackBuffer: null,
     comboHits: 0,
     parryHeldTicks: 0,
     parryLockoutTicks: 0,

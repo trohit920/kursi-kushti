@@ -34,6 +34,8 @@ const MOVEMENT_ACTIONS: readonly FighterAction[] = [
   'ko',
 ];
 const STUN_TICKS = 60;
+/** Longest extra recovery the core can add: a full chain bonus plus a guard-break bonus. */
+const EXTRA_RECOVERY_TICKS = 27;
 /** Smallest swing of the most different joint between two fighters' signature windups, in radians. */
 const MIN_WINDUP_SWING = 0.5;
 const MIN_LAZY_SLOUCH = 0.3;
@@ -50,7 +52,15 @@ function inAction(id: string, action: FighterAction, tick: number): FighterState
 
 /** Builds a fighter a number of frames into a move. */
 function attacking(id: string, moveId: string, frame: number): FighterState {
-  const attack = { moveId, frame, hasHit: false, connected: false, dirX: 1000, dirZ: 0 };
+  const attack = {
+    moveId,
+    frame,
+    hasHit: false,
+    connected: false,
+    brokeGuard: false,
+    dirX: 1000,
+    dirZ: 0,
+  };
   return { ...fighterOf(id, 800, 1), action: 'attack', attack };
 }
 
@@ -97,6 +107,20 @@ describe('animationFor', () => {
       for (let tick = 0; tick < TICKS; tick++) {
         const context: AnimationContext = { impactAge: tick, koAge: tick, winAge: null };
         expect(isFiniteFrame(animate(inAction(id, action, tick), tick, context))).toBe(true);
+      }
+    });
+
+    it('holds a settled pose through bonus recovery ticks past the move length', () => {
+      for (const moveId of movesOf(id)) {
+        const end = moveLength(moveId);
+        const settled = animate(attacking(id, moveId, end), end);
+        for (let extra = 1; extra <= EXTRA_RECOVERY_TICKS; extra++) {
+          const frame = animate(attacking(id, moveId, end + extra), end + extra);
+          expect(frame.stackLean).toBeGreaterThanOrEqual(0);
+          expect(frame.stackLean).toBe(settled.stackLean);
+          expect(frame.cue?.progress ?? 0).toBeLessThanOrEqual(1);
+          expect(frame.pose).toEqual(settled.pose);
+        }
       }
     });
 

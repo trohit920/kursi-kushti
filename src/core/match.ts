@@ -7,9 +7,11 @@ import {
   advanceAttack,
   canAct,
   chainCancel,
+  rememberAttackPress,
   resolveHits,
   startAttack,
   tickActionTimers,
+  tickAttackBuffer,
   tryStartZoneMove,
 } from './attacks';
 import { resetStaleCombos, tickChainWindow } from './combos';
@@ -118,6 +120,7 @@ function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame, foe: Flo
   advancePassive(state, side);
   tickActionTimers(fighter);
   tickChainWindow(fighter);
+  tickAttackBuffer(fighter);
   advanceAttack(fighter);
   updateParry(fighter, input, def);
   if (canAct(fighter)) {
@@ -127,6 +130,7 @@ function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame, foe: Flo
   } else {
     stopWalking(fighter);
     chainCancel(fighter, input, def, foe);
+    rememberAttackPress(fighter, input);
   }
   integrate(fighter);
   applyKnockback(fighter);

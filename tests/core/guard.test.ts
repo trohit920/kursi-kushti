@@ -157,6 +157,7 @@ describe('perfect block', () => {
       moveId: FINISHER_ID,
       frame: 0,
       hasHit: false,
+      brokeGuard: false,
       connected: false,
       dirX: 1000,
       dirZ: 0,

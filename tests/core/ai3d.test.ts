@@ -263,13 +263,13 @@ function aiMatch(ids: [string, string], seed: number): string {
 describe('recorded 3D AI matches', () => {
   it('end with the recorded numbers', () => {
     expect(aiMatch(['mody', 'cyber'], SEED)).toMatchInlineSnapshot(
-      `"winner 0 tick 5471 wins 2 0 | health 910 0 | x 767 831 | z 675 754"`,
+      `"winner 0 tick 5775 wins 2 0 | health 290 0 | x 1238 1009 | z 623 523"`,
     );
     expect(aiMatch(['anna', 'tez'], SEED + 1)).toMatchInlineSnapshot(
-      `"winner 0 tick 6041 wins 2 0 | health 308 0 | x 247 179 | z 173 203"`,
+      `"winner 0 tick 8953 wins 2 1 | health 760 0 | x 1013 684 | z 640 831"`,
     );
     expect(aiMatch(['rahool', 'palti'], SEED + 2)).toMatchInlineSnapshot(
-      `"winner 1 tick 3281 wins 0 2 | health 0 1820 | x 127 363 | z 552 253"`,
+      `"winner 0 tick 4129 wins 2 0 | health 1688 0 | x 932 1050 | z 736 778"`,
     );
   });
 });

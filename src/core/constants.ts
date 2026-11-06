@@ -93,13 +93,24 @@ export const CHAIN_LENGTH = 3;
 
 /**
  * Extra recovery ticks after the last hit of a full chain connects. Without it a mashing attacker
- * could land a new opener the moment the defender's hitstun ended, locking them in for good; with
- * it the defender has at least MIN_ESCAPE_WINDOW_TICKS free ticks (see the escape tests).
+ * could land a new opener the moment the defender's hitstun ended, locking them in for good. The
+ * escape-window tests measure the free ticks this leaves the defender.
  */
 export const FULL_CHAIN_RECOVERY_BONUS = 17;
 
-/** Free ticks a defender must have between the end of a full chain's hitstun and the next opener landing. */
-export const MIN_ESCAPE_WINDOW_TICKS = 12;
+/**
+ * Extra recovery ticks after a move breaks a guard (finishers, specials and supers). A guard-broken
+ * defender is helpless for GUARD_BROKEN_TICKS, longer than most recoveries, so without it the
+ * attacker could open again before the defender is free. The escape-window tests measure the result.
+ */
+export const GUARD_BREAK_RECOVERY_BONUS = 10;
+
+/**
+ * Ticks an attack press made during a stun or a recovery is remembered. If the fighter becomes free
+ * within this many ticks the press fires on the first free tick, so a counter-attack can be timed by
+ * a person; an older press is lost.
+ */
+export const ATTACK_INPUT_BUFFER_TICKS = 5;
 
 /**
  * Forward knockback an attacker gets when it starts the 2nd or 3rd hit of a chain (a lunge).

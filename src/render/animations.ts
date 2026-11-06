@@ -359,14 +359,14 @@ function attackCue(def: FighterDef, attack: ActiveAttack, move: MoveDef): PropCu
   const rising = (attack.frame + 1) / PROP_REVEAL_TICKS;
   const falling = (total - 1 - attack.frame) / PROP_HIDE_TICKS;
   const reveal = Math.max(0, Math.min(1, rising, falling));
-  return { prop, reveal: easeAmount(reveal, 'out'), progress: attack.frame / total };
+  return { prop, reveal: easeAmount(reveal, 'out'), progress: Math.min(1, attack.frame / total) };
 }
 
 /** Lean of a carried stack during a move: it lags behind, then tips over with the strike. */
 function attackLean(attack: ActiveAttack, move: MoveDef): number {
   if (attack.frame < move.startup) return -(attack.frame / move.startup) * STACK_ATTACK_LEAN;
   const limit = move.kind === 'super' ? STACK_SUPER_LEAN : STACK_ATTACK_LEAN;
-  const recoveryLeft = move.startup + move.active + move.recovery - attack.frame;
+  const recoveryLeft = Math.max(0, move.startup + move.active + move.recovery - attack.frame);
   return limit * Math.min(1, recoveryLeft / move.recovery);
 }
 

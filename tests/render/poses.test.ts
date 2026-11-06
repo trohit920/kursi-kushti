@@ -27,6 +27,7 @@ function attacking(moveId: string, frame: number): FighterState {
     moveId,
     frame,
     hasHit: false,
+    brokeGuard: false,
     connected: false,
     dirX: 1000,
     dirZ: 0,

@@ -74,12 +74,20 @@ export interface MoveDef {
   zone: ZoneDef | null;
 }
 
+/** A remembered attack press: the button and the ticks it stays fresh. */
+export interface AttackBuffer {
+  button: AttackButton;
+  ticksLeft: number;
+}
+
 /** An attack in progress; frame counts ticks since the attack started. */
 export interface ActiveAttack {
   moveId: string;
   frame: number;
   hasHit: boolean;
   connected: boolean;
+  /** True once this attack broke a guard; the attacker then recovers longer. */
+  brokeGuard: boolean;
   /** Direction the attack points, scaled by 1000 and fixed when the attack starts. */
   dirX: number;
   dirZ: number;
@@ -159,6 +167,8 @@ export interface FighterState {
   chainTicksLeft: number;
   /** A press made during a connected attack, waiting for the attack to allow a cancel. */
   bufferedButton: AttackButton | null;
+  /** An attack press made while stunned or recovering, fired on the first free tick if still fresh. */
+  attackBuffer: AttackBuffer | null;
   /** Hits landed on the opponent since they were last free of hitstun. */
   comboHits: number;
   /** Ticks parry has been held since the press that began the block, capped just past the perfect-block timing. */

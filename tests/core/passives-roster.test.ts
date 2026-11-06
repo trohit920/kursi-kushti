@@ -200,6 +200,7 @@ describe('Thick Skin', () => {
       moveId: finisher.id,
       frame: finisher.startup - 1,
       hasHit: false,
+      brokeGuard: false,
       connected: false,
       dirX: 1000,
       dirZ: 0,

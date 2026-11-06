@@ -85,7 +85,7 @@ describe('move definitions', () => {
       kind: 'special',
       startup: 30,
       active: 6,
-      recovery: 20,
+      recovery: 31,
       damage: 120,
       hitstun: 30,
       blockstun: 20,
