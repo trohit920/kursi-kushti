@@ -170,6 +170,7 @@ export class Hud {
   private readonly eventLayer = element('div', 'event-callouts');
   private readonly comboNodes: [HTMLElement, HTMLElement];
   private readonly comboTimers: [number | null, number | null] = [null, null];
+  private readonly calloutTimers = new Set<number>();
   private readonly hint = element('p', 'controls-hint', CONTROLS_HINT);
   private readonly panel = element('section', 'end-panel');
   private readonly result = element('h2', 'result');
@@ -189,7 +190,9 @@ export class Hud {
     this.callout.setAttribute('aria-live', 'polite');
     this.panel.hidden = true;
     this.rematchButton.addEventListener('click', () => {
-      if (rematchArmed(this.rematchShownAtMs, performance.now())) onRematch();
+      if (!rematchArmed(this.rematchShownAtMs, performance.now())) return;
+      this.reset();
+      onRematch();
     });
     this.panel.append(this.result, this.rematchButton, element('p', 'disclaimer', DISCLAIMER));
     root.append(top, this.callout, this.eventLayer, this.hint, this.panel);
@@ -212,7 +215,22 @@ export class Hud {
 
   /** Shows move names, reactions and combo counts for one simulation step's events. */
   consume(events: readonly GameEvent[], state: MatchState): void {
+    if (events.some((event) => event.type === 'roundStart')) this.reset();
     for (const callout of calloutsForEvents(events, state)) this.showEventCallout(callout);
+  }
+
+  /** Clears every event and combo callout and cancels their timers, for a new round or match. */
+  reset(): void {
+    for (const timer of this.calloutTimers) window.clearTimeout(timer);
+    this.calloutTimers.clear();
+    for (const side of [0, 1] as const) {
+      const pending = this.comboTimers[side];
+      if (pending !== null) window.clearTimeout(pending);
+      this.comboTimers[side] = null;
+      this.comboNodes[side].hidden = true;
+    }
+    for (const node of this.eventLayer.querySelectorAll('.event-callout:not(.combo)'))
+      node.remove();
   }
 
   /** Builds the reusable combo-count element of one side. */
@@ -233,7 +251,11 @@ export class Hud {
     this.eventLayer.append(node);
     const live = this.eventLayer.querySelectorAll('.event-callout:not(.combo)');
     if (live.length > MAX_EVENT_CALLOUTS) live[0]?.remove();
-    window.setTimeout(() => node.remove(), EVENT_CALLOUT_MS);
+    const timer = window.setTimeout(() => {
+      node.remove();
+      this.calloutTimers.delete(timer);
+    }, EVENT_CALLOUT_MS);
+    this.calloutTimers.add(timer);
   }
 
   /** Updates a side's combo count in place and schedules it to disappear. */

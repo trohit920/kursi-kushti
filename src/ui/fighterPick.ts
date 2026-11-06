@@ -87,6 +87,7 @@ function buildCard(choice: FighterChoice): HTMLButtonElement {
 export function showFighterPick(parent: HTMLElement, onPick: (fighterId: string) => void): void {
   const overlay = node('section', 'pick-overlay');
   overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'pick-title');
   const title = node('h2', 'pick-title', 'Choose your fighter');
   title.id = 'pick-title';

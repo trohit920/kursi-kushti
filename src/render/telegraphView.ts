@@ -20,7 +20,9 @@ const WARM_WHITE = 0xfff4d6;
 /** Dark floor tint under the fill, so a bright fill stands out on the sandy arena floor. */
 const BASE_TINT = 0x17121f;
 /** Depth of the band across the arena floor, in scene units. */
-const BAND_DEPTH = 2.8;
+const BAND_DEPTH = 1.5;
+/** Depth of the bright end lines, which sit on the fighters' plane (z = 0), in scene units. */
+const EDGE_LINE_DEPTH = 0.9;
 const BORDER_THICKNESS = 0.16;
 const BORDER_HEIGHT = 0.03;
 const POST_WIDTH = 0.14;
@@ -149,15 +151,15 @@ function layoutBand(band: Band, left: number, right: number, progress: number): 
   back?.position.set(center, ABOVE_FLOOR + BORDER_HEIGHT, -halfDepth);
   back?.scale.set(width, 1, BORDER_THICKNESS);
   leftEdge?.position.set(left, ABOVE_FLOOR + BORDER_HEIGHT, 0);
-  leftEdge?.scale.set(BORDER_THICKNESS, 1, BAND_DEPTH);
+  leftEdge?.scale.set(BORDER_THICKNESS, 1, EDGE_LINE_DEPTH);
   rightEdge?.position.set(right, ABOVE_FLOOR + BORDER_HEIGHT, 0);
-  rightEdge?.scale.set(BORDER_THICKNESS, 1, BAND_DEPTH);
+  rightEdge?.scale.set(BORDER_THICKNESS, 1, EDGE_LINE_DEPTH);
   const height = POST_MAX_HEIGHT * (CURTAIN_MIN_SHARE + (1 - CURTAIN_MIN_SHARE) * progress);
   band.curtain.position.set(center, 0, -halfDepth - WALL_BACK_SHIFT);
   band.curtain.scale.set(width, height, 1);
-  band.posts[0]?.position.set(left, 0, -halfDepth);
+  band.posts[0]?.position.set(left, 0, 0);
   band.posts[0]?.scale.set(POST_WIDTH, height, 1);
-  band.posts[1]?.position.set(right, 0, -halfDepth);
+  band.posts[1]?.position.set(right, 0, 0);
   band.posts[1]?.scale.set(POST_WIDTH, height, 1);
 }
 

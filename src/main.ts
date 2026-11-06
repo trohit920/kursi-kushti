@@ -5,6 +5,8 @@
  */
 
 import './ui/styles.css';
+import './ui/hudCombat.css';
+import './ui/pick.css';
 import type { WebGLRenderer } from 'three';
 import { Game } from './app/game';
 import { getFighterDef } from './core/data/fighters';
