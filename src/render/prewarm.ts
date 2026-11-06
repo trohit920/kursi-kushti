@@ -1,6 +1,7 @@
 /**
- * Prepares the game while the player leaves the page alone, so the first select screen and first match
- * find everything ready: reflection maps filtered, programs linked and a first arena built. Ruling R46:
+ * Prepares the game while the player leaves the page alone, so the first match finds everything ready:
+ * reflection maps filtered, programs linked and a first arena built. The menu stage is not part of this
+ * (ruling R47): it is prepared as soon as the player leaves the title. Ruling R46:
  * anything that could be felt runs only after two seconds with no input, and the next input stops it
  * between steps until the page is quiet again. It rehearses with real objects, so nothing has to be
  * listed by hand; a player who hurries finds the remaining work done behind the loading screen.
@@ -12,7 +13,6 @@ import { arenaLights } from './arena';
 import { nextIdleTurn } from './idleTurns';
 import { PREWARM_QUIET_MS, whenQuiet } from './inputQuiet';
 import { prepareMatchView } from './matchPreparation';
-import { PortraitStage, STAGE_STUDIO, warmStageOnce } from './portrait';
 import { type RendererHost, rendererHost } from './rendererHost';
 import type { WarmPacing } from './warmScene';
 import { runPaced, type SliceStep, WorkStoppedError } from './workSlices';
@@ -22,18 +22,6 @@ const STOP_WAIT_MS = 1000;
 /** The arena most players reach first. */
 const FIRST_ARENA: ArenaId = 'rallyGround';
 const SAMPLE_FIGHTERS = ['mody', 'rahool'] as const;
-
-/** Gets the select and results stage's programs ready. */
-async function rehearseStage(host: RendererHost, pacing: WarmPacing): Promise<void> {
-  await host.prepareEnvironment(STAGE_STUDIO);
-  await pacing.pace();
-  const stage = new PortraitStage(host);
-  try {
-    await warmStageOnce(stage, getFighterDef(SAMPLE_FIGHTERS[0]), pacing);
-  } finally {
-    stage.dispose();
-  }
-}
 
 /** Builds a whole match behind the scenes; the arena stays on the shelf for the real one. */
 async function rehearseMatch(
@@ -59,11 +47,7 @@ async function rehearseMatch(
 function prewarmSteps(pacing: WarmPacing): SliceStep[] {
   const host = rendererHost();
   const environments = ARENA_IDS.map((id) => () => host.prepareEnvironment(arenaLights(id).studio));
-  return [
-    () => rehearseStage(host, pacing),
-    () => rehearseMatch(host, FIRST_ARENA, pacing),
-    ...environments,
-  ];
+  return [() => rehearseMatch(host, FIRST_ARENA, pacing), ...environments];
 }
 
 /** The running prewarm. */

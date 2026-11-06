@@ -105,23 +105,16 @@ export class RendererHost {
   showForStage(parent: HTMLElement, exposure: number): void {
     this.canvas.removeAttribute('id');
     this.canvas.className = PORTRAIT_CLASS;
-    this.canvas.style.visibility = '';
     parent.prepend(this.canvas);
     this.reset(exposure);
   }
 
-  /** Puts the canvas under the HUD, hidden until the first real frame. */
+  /** Puts the canvas under the HUD; the first real frame is drawn before the page next paints. */
   showForMatch(hudRoot: HTMLElement, exposure: number): void {
     this.canvas.id = STAGE_CANVAS_ID;
     this.canvas.className = '';
-    this.canvas.style.visibility = 'hidden';
     hudRoot.before(this.canvas);
     this.reset(exposure);
-  }
-
-  /** Lets the canvas be seen. */
-  reveal(): void {
-    this.canvas.style.visibility = '';
   }
 
   /** Takes the canvas off the page and wipes it, so no old frame flashes when it comes back. */

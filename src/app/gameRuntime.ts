@@ -4,29 +4,31 @@
  */
 
 import { getFighterDef } from '../core/data/fighters';
+import { nextIdleTurn } from '../render/idleTurns';
+import { paintWeave } from '../render/mapCache';
 import {
   PortraitStage,
   STAGE_SAMPLE_FIGHTER,
   STAGE_STUDIO,
-  stageIsWarm,
   warmStageOnce,
 } from '../render/portrait';
 import { startPrewarm } from '../render/prewarm';
 import { type ContextWatcher, rendererHost, watchContext } from '../render/rendererHost';
-import { giveWay } from '../render/warmScene';
 import { prepareMatch } from './matchSession';
 
 export type { ContextWatcher };
-export { prepareMatch, stageIsWarm, startPrewarm, watchContext };
+export { prepareMatch, startPrewarm, watchContext };
 
-/** A menu stage on the page's renderer, once its reflection map and programs are ready. */
+/** A menu stage on the page's renderer, once its map, reflections and programs are ready. */
 export async function createStage(): Promise<PortraitStage> {
   const host = rendererHost();
+  await paintWeave();
   await host.prepareEnvironment(STAGE_STUDIO);
+  await nextIdleTurn();
   const stage = new PortraitStage(host);
   try {
     await warmStageOnce(stage, getFighterDef(STAGE_SAMPLE_FIGHTER), {
-      pace: giveWay,
+      pace: nextIdleTurn,
       drawInParts: true,
     });
   } catch (error) {
@@ -36,7 +38,13 @@ export async function createStage(): Promise<PortraitStage> {
   return stage;
 }
 
-/** The page's renderer, for the dev-only hooks. */
+/** Prepares what a menu stage needs, in idle turns, for the screen that will soon want one. */
+export async function warmStage(): Promise<void> {
+  const stage = await createStage();
+  stage.dispose();
+}
+
+/** The page's renderer, which opens the graphics the first time. */
 export function pageRenderer(): ReturnType<typeof rendererHost>['renderer'] {
   return rendererHost().renderer;
 }

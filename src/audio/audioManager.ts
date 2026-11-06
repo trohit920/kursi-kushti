@@ -72,6 +72,14 @@ export function browserContextFactory(): AudioContext | null {
   return typeof AudioContext === 'undefined' ? null : new AudioContext();
 }
 
+/** Plays one silent sample, which is what makes iOS really start a context inside a gesture. */
+function startSilently(ctx: AudioContext): void {
+  const source = ctx.createBufferSource();
+  source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+  source.connect(ctx.destination);
+  source.start();
+}
+
 /** Soft-clip curve: tanh scaled so the input range -1..1 maps to exactly -1..1. */
 function ceilingCurve(): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(SHAPER_CURVE_SIZE);
@@ -122,8 +130,8 @@ export class AudioManager {
   private graph: Graph | null = null;
   private failed = false;
   private volumes: Pick<Options, 'masterVolume' | 'musicVolume' | 'sfxVolume'> | null = null;
-  private spare: Graph | null = null;
-  private gesturePending = false;
+  private ctx: AudioContext | null = null;
+  private buildAsked = false;
   private wantedTrack: TrackId | null = null;
   private run: MusicRun | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -139,51 +147,56 @@ export class AudioManager {
   }
 
   /**
-   * Unlocks audio on the first key press, click or tap on the target. Opening the device can hold the
-   * page for a third of a second, so if no context is ready yet the opening is handed to defer, and the
-   * press itself is not held up. It listens until the context runs, as a browser may want a later press.
+   * Opens audio on the first key press, click or tap on the target. iOS allows a context to start only
+   * inside the gesture, so the context is created and resumed right there, with a silent sound; the
+   * mixing graph and music, which can wait, go to idle. It listens until the context runs, as a browser
+   * may refuse the first kind of event (iOS wants touchend, not pointerdown).
    */
-  unlockOnFirstGesture(target: Window, defer: (open: () => void) => void = (open) => open()): void {
+  unlockOnFirstGesture(
+    target: Window,
+    idle: (build: () => void) => void = (build) => build(),
+  ): void {
     const handler = (): void => {
-      if (this.graph !== null || this.spare !== null) {
-        this.unlock();
-      } else if (!this.gesturePending) {
-        this.gesturePending = true;
-        defer(() => this.openIfGestured());
+      this.openContext();
+      if (!this.buildAsked && !this.failed) {
+        this.buildAsked = true;
+        idle(() => this.finishOpening());
       }
-      if (this.graph?.ctx.state !== 'running' && !this.failed) return;
+      if (!this.failed && this.ctx?.state !== 'running') return;
       for (const name of GESTURE_EVENTS) target.removeEventListener(name, handler);
     };
     for (const name of GESTURE_EVENTS) target.addEventListener(name, handler);
   }
 
-  /** Opens the sound now if a press has asked for it and it has been waiting. */
-  openIfGestured(): void {
-    if (!this.gesturePending) return;
-    this.gesturePending = false;
-    this.unlock();
+  /** Opens everything at once; call from a user gesture. */
+  unlock(): void {
+    this.openContext();
+    this.finishOpening();
   }
 
-  /**
-   * Builds the context ahead of time and leaves it silent, in idle time, as opening the audio device
-   * can hold the main thread for a third of a second, and otherwise that lands on the first key press.
-   */
-  prepareAhead(): void {
-    if (this.failed || this.graph !== null || this.spare !== null) return;
+  /** Creates the context if needed and resumes it, with a silent sound; the part that must be in a gesture. */
+  private openContext(): void {
+    if (this.failed) return;
     try {
-      this.spare = this.buildGraph();
-      this.graph = null;
-    } catch (error) {
-      this.spare = null;
-      if (!(error instanceof AudioUnavailableError || error instanceof DOMException)) throw error;
+      if (this.ctx === null) {
+        const ctx = this.createContext();
+        if (ctx === null) throw new AudioUnavailableError();
+        this.ctx = ctx;
+        void ctx.resume();
+        startSilently(ctx);
+      } else if (this.ctx.state !== 'running') {
+        void this.ctx.resume();
+      }
+    } catch {
+      this.failSilently(REASON_UNLOCK);
     }
   }
 
-  /** Creates the context if needed and resumes it; call from a user gesture. */
-  unlock(): void {
+  /** Builds the mixing graph and starts any music waiting. */
+  private finishOpening(): void {
     if (this.failed) return;
     try {
-      this.adoptGraph();
+      this.graph ??= this.buildGraph();
       this.wake();
       if (this.wantedTrack !== null && this.run === null) this.beginMusic(this.wantedTrack);
     } catch {
@@ -193,12 +206,12 @@ export class AudioManager {
 
   /** The audio context state, or null while there is none; for checks and dev tools. */
   state(): AudioContextState | null {
-    return this.graph?.ctx.state ?? null;
+    return this.ctx?.state ?? null;
   }
 
   /** The live context, for dev-only measurements. */
   debugContext(): AudioContext | null {
-    return this.graph?.ctx ?? null;
+    return this.ctx;
   }
 
   /** Plays a sound effect now; dropped when audio is locked or too many are already sounding. */
@@ -263,21 +276,9 @@ export class AudioManager {
     this.applyVolumes(false);
   }
 
-  /** Makes the graph live: the one built ahead of time, or a new one. */
-  private adoptGraph(): void {
-    if (this.graph !== null) return;
-    if (this.spare === null) {
-      this.graph = this.buildGraph();
-      return;
-    }
-    this.graph = this.spare;
-    this.spare = null;
-    this.applyVolumes(true);
-  }
-
-  /** Builds the context and the mixing graph; the volumes saved so far apply straight away. */
+  /** Builds the mixing graph on the open context; the volumes saved so far apply straight away. */
   private buildGraph(): Graph {
-    const ctx = this.createContext();
+    const { ctx } = this;
     if (ctx === null) throw new AudioUnavailableError();
     const master = createMasterChain(ctx);
     const musicGain = ctx.createGain();

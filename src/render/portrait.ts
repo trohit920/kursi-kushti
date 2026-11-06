@@ -121,7 +121,6 @@ function createPodium(color: number): THREE.Mesh {
 }
 
 let stageWarming: Promise<void> | null = null;
-let stageWarmed = false;
 
 /**
  * Gets a stage's programs ready the first time only, with and without shadows so any tier finds them,
@@ -132,21 +131,11 @@ export function warmStageOnce(
   def: FighterDef,
   pacing: WarmPacing = PROMPT_PACING,
 ): Promise<void> {
-  stageWarming ??= stage.warm(def, pacing).then(
-    () => {
-      stageWarmed = true;
-    },
-    (error: unknown) => {
-      stageWarming = null;
-      throw error;
-    },
-  );
+  stageWarming ??= stage.warm(def, pacing).catch((error: unknown) => {
+    stageWarming = null;
+    throw error;
+  });
   return stageWarming;
-}
-
-/** Whether a stage can open at once, with nothing left to prepare. */
-export function stageIsWarm(): boolean {
-  return stageWarmed;
 }
 
 /** Draws the fighters of a menu screen. */

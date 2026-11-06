@@ -5,15 +5,24 @@
  */
 
 import type { FighterDef } from '../core/types';
-import { whenQuiet } from '../render/inputQuiet';
 import type { PortraitStage, StageAnchors, StageMood } from '../render/portrait';
 import { WebGlUnavailableError } from '../render/webglError';
-import { WorkStoppedError } from '../render/workSlices';
-import { loadRuntime, runtimeIfLoaded } from './lazyRuntime';
+import { loadRuntime } from './lazyRuntime';
 
 const SIDES = [0, 1] as const;
-/** A cold stage waits for this pause in the player's input, as opening it holds the page, in ms. */
-const STAGE_QUIET_MS = 800;
+const CUE_CLASS = 'podium-cue';
+const PERCENT = 100;
+const HALF_SCREEN_PERCENT = 50;
+/** Where the floor line sits down the screen; the stage frames its floor there. */
+const FLOOR_LINE_PERCENT = 70;
+
+/** Where a waiting podium's cue goes, in percent of the screen, for a slot's anchor. */
+export function podiumCuePlace(anchor: number): { leftPercent: number; topPercent: number } {
+  return {
+    leftPercent: HALF_SCREEN_PERCENT + (anchor * PERCENT) / 2,
+    topPercent: FLOOR_LINE_PERCENT,
+  };
+}
 
 /** What a slot should show. */
 interface WantedFighter {
@@ -34,6 +43,7 @@ export class StageSlot implements StageView {
   private creating = false;
   private parent: HTMLElement | null = null;
   private anchors: StageAnchors = [0, 0];
+  private cues: HTMLElement[] = [];
   private readonly wanted: [WantedFighter, WantedFighter] = [
     { def: null, mood: 'ready' },
     { def: null, mood: 'ready' },
@@ -51,12 +61,14 @@ export class StageSlot implements StageView {
   attachTo(parent: HTMLElement): void {
     this.parent = parent;
     this.real?.attachTo(parent);
+    this.refreshCues();
   }
 
   /** Puts a fighter on a slot's podium in a mood, or clears the slot with null. */
   show(side: 0 | 1, def: FighterDef | null, mood: StageMood = 'ready'): void {
     this.wanted[side] = { def, mood };
     this.real?.show(side, def, mood);
+    this.refreshCues();
   }
 
   /** Takes the stage down. */
@@ -67,6 +79,25 @@ export class StageSlot implements StageView {
     this.wanted[1] = { def: null, mood: 'ready' };
     this.real?.dispose();
     this.real = null;
+    this.refreshCues();
+  }
+
+  /** Marks each podium still waiting for its fighter, so a screen is never a bare backdrop. */
+  private refreshCues(): void {
+    for (const cue of this.cues) cue.remove();
+    this.cues = [];
+    const { parent } = this;
+    if (this.real !== null || parent === null) return;
+    for (const side of SIDES) {
+      if (this.wanted[side].def === null) continue;
+      const { leftPercent, topPercent } = podiumCuePlace(this.anchors[side]);
+      const cue = document.createElement('span');
+      cue.className = CUE_CLASS;
+      cue.style.left = `${leftPercent}%`;
+      cue.style.top = `${topPercent}%`;
+      parent.append(cue);
+      this.cues.push(cue);
+    }
   }
 
   /** Makes the real stage as soon as it can; only one try runs at a time. */
@@ -84,16 +115,12 @@ export class StageSlot implements StageView {
 
   /** Waits for the heavy half and the stage, then applies whatever the screen wants by then. */
   private async create(): Promise<void> {
-    if (runtimeIfLoaded()?.stageIsWarm() !== true) {
-      await whenQuiet(STAGE_QUIET_MS, () => !this.open);
-      if (!this.open) return;
-    }
     const runtime = await loadRuntime();
     let stage: PortraitStage;
     try {
       stage = await runtime.createStage();
     } catch (error) {
-      if (error instanceof WebGlUnavailableError || error instanceof WorkStoppedError) return;
+      if (error instanceof WebGlUnavailableError) return;
       throw error;
     }
     if (!this.open) {
@@ -101,6 +128,7 @@ export class StageSlot implements StageView {
       return;
     }
     this.real = stage;
+    this.refreshCues();
     this.real.setAnchors(this.anchors);
     if (this.parent !== null) this.real.attachTo(this.parent);
     for (const side of SIDES) {

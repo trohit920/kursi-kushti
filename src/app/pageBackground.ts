@@ -1,7 +1,8 @@
 /**
- * What goes on behind the menus: painting maps from the first paint, loading the 3D half, opening the
- * graphics and sound, and preparing, all only while the page is quiet (ruling R46). It also answers the
- * browser taking the graphics away. The flow only says when a match starts and asks what state it is in.
+ * What goes on behind the menus. The 3D half and the menu stage start when the player leaves the title,
+ * sliced on idle turns, or sooner if the title sits quiet (ruling R47). Maps, rehearsal and arena builds
+ * run only while the page is quiet (ruling R46). It also answers the browser taking the graphics away.
+ * The flow only says what the player did and what state the game is in.
  */
 
 import type { AudioManager } from '../audio/audioManager';
@@ -31,14 +32,13 @@ export class PageBackground {
   private readonly notice = new ContextNotice();
   private prewarm: { stop(): Promise<void> } | null = null;
   private matchStarted = false;
+  private stagePreparing: Promise<void> | null = null;
 
   constructor(host: PageBackgroundHost) {
     this.host = host;
     watchInput();
-    host.audio.unlockOnFirstGesture(window, (open) => {
-      void whenQuiet(PREWARM_QUIET_MS, () => false)
-        .then(nextIdleTurn)
-        .then(open);
+    host.audio.unlockOnFirstGesture(window, (build) => {
+      void nextIdleTurn().then(build);
     });
   }
 
@@ -63,27 +63,50 @@ export class PageBackground {
     return !this.matchStarted;
   }
 
-  /** Paints from the first paint, as that costs the main thread nothing; the rest waits for quiet. */
-  private async run(): Promise<void> {
-    await afterFirstPaint();
-    const { textureSize } = activeQuality();
-    for (const arena of ARENA_IDS) void paintArenaMaps(arena, textureSize);
-    if (!(await this.quietTurn())) return;
+  /** The player has left the title: the select stage is coming, so its preparation starts now. */
+  playerLeftTitle(): void {
+    this.prepareStage().catch((error: unknown) => {
+      console.warn('The menu stage could not be prepared ahead.', error);
+    });
+  }
+
+  /** Loads the 3D half, opens the graphics and warms the stage, once, a step per idle turn. */
+  private prepareStage(): Promise<void> {
+    this.stagePreparing ??= this.runStagePreparation().catch((error: unknown) => {
+      this.stagePreparing = null;
+      throw error;
+    });
+    return this.stagePreparing;
+  }
+
+  /** The steps of preparing the stage; no WebGL means saying so now. */
+  private async runStagePreparation(): Promise<void> {
     const runtime = await loadRuntime();
     runtime.watchContext({
       lost: () => this.onContextLost(),
       restored: () => this.onContextRestored(),
     });
-    if (!(await this.quietTurn())) return;
+    await nextIdleTurn();
     try {
       runtime.pageRenderer();
     } catch (error) {
       this.host.failed(error);
       return;
     }
+    await nextIdleTurn();
+    await runtime.warmStage();
+  }
+
+  /** On a quiet page: the stage, then maps, then the rehearsal. */
+  private async run(): Promise<void> {
+    await afterFirstPaint();
     if (!(await this.quietTurn())) return;
-    this.host.audio.prepareAhead();
+    await this.prepareStage();
     if (!(await this.quietTurn())) return;
+    const { textureSize } = activeQuality();
+    for (const arena of ARENA_IDS) void paintArenaMaps(arena, textureSize);
+    if (!(await this.quietTurn())) return;
+    const runtime = await loadRuntime();
     this.prewarm = runtime.startPrewarm();
   }
 

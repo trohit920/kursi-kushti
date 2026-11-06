@@ -1,6 +1,7 @@
 /**
- * Starts a match without a hitch: it gets everything ready first, with a loading screen only if that
- * takes a while, and hands the game a session that can draw its first real frame at once. If the
+ * Starts a match without a hitch: it gets everything ready first while the screen in front stays up,
+ * with a loading screen only if that takes a while, and hands the game a session that can draw its first
+ * real frame at once. If the
  * player has gone by then, or a newer start has begun, what was prepared is let go.
  */
 
@@ -39,6 +40,7 @@ export class MatchStarter {
   private readonly host: MatchStarterHost;
   private readonly gate: LoadingGate;
   private latest = 0;
+  private starting = false;
   private prepared: PreparedMatch | null = null;
   private overlay: Screen | null = null;
 
@@ -46,6 +48,7 @@ export class MatchStarter {
     this.host = host;
     this.gate = new LoadingGate(
       {
+        now: () => performance.now(),
         set: (callback, delayMs) => window.setTimeout(callback, delayMs),
         clear: (handle) => window.clearTimeout(handle),
       },
@@ -54,8 +57,14 @@ export class MatchStarter {
     );
   }
 
+  /** Whether a start is under way. */
+  isStarting(): boolean {
+    return this.starting;
+  }
+
   /** Gets a match ready and starts it; a newer start replaces this one. */
   start(setup: MatchSetup): void {
+    this.starting = true;
     this.latest += 1;
     const ticket = this.latest;
     this.gate.begin();
@@ -65,8 +74,7 @@ export class MatchStarter {
       isHidden: () => document.hidden,
     }).catch((error: unknown) => {
       if (ticket !== this.latest) return;
-      this.latest += 1;
-      this.gate.end();
+      this.cancel();
       this.host.failed(error);
     });
   }
@@ -81,8 +89,9 @@ export class MatchStarter {
 
   /** Forgets any start under way. */
   cancel(): void {
+    this.starting = false;
     this.latest += 1;
-    this.gate.end();
+    this.gate.cancel();
   }
 
   /** Does the slow part, then begins if this start is still the current one. */
@@ -96,8 +105,13 @@ export class MatchStarter {
       prepared.dispose();
       return;
     }
+    await this.gate.finish();
+    if (ticket !== this.latest) {
+      prepared.dispose();
+      return;
+    }
+    this.starting = false;
     this.prepared = prepared;
-    this.gate.end();
     host.begin(setup);
   }
 

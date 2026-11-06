@@ -1,6 +1,6 @@
 /**
  * Builds the page and GPU resources of one match, and takes them all down again. Getting the view ready
- * can take a moment and happens first, behind the loading screen; the HUD, the keyboard listeners, the
+ * can take a moment and happens first, with the canvas left to whichever screen has it; the canvas, HUD, the keyboard listeners, the
  * gamepad reader and, against the AI, the on-screen keys open only when the match really starts, so no
  * input is taken early. Hotseat has no on-screen keys, as they would suit only one of the two players
  * (ruling R22). The pause button sits under the timer in both modes.
@@ -39,7 +39,7 @@ function openSession(
   host: RendererHost,
   matchView: MatchView,
 ): LiveSession {
-  host.reveal();
+  host.showForMatch(hudRoot, matchView.exposure());
   const keyboard = new KeyboardInput();
   keyboard.attach(window);
   const isAi = setup.mode === 'ai';
@@ -108,13 +108,9 @@ export async function prepareMatch(
     isTouch: () => touchMode().isTouch(),
     rules: setup.rules ?? null,
   });
-  host.showForMatch(hudRoot, matchView.exposure());
   await host.whenGpuSettled();
   return {
     open: () => openSession(setup, hudRoot, onPause, host, matchView),
-    dispose: () => {
-      matchView.dispose();
-      host.withdraw();
-    },
+    dispose: () => matchView.dispose(),
   };
 }

@@ -109,114 +109,119 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('AudioManager prepared ahead', () => {
-  it('builds the context once, ahead of the first key, and stays silent until then', () => {
-    const fake = fakeContext();
-    let built = 0;
-    const manager = new AudioManager(() => {
-      built += 1;
-      return fake.ctx as unknown as AudioContext;
-    });
-    manager.prepareAhead();
-    manager.prepareAhead();
-    expect(built).toBe(1);
-    expect(manager.state()).toBeNull();
-    manager.startMusic('menu');
-    expect(vi.getTimerCount()).toBe(0);
-    manager.unlock();
-    expect(built).toBe(1);
-    expect(manager.state()).not.toBeNull();
-    expect(vi.getTimerCount()).toBe(1);
-  });
-
-  it('takes the volumes set while waiting', () => {
-    const fake = fakeContext();
-    const manager = new AudioManager(() => fake.ctx as unknown as AudioContext);
-    manager.prepareAhead();
-    manager.setVolumes({ masterVolume: 100, musicVolume: 0, sfxVolume: 100 });
-    manager.unlock();
-    expect(fake.gains[MUSIC_GAIN]?.gain.value).toBe(0);
-  });
-
-  it('still builds on the first key if preparing failed', () => {
-    const fake = fakeContext();
-    let tries = 0;
-    const manager = new AudioManager(() => {
-      tries += 1;
-      if (tries === 1) throw new DOMException('no device yet', 'NotSupportedError');
-      return fake.ctx as unknown as AudioContext;
-    });
-    manager.prepareAhead();
-    manager.unlock();
-    expect(manager.state()).not.toBeNull();
-  });
-});
-
-describe('AudioManager first press', () => {
-  /** A stand-in for the page, which only keeps listeners. */
+describe('AudioManager first gesture', () => {
+  /** A stand-in for the page that keeps listeners by event name. */
   function fakeTarget() {
-    const listeners = new Set<() => void>();
+    const listeners = new Map<string, Set<() => void>>();
     return {
       target: {
-        addEventListener: (_name: string, handler: () => void) => listeners.add(handler),
-        removeEventListener: (_name: string, handler: () => void) => listeners.delete(handler),
+        addEventListener: (name: string, handler: () => void) => {
+          const set = listeners.get(name) ?? new Set();
+          set.add(handler);
+          listeners.set(name, set);
+        },
+        removeEventListener: (name: string, handler: () => void) => {
+          listeners.get(name)?.delete(handler);
+        },
       } as unknown as Window,
-      press: () => {
-        for (const handler of [...listeners]) handler();
+      fire: (name: string) => {
+        for (const handler of [...(listeners.get(name) ?? [])]) handler();
       },
-      count: () => listeners.size,
     };
   }
 
-  it('hands the opening to defer, so the press itself does not wait', () => {
+  /** A manager that logs what its context is asked to do, in order. */
+  function loggedRig() {
     const fake = fakeContext();
-    let built = 0;
-    let open: () => void = () => undefined;
+    const log: string[] = [];
+    const resume = fake.ctx.resume;
+    fake.ctx.resume = () => {
+      log.push('resume');
+      return resume();
+    };
+    const createGain = fake.ctx.createGain;
+    fake.ctx.createGain = () => {
+      log.push('gain');
+      return createGain();
+    };
     const manager = new AudioManager(() => {
-      built += 1;
+      log.push('create');
       return fake.ctx as unknown as AudioContext;
     });
-    const page = fakeTarget();
-    manager.unlockOnFirstGesture(page.target, (later) => {
-      open = later;
-    });
-    page.press();
-    page.press();
-    expect(built).toBe(0);
-    open();
-    expect(built).toBe(1);
-    expect(manager.state()).not.toBeNull();
-  });
+    return { fake, log, manager };
+  }
 
-  it('wakes at once when a context was prepared ahead', () => {
-    const fake = fakeContext();
-    const manager = new AudioManager(() => fake.ctx as unknown as AudioContext);
-    const page = fakeTarget();
-    manager.prepareAhead();
-    manager.unlockOnFirstGesture(page.target, () => {
-      throw new RangeError('must not defer');
-    });
-    page.press();
-    expect(manager.state()).not.toBeNull();
-  });
+  it.each(['keydown', 'pointerdown', 'touchend'])(
+    'creates and resumes in the same call stack as a %s, with the graph left for idle',
+    (eventName) => {
+      const { log, manager } = loggedRig();
+      const page = fakeTarget();
+      let finish: () => void = () => undefined;
+      manager.unlockOnFirstGesture(page.target, (later) => {
+        finish = later;
+      });
+      page.fire(eventName);
+      expect(log).toEqual(['create', 'resume']);
+      expect(manager.state()).not.toBeNull();
+      finish();
+      expect(log).toContain('gain');
+    },
+  );
 
-  it('opens for a waiting press when a match starts, and only then', () => {
-    const fake = fakeContext();
-    const manager = new AudioManager(() => fake.ctx as unknown as AudioContext);
-    manager.openIfGestured();
-    expect(manager.state()).toBeNull();
+  it('creates once over several gestures, and resumes on each until it runs', () => {
+    const { fake, log, manager } = loggedRig();
     const page = fakeTarget();
     manager.unlockOnFirstGesture(page.target, () => undefined);
-    page.press();
-    manager.openIfGestured();
-    expect(manager.state()).not.toBeNull();
+    fake.state.running = 'suspended';
+    page.fire('pointerdown');
+    page.fire('touchend');
+    expect(log.filter((entry) => entry === 'create')).toHaveLength(1);
+    expect(log.filter((entry) => entry === 'resume')).toHaveLength(2);
+    fake.state.running = 'running';
+    page.fire('keydown');
+    const resumes = log.filter((entry) => entry === 'resume').length;
+    page.fire('keydown');
+    expect(log.filter((entry) => entry === 'resume')).toHaveLength(resumes);
   });
 
-  it('passes on an unexpected error while preparing', () => {
-    const manager = new AudioManager(() => {
-      throw new RangeError('a bug');
+  it('starts a silent sound on the gesture and no music until the graph is built', () => {
+    const { manager } = loggedRig();
+    const page = fakeTarget();
+    let finish: () => void = () => undefined;
+    manager.startMusic('menu');
+    manager.unlockOnFirstGesture(page.target, (later) => {
+      finish = later;
     });
-    expect(() => manager.prepareAhead()).toThrow(RangeError);
+    page.fire('keydown');
+    expect(vi.getTimerCount()).toBe(0);
+    finish();
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('takes the volumes set before the graph was built', () => {
+    const { fake, manager } = loggedRig();
+    const page = fakeTarget();
+    let finish: () => void = () => undefined;
+    manager.unlockOnFirstGesture(page.target, (later) => {
+      finish = later;
+    });
+    page.fire('keydown');
+    manager.setVolumes({ masterVolume: 100, musicVolume: 0, sfxVolume: 100 });
+    finish();
+    expect(fake.gains[MUSIC_GAIN]?.gain.value).toBe(0);
+  });
+
+  it('goes silent and stops trying when the context cannot be made', () => {
+    let tries = 0;
+    const manager = new AudioManager(() => {
+      tries += 1;
+      throw new DOMException('no device', 'NotSupportedError');
+    });
+    const page = fakeTarget();
+    manager.unlockOnFirstGesture(page.target, () => undefined);
+    page.fire('keydown');
+    page.fire('keydown');
+    expect(tries).toBe(1);
   });
 });
 

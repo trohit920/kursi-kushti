@@ -89,3 +89,22 @@
 .context-notice.over-menu button {
   pointer-events: auto;
 }
+
+.podium-cue {
+  position: absolute;
+  z-index: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: #ffbe2e;
+  animation: loading-bounce 520ms ease-in-out infinite alternate;
+  pointer-events: none;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .podium-cue {
+    animation: none;
+  }
+}

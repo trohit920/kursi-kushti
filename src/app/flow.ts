@@ -147,7 +147,10 @@ export class AppFlow {
       beforePrepare: () => this.background.matchStarting(),
       begin: (setup) => this.beginMatch(setup),
       failed: (error) => this.startFailed(error),
-      showOverlay: (screen) => this.router.show(screen),
+      showOverlay: (screen) => {
+        this.stage.release();
+        this.router.show(screen);
+      },
       hideOverlay: () => this.router.clear(),
     });
     document.addEventListener('visibilitychange', () => this.pause.onVisibility(document.hidden));
@@ -210,7 +213,12 @@ export class AppFlow {
 
   /** Shows the title. */
   private showTitle(): void {
-    this.showPlain(titleScreen(() => this.showMenu()));
+    this.showPlain(
+      titleScreen(() => {
+        this.background.playerLeftTitle();
+        this.showMenu();
+      }),
+    );
   }
 
   /** Shows the main menu. */
@@ -429,18 +437,18 @@ export class AppFlow {
     return setup.difficulty === null ? '' : DIFFICULTY_NAMES[setup.difficulty];
   }
 
-  /** Takes down the menus and gets a match ready; it begins when it can draw at once. */
+  /** Gets a match ready with this screen still up; it begins when it can draw at once. */
   private startMatch(setup: MatchSetup): void {
-    this.router.clear();
-    this.stage.release();
+    if (this.starter.isStarting()) return;
     this.pause.reset();
     this.starter.start(setup);
   }
 
   /** The match is ready: the game runs from the next frame. */
   private beginMatch(setup: MatchSetup): void {
+    this.router.clear();
+    this.stage.release();
     try {
-      this.audio.openIfGestured();
       this.game.start(setup);
       this.playTrack('match');
       if (document.hidden || runtimeIfLoaded()?.contextIsLost() === true) {

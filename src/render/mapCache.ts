@@ -4,7 +4,7 @@
  */
 
 import type { ArenaId } from '../core/matchTypes';
-import { type MapRequest, mapsForArena } from './arenaMaps';
+import { type MapRequest, mapsForArena, WEAVE_SIZE } from './arenaMaps';
 import { paintMaps } from './mapPainter';
 import type { MapKind, SurfaceMaps } from './proceduralMaps';
 
@@ -33,6 +33,11 @@ function paintAhead({ kind, size }: MapRequest): Promise<void> {
 /** Paints all an arena needs at a tier's texture size; resolves when it is ready. */
 export async function paintArenaMaps(arena: ArenaId, textureSize: number): Promise<void> {
   await Promise.all(mapsForArena(arena, textureSize).map(paintAhead));
+}
+
+/** Paints the cloth weave every figure wears, which even a menu stage needs. */
+export function paintWeave(): Promise<void> {
+  return paintAhead({ kind: 'weave', size: WEAVE_SIZE });
 }
 
 /** A map's bytes if they have been painted. */
