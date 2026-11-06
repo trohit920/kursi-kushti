@@ -4,7 +4,7 @@ import { FIGHTERS, getFighterDef, UnknownFighterError } from '../../src/core/dat
 import { createMatch, stepMatch } from '../../src/core/match';
 import { gainSuper } from '../../src/core/meters';
 import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
-import { run, skipIntro } from './helpers';
+import { ROSTER_IDS, run, skipIntro } from './helpers';
 
 const SEED = 42;
 const IDLE: [InputFrame, InputFrame] = [NO_INPUT, NO_INPUT];
@@ -35,8 +35,8 @@ function afterPunchHit(): MatchState {
 }
 
 describe('fighter data', () => {
-  it('knows both first fighters and rejects unknown ids', () => {
-    expect(Object.keys(FIGHTERS).sort()).toEqual(['bhashan', 'dashboard']);
+  it('knows the roster and rejects unknown ids', () => {
+    expect(Object.keys(FIGHTERS)).toHaveLength(ROSTER_IDS.length);
     expect(getFighterDef('bhashan').id).toBe('bhashan');
     expect(() => getFighterDef('nobody')).toThrow(UnknownFighterError);
   });

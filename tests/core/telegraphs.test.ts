@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARENA_WIDTH,
+  MAX_HEALTH,
   PERFECT_BLOCK_WINDOW_TICKS,
   ROUND_END_TICKS,
   SPECIAL_MAX,
@@ -25,7 +26,7 @@ const RIGHT: InputFrame = { ...NO_INPUT, right: true };
 const ATTACKER_X = 500;
 const IN_ZONE_X = 800;
 const NEAR_X = 580;
-const FIGHT_HEALTH = 1000;
+const FIGHT_HEALTH = MAX_HEALTH;
 const MAX_TICKS = 200;
 const JUMP_LEAD = 14;
 

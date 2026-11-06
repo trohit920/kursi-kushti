@@ -15,17 +15,18 @@ import {
   PARRY_REPRESS_LOCKOUT_TICKS,
   PERFECT_BLOCK_WINDOW_TICKS,
   PERFECT_STUN_TICKS,
-  PERFECT_SUPER_BONUS,
+  RETAKE_WINDOW_TICKS,
   SUPER_MAX,
 } from './constants';
+import { getFighterDef } from './data/fighters';
 import { inflictDamage } from './passives';
 import type { FighterDef, FighterState, Hit, InputFrame, MatchState, MoveDef } from './types';
 
 /** How an incoming hit is received by its defender. */
 export type DefenseOutcome = 'hit' | 'block' | 'perfect' | 'guardBreak';
 
-/** parryHeldTicks stops counting one past the perfect window; nothing needs a longer hold. */
-const PARRY_HELD_CAP = PERFECT_BLOCK_WINDOW_TICKS + 1;
+/** parryHeldTicks stops counting one past the widest perfect window of any fighter. */
+const PARRY_HELD_CAP = Math.max(PERFECT_BLOCK_WINDOW_TICKS, RETAKE_WINDOW_TICKS) + 1;
 
 /** True while the defender is guarding: holding block or recovering from a blocked hit. */
 function isGuarding(fighter: FighterState): boolean {
@@ -48,7 +49,7 @@ function releaseParry(fighter: FighterState): void {
 }
 
 /** Sets the parry timing for a block that is starting or continuing this tick. */
-function advanceParryTiming(fighter: FighterState, freshPress: boolean): void {
+function advanceParryTiming(fighter: FighterState, freshPress: boolean, windowTicks: number): void {
   if (freshPress) {
     const earned = fighter.parryLockoutTicks === 0;
     fighter.parryHeldTicks = earned ? 0 : PARRY_HELD_CAP;
@@ -58,7 +59,7 @@ function advanceParryTiming(fighter: FighterState, freshPress: boolean): void {
   } else {
     fighter.parryHeldTicks = PARRY_HELD_CAP;
   }
-  fighter.perfectWindow = fighter.parryHeldTicks <= PERFECT_BLOCK_WINDOW_TICKS;
+  fighter.perfectWindow = fighter.parryHeldTicks <= windowTicks;
 }
 
 /**
@@ -79,7 +80,11 @@ export function updateParry(fighter: FighterState, input: InputFrame): void {
     fighter.perfectWindow = false;
     return;
   }
-  advanceParryTiming(fighter, !fighter.previousInput.parry);
+  advanceParryTiming(
+    fighter,
+    !fighter.previousInput.parry,
+    getFighterDef(fighter.id).perfectWindowTicks,
+  );
   if (fighter.action !== 'blockstun') {
     fighter.action = 'block';
     fighter.actionTicks = 0;
@@ -90,15 +95,18 @@ export function updateParry(fighter: FighterState, input: InputFrame): void {
 /**
  * Decides how a hit lands: a perfect block beats everything, a guard-break move breaks any other
  * guard, a plain move is blocked, and an unguarded defender is simply hit. Facing is not checked.
- * The defender's static definition is accepted so passive abilities can adjust this later.
+ * The defender's static definition sets how old a parry can be and still be perfect (Retake's
+ * window is wider than the default).
  */
 export function resolveDefense(
   attackMove: MoveDef,
   defender: FighterState,
-  _def: FighterDef,
+  def: FighterDef,
 ): DefenseOutcome {
   if (!isGuarding(defender)) return 'hit';
-  if (defender.action === 'block' && defender.perfectWindow) return 'perfect';
+  if (defender.action === 'block' && defender.parryHeldTicks <= def.perfectWindowTicks) {
+    return 'perfect';
+  }
   return attackMove.guardBreak ? 'guardBreak' : 'block';
 }
 
@@ -107,7 +115,7 @@ export function applyBlock(state: MatchState, hit: Hit): void {
   const attacker = state.fighters[hit.attacker];
   const defender = state.fighters[hit.defender];
   const chip = Math.trunc(hit.damage / CHIP_DIVISOR);
-  inflictDamage(state, hit, chip);
+  inflictDamage(state, hit, chip, true);
   defender.action = 'blockstun';
   defender.actionTicks = hit.move.blockstun;
   defender.knockbackX = attacker.facing * Math.trunc(hit.move.knockback / BLOCK_KNOCKBACK_DIVISOR);
@@ -131,7 +139,8 @@ export function applyPerfectBlock(state: MatchState, hit: Hit): void {
   attacker.actionTicks = PERFECT_STUN_TICKS;
   state.fighters[hit.defender].parryLockoutTicks = 0;
   clearChain(attacker);
-  defender.super = Math.min(SUPER_MAX, defender.super + PERFECT_SUPER_BONUS);
+  const bonus = getFighterDef(defender.id).perfectSuperBonus;
+  defender.super = Math.min(SUPER_MAX, defender.super + bonus);
   state.events.push({ type: 'perfectBlock', defender: hit.defender });
 }
 

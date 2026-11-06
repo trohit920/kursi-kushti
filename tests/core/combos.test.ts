@@ -10,7 +10,7 @@ import {
   type MatchState,
   NO_INPUT,
 } from '../../src/core/types';
-import { run, skipIntro } from './helpers';
+import { ROSTER_IDS, run, skipIntro } from './helpers';
 
 const SEED = 42;
 const IDLE: [InputFrame, InputFrame] = [NO_INPUT, NO_INPUT];
@@ -27,7 +27,6 @@ const KICK_MAX_GAP = 169;
 const HALF_WIDTH = 40;
 const ARENA_RIGHT = 1600;
 const FINISHER_HITSTUN = 30;
-const FINISHER_DAMAGE = 110;
 const PUNCH_FIRST_RECOVERY_FRAME = 8;
 const PUNCH_HIT_TICK = 6;
 const PUNCH_TICKS_TO_RECOVERY = 8;
@@ -87,11 +86,10 @@ function inOpenSpace(gap: number, side: 'left' | 'right'): Placement {
 }
 
 describe('finisher data', () => {
-  it.each(['bhashan', 'dashboard'])('defines %s finishers with the specified values', (id) => {
+  it.each(ROSTER_IDS)('defines %s finishers with the specified values', (id) => {
     for (const combo of getFighterDef(id).combos) {
       expect(getMove(combo.finisherMoveId)).toMatchObject({
         kind: 'finisher',
-        damage: FINISHER_DAMAGE,
         hitstun: FINISHER_HITSTUN,
         blockstun: 20,
         knockback: 18,
@@ -102,6 +100,7 @@ describe('finisher data', () => {
         reach: 140,
       });
       expect(combo.finisherMoveId.startsWith(`${id}_`)).toBe(true);
+      expect(getMove(combo.finisherMoveId).damage).toBeGreaterThan(getMove('kick').damage);
     }
   });
 });
@@ -209,12 +208,12 @@ function gapsUpTo(maxGap: number): number[] {
   return [...gaps, maxGap];
 }
 
-const SIGNATURES: [string, AttackButton[], string][] = [
-  ['bhashan', ['punch', 'punch', 'kick'], 'bhashan_finisher_a'],
-  ['bhashan', ['kick', 'punch', 'kick'], 'bhashan_finisher_b'],
-  ['dashboard', ['punch', 'kick', 'kick'], 'dashboard_finisher_a'],
-  ['dashboard', ['kick', 'kick', 'punch'], 'dashboard_finisher_b'],
-];
+/** Every fighter's two signature sequences with the finisher each one must land. */
+const SIGNATURES: [string, AttackButton[], string][] = ROSTER_IDS.flatMap((id) =>
+  getFighterDef(id).combos.map(
+    (combo) => [id, [...combo.sequence], combo.finisherMoveId] as [string, AttackButton[], string],
+  ),
+);
 
 describe('signature combos in real physics', () => {
   describe.each(SIGNATURES)('%s %j', (fighterId, buttons, finisherId) => {

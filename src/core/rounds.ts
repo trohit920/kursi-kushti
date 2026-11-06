@@ -51,12 +51,18 @@ export function createFighter(id: string, x: number, facing: 1 | -1): FighterSta
   };
 }
 
+/** Gives a fresh round fighter the state that outlasts a round: the super meter and a spent Family Seat. */
+function carryOver(fresh: FighterState, previous: FighterState): FighterState {
+  const passive = { ...fresh.passive, usedFamilySeat: previous.passive.usedFamilySeat };
+  return { ...fresh, super: previous.super, passive };
+}
+
 /** Resets both fighters to their start positions and full health; special restarts, super stays. */
 function resetFighters(state: MatchState): void {
   const [first, second] = state.fighters;
   state.fighters = [
-    { ...createFighter(first.id, START_X[0], 1), super: first.super },
-    { ...createFighter(second.id, START_X[1], -1), super: second.super },
+    carryOver(createFighter(first.id, START_X[0], 1), first),
+    carryOver(createFighter(second.id, START_X[1], -1), second),
   ];
 }
 

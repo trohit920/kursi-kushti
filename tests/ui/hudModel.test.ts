@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_HEALTH,
   ROLL_MAX_STACKS,
   ROUND_TICKS,
   SHIELD_HP,
@@ -19,13 +20,13 @@ function matchWith(change: (state: MatchState) => void): MatchState {
 
 describe('hudModel percentages', () => {
   it.each([
-    [1000, 100],
-    [500, 50],
-    [333, 33],
+    [MAX_HEALTH, 100],
+    [MAX_HEALTH / 2, 50],
+    [MAX_HEALTH / 3, 33],
     [1, 0],
     [0, 0],
     [-40, 0],
-    [1500, 100],
+    [MAX_HEALTH * 1.5, 100],
   ])('shows %i health as %i percent', (health, percent) => {
     const model = hudModel(
       matchWith((state) => {

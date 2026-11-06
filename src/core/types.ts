@@ -82,7 +82,7 @@ export interface SignatureCombo {
   finisherMoveId: string;
 }
 
-/** Every passive ability in the roster; Task 10 gives them behaviour. */
+/** Every passive ability in the roster. */
 export type PassiveId =
   | 'onARoll'
   | 'firewallPatch'
@@ -101,11 +101,11 @@ export interface PassiveState {
   shieldHp: number;
   /** Firewall Patch: ticks until a broken shield returns; 0 while not recharging. */
   shieldCooldown: number;
-  /** Ticks until the armour of a later passive is ready again. */
+  /** Thick Skin: ticks until the no-flinch armour is ready again; 0 when it is ready. */
   armorCooldown: number;
-  /** True once the one-use Family Seat save has been spent this round. */
+  /** True once the one-use Family Seat save has been spent; it stays spent for the whole match. */
   usedFamilySeat: boolean;
-  /** Ticks of slow left on the fighter. */
+  /** Red Tape: ticks of walking slow left on the fighter. */
   slowTicks: number;
 }
 
@@ -198,6 +198,10 @@ export interface FighterDef {
   walkSpeed: number;
   /** Special meter gained per fight tick. */
   specialRecharge: number;
+  /** A parry pressed at most this many ticks before impact is a perfect block. */
+  perfectWindowTicks: number;
+  /** Super meter earned by a perfect block. */
+  perfectSuperBonus: number;
   combos: [SignatureCombo, SignatureCombo];
   specialMoveId: string;
   superMoveId: string;

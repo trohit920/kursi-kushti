@@ -7,7 +7,7 @@ const SCRIPT_TICKS = 1500;
 const SCRIPT_STEP = 7;
 const HASH_MULTIPLIER = 31;
 const HASH_MODULUS = 4294967296;
-const GOLDEN_HASH = 'f7783241';
+const GOLDEN_HASH = 'f0a89ca1';
 
 /** Builds the scripted input for one fighter at a tick from fixed arithmetic, no randomness. */
 function scriptedInput(tick: number, salt: number): InputFrame {

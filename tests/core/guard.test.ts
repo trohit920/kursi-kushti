@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHIP_DIVISOR,
   GUARD_BROKEN_TICKS,
+  MAX_HEALTH,
   PARRY_REPRESS_LOCKOUT_TICKS,
   PERFECT_BLOCK_WINDOW_TICKS,
   PERFECT_STUN_TICKS,
@@ -34,7 +35,7 @@ const FAR_DEFENDER_X = 900;
 const KICK_PRESS_TICK = 12;
 const KICK_HIT_TICK = KICK_PRESS_TICK + KICK_MOVE.startup;
 const LONG_HOLD = 20;
-const FIGHT_HEALTH = 1000;
+const FIGHT_HEALTH = MAX_HEALTH;
 const HELD_FOREVER_TICKS = 600;
 const FINISHER_ID = 'bhashan_finisher_a';
 const FINISHER = getMove(FINISHER_ID);

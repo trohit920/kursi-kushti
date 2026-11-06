@@ -12,7 +12,7 @@ import {
   type MatchState,
   NO_INPUT,
 } from '../../src/core/types';
-import { skipIntro } from './helpers';
+import { ROSTER_IDS, skipIntro } from './helpers';
 
 const TICK_BUDGET = MAX_ROUNDS * (INTRO_TICKS + ROUND_TICKS + ROUND_END_TICKS);
 const COMBO_PM: DifficultyParams = {
@@ -55,9 +55,7 @@ function finishersLanded(id: string, seed: number): Set<string> {
 }
 
 describe('AI signature sequences', () => {
-  const cases = ['bhashan', 'dashboard'].flatMap((id) =>
-    [0, 1].map((index) => [id, index] as const),
-  );
+  const cases = ROSTER_IDS.flatMap((id) => [0, 1].map((index) => [id, index] as const));
 
   it.each(cases)('%s sequence %i lands its own finisher in some fixed seed', (id, index) => {
     const finisher = getFighterDef(id).combos[index]?.finisherMoveId ?? '';

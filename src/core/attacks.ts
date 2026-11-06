@@ -26,7 +26,7 @@ import {
   type DefenseOutcome,
   resolveDefense,
 } from './guard';
-import { inflictDamage, outgoingDamage, settleRollStacks } from './passives';
+import { inflictDamage, outgoingDamage, settleRedTape, settleRollStacks } from './passives';
 import { createTelegraph, findTelegraph, zoneContains } from './telegraphs';
 import type {
   AttackButton,
@@ -216,7 +216,7 @@ export function findHits(
         ? overlaps(source, fighters[defender], move)
         : zoneHits(telegraphs, attacker, move.id, fighters[defender]);
     if (landed) {
-      const damage = outgoingDamage(source, fighters[defender], move.damage);
+      const damage = outgoingDamage(source, fighters[defender], move.damage, attacker);
       hits.push({ attacker, defender, move, damage });
     }
   }
@@ -306,5 +306,9 @@ export function resolveHits(state: MatchState): void {
   settleRollStacks(
     state,
     hits.filter((_hit, index) => isUnblocked(outcomes[index] ?? 'hit')),
+  );
+  settleRedTape(
+    state,
+    hits.filter((_hit, index) => outcomes[index] !== 'perfect'),
   );
 }

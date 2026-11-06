@@ -24,3 +24,15 @@ export function run(state: MatchState, inputs: [InputFrame, InputFrame], n: numb
 export function skipIntro(state: MatchState): MatchState {
   return run(state, [NO_INPUT, NO_INPUT], INTRO_TICKS);
 }
+
+/** Ids of all 8 fighters, in roster order. */
+export const ROSTER_IDS: readonly string[] = [
+  'bhashan',
+  'dashboard',
+  'dumdaar',
+  'chhote',
+  'ilaka',
+  'filebabu',
+  'canteen',
+  'retake',
+];

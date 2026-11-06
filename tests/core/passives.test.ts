@@ -73,17 +73,17 @@ describe('pure passive functions', () => {
     [5, 50],
   ])('On a Roll with %i stacks turns 40 into %i', (stacks, expected) => {
     const defender = createFighter('dashboard', 1100, -1);
-    expect(outgoingDamage(orator(stacks), defender, 40)).toBe(expected);
+    expect(outgoingDamage(orator(stacks), defender, 40, 0)).toBe(expected);
   });
 
   it('truncates scaled damage to an integer', () => {
     const defender = createFighter('dashboard', 1100, -1);
-    expect(outgoingDamage(orator(1), defender, 33)).toBe(34);
+    expect(outgoingDamage(orator(1), defender, 33, 0)).toBe(34);
   });
 
   it('leaves damage alone for attackers without an offensive passive', () => {
     const attacker = createFighter('dashboard', 500, 1);
-    expect(outgoingDamage(attacker, orator(0), 40)).toBe(40);
+    expect(outgoingDamage(attacker, orator(0), 40, 0)).toBe(40);
   });
 
   it('breaks a full shield with 100 damage and lets 20 through', () => {

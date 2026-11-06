@@ -26,3 +26,8 @@
 - Rematch fix: the button is disabled and unfocused for 600 ms after the end panel shows, and the click handler checks the same guard.
 - Known limits: the Hud event-callout timers use real time, so they keep running while the game is paused (no pause exists until Task 19). Special and super meter bars show only the player 1 key glow; hotseat player 2 keys do not exist yet.
 - Next: Task 12 onward.
+
+## Task 12 checkpoint (full roster, balance)
+- Shipped: dumdaar, chhote, ilaka, filebabu, canteen, retake with all six passives (Thick Skin, Family Seat, Home Turf, Red Tape, Hostel Hustle, Retake), 24 new moves, balance and round-length tests (`tests/core/balance.test.ts`, harness in `tests/core/balanceHarness.ts`).
+- Retuned for ruling R19: `MAX_HEALTH` 1000 to 3000 (AI rounds were 11 s, now about 33 s); Strongman and Student Leader health are 90 percent of it; per-fighter finisher, special and super damage in `DAMAGE_TUNING` (`moves.ts`). Replay golden hash re-recorded.
+- Family Seat stays spent across rounds of a match (`rounds.ts` carry-over). `FighterDef` gained `perfectWindowTicks` and `perfectSuperBonus`. The select screen still offers only two fighters (Task 15).

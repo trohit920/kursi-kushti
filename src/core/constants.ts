@@ -30,8 +30,11 @@ export const JUMP_VELOCITY = 20;
 /** Downward acceleration in world units per tick squared. */
 export const GRAVITY = 1;
 
-/** Starting and maximum health of a fighter. */
-export const MAX_HEALTH = 1000;
+/**
+ * Starting and maximum health of a fighter. Raised from 1000 so that AI-versus-AI rounds last
+ * about 33 seconds of the 60 allowed; at 1000 the median round ended in 11 seconds.
+ */
+export const MAX_HEALTH = 3000;
 
 /** Ticks in a round of fighting (60 seconds). */
 export const ROUND_TICKS = 3600;
@@ -125,3 +128,48 @@ export const SHIELD_HP = 80;
 
 /** Firewall Patch: ticks from the moment the shield breaks until it returns full. */
 export const SHIELD_COOLDOWN_TICKS = 600;
+
+/** Thick Skin: percent of incoming damage ignored. */
+export const THICK_SKIN_REDUCTION_PCT = 15;
+
+/** Thick Skin: ticks until the no-flinch armour is ready again after it absorbs a hit. */
+export const ARMOR_COOLDOWN_TICKS = 360;
+
+/** Thick Skin: walking speed in world units per tick (slower than the default). */
+export const THICK_SKIN_WALK_SPEED = 5;
+
+/**
+ * Thick Skin: maximum health as a percent of MAX_HEALTH. The no-flinch armour is worth about twenty
+ * win-rate points in AI self-play, so the Strongman gives some health back to stay inside the balance band.
+ */
+export const THICK_SKIN_HEALTH_PCT = 90;
+
+/** Family Seat: health a fighter wakes up with after surviving a lethal hit. */
+export const FAMILY_SEAT_HEALTH = 150;
+
+/** Home Turf: extra outgoing damage while standing on the home half, in percent of base damage. */
+export const HOME_TURF_BONUS_PCT = 20;
+
+/** Home Turf: x that splits the arena into a left half (below it) and a right half (at or above). */
+export const ARENA_MIDDLE_X = ARENA_WIDTH / 2;
+
+/** Red Tape: percent of walking speed a slowed fighter loses. */
+export const RED_TAPE_SLOW_PCT = 33;
+
+/** Red Tape: ticks the slow lasts after a connected hit. */
+export const RED_TAPE_SLOW_TICKS = 120;
+
+/** Hostel Hustle: special meter gained per fight tick. */
+export const HOSTEL_SPECIAL_RECHARGE = 3;
+
+/** Hostel Hustle: walking speed in world units per tick. */
+export const HOSTEL_WALK_SPEED = 7;
+
+/** Hostel Hustle: maximum health as a percent of MAX_HEALTH. */
+export const HOSTEL_HEALTH_PCT = 90;
+
+/** Retake: perfect-block window in ticks (the default is PERFECT_BLOCK_WINDOW_TICKS). */
+export const RETAKE_WINDOW_TICKS = 14;
+
+/** Retake: super meter earned for a perfect block (the default is PERFECT_SUPER_BONUS). */
+export const RETAKE_SUPER_BONUS = 200;
