@@ -25,6 +25,17 @@ const block: GameEvent = {
 };
 
 describe('fxPlanFor', () => {
+  it('bursts and flashes a fighter through a table, at the table', () => {
+    const plan = fxPlanFor({ type: 'tableBreak', fighter: 1, x: 300, z: 200, damage: 100 });
+    expect(plan?.anchor).toEqual({ world: { x: 300, y: 50, z: 200 } });
+    expect(plan?.flashDefender).toBe(1);
+    expect(plan?.particles).toBeGreaterThan(10);
+  });
+
+  it('has nothing to add for a count tick', () => {
+    expect(fxPlanFor({ type: 'countTick', fighter: 0, seconds: 3 })).toBeNull();
+  });
+
   it('gives sparks and no ring for a hit, more for a harder hit', () => {
     const light = fxPlanFor(hit(40));
     const heavy = fxPlanFor(hit(300));

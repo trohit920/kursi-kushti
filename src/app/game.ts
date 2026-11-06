@@ -10,6 +10,7 @@ import { advanceClock, type ClockState, createClock } from '../core/clock';
 import { MS_PER_SECOND } from '../core/constants';
 import { createMatch, stepMatch } from '../core/match';
 import type { ArenaId } from '../core/matchTypes';
+import type { RulesKind } from '../core/modes/modeTypes';
 import type { CarriedFighter, FighterDef, GameEvent, InputFrame, MatchState } from '../core/types';
 import { framesFromHeld, KEY_LAYOUTS } from '../input/keyboard';
 
@@ -34,6 +35,8 @@ export interface MatchSetup {
   playerStart?: CarriedFighter | null;
   /** Shown instead of the round number before a single-fall fight, such as "FIGHT 2 OF 5". */
   introLabel?: string | null;
+  /** Which rules it runs under; absent means classic. */
+  rules?: RulesKind | null;
 }
 
 /** What the game needs from the 3D view. */
@@ -219,6 +222,7 @@ export class Game {
         defs: setup.defs,
         maxRounds: setup.maxRounds ?? null,
         playerStart: setup.playerStart ?? null,
+        rules: setup.rules ?? null,
       }),
       memory: setup.mode === 'ai' ? createAiMemory(setup.seed + AI_SEED_OFFSET) : null,
       clock: createClock(),

@@ -36,6 +36,12 @@ const SPECIAL_RING_SIZE = 1.4;
 const SUPER_PARTICLES = 14;
 const SUPER_RING_SIZE = 2.2;
 const NO_SHAKE = 0;
+const TABLE_COLOR = 0xc08a4e;
+const TABLE_PARTICLES = 20;
+const TABLE_SHAKE = 0.16;
+const TABLE_RING_SIZE = 1.6;
+/** Height of a breaking table's burst, in world units. */
+const TABLE_BURST_Y = 50;
 
 /** Where an effect appears: a world point, or on a fighter wherever it stands. */
 export type FxAnchor = { world: { x: number; y: number; z: number } } | { fighter: 0 | 1 };
@@ -113,6 +119,15 @@ export function fxPlanFor(event: GameEvent): FxPlan | null {
         ring: null,
         shake: KO_SHAKE,
         flashDefender: null,
+      };
+    case 'tableBreak':
+      return {
+        anchor: { world: { x: event.x, y: TABLE_BURST_Y, z: event.z } },
+        particles: TABLE_PARTICLES,
+        color: TABLE_COLOR,
+        ring: { color: TABLE_COLOR, size: TABLE_RING_SIZE },
+        shake: TABLE_SHAKE,
+        flashDefender: event.fighter,
       };
     case 'specialStart':
       return startPlan(event.fighter, SPECIAL_COLOR, SPECIAL_PARTICLES, SPECIAL_RING_SIZE);

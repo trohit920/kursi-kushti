@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { DifficultyId } from '../../src/core/ai/difficulty';
 import {
+  awardMatch,
   awardRun,
   type BeatenOpponent,
   defaultSave,
   LOSS_APPROVAL,
+  type MatchResult,
   type RunResult,
   runApproval,
   WIN_APPROVAL,
@@ -76,5 +78,44 @@ describe('awardRun', () => {
     expect(won.leaderboard).toHaveLength(1);
     expect(won.leaderboard[0]).toMatchObject({ fighterId: 'mody', difficulty: 'mla' });
     expect(awardRun(defaultSave(), { ...RALLY, beaten: beaten(4) }).leaderboard).toEqual([]);
+  });
+});
+
+describe('match type rewards', () => {
+  const win: MatchResult = {
+    mode: 'ai',
+    playerFighterId: 'mody',
+    opponentFighterId: 'kejri',
+    difficulty: 'panchayat',
+    playerWon: true,
+    isDraw: false,
+    healthPct: 50,
+    roundsWon: 1,
+  };
+
+  it('pays the classic amount with no rules named or on classic rules', () => {
+    const plain = WIN_APPROVAL.panchayat;
+    expect(awardMatch(defaultSave(), win).approval).toBe(plain);
+    expect(awardMatch(defaultSave(), { ...win, rules: 'classic' }).approval).toBe(plain);
+  });
+
+  it.each([
+    ['lastman', 75],
+    ['nomans', 60],
+    ['tlc', 60],
+  ] as const)('pays a %s win on Panchayat %i', (rules, amount) => {
+    expect(awardMatch(defaultSave(), { ...win, rules }).approval).toBe(amount);
+  });
+
+  it('pays the same consolation for a loss or draw in any mode', () => {
+    const loss = { ...win, playerWon: false, rules: 'lastman' as const };
+    expect(awardMatch(defaultSave(), loss).approval).toBe(LOSS_APPROVAL);
+    const draw = { ...win, playerWon: false, isDraw: true, rules: 'nomans' as const };
+    expect(awardMatch(defaultSave(), draw).approval).toBe(LOSS_APPROVAL);
+  });
+
+  it('pays nothing in hotseat', () => {
+    const hotseat = { ...win, mode: 'hotseat' as const, difficulty: null, rules: 'tlc' as const };
+    expect(awardMatch(defaultSave(), hotseat).approval).toBe(0);
   });
 });

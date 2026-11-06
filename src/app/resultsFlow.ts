@@ -4,6 +4,7 @@
  * the loser flat. A match quit from the pause menu never comes here, so it earns nothing.
  */
 
+import { isNoManStanding } from '../core/modes/noMans';
 import type { RunResult } from '../core/progression';
 import type { FighterDef, MatchState } from '../core/types';
 import type { PortraitStage } from '../render/portrait';
@@ -75,7 +76,8 @@ export class ResultsFlow {
     const { before, after } = this.keeper.awardMatch(result);
     this.game.stop();
     const names = [setup.defs[0].name, setup.defs[1].name] as const;
-    const model = resultsModel({ before, after, result, state, names });
+    const noManStanding = isNoManStanding(state);
+    const model = resultsModel({ before, after, result, state, names, noManStanding });
     const screen = resultsScreen(model, this.keeper.storageAvailable, {
       rematch: () => this.host.startMatch({ ...setup, seed: randomSeed() }),
       changeFighter: () => this.host.showSelect(setup.mode),

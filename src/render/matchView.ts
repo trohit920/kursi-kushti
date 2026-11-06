@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { SHIELD_HP } from '../core/constants';
 import type { ArenaId } from '../core/matchTypes';
+import { LASTMAN_RISE_TICKS } from '../core/modes/lastMan';
 import type { FighterState, FighterVisual, GameEvent, MatchPhase, MatchState } from '../core/types';
 import {
   type AnimationContext,
@@ -15,6 +16,7 @@ import {
   blendFrames,
   motionContext,
   motionFrame,
+  riseKoAge,
 } from './animations';
 import { type Arena, createArena } from './arena';
 import {
@@ -30,6 +32,7 @@ import {
   stepCamera,
 } from './cameraFraming';
 import { Fx, type ShakeOffset } from './fx';
+import { ModeView } from './modeView';
 import { fighterAtRest } from './poses';
 import { createRig, type FighterRig } from './rig';
 import { TelegraphView } from './telegraphView';
@@ -114,6 +117,10 @@ function roarOf(event: GameEvent): number {
       return ROAR_SUPER;
     case 'ko':
       return ROAR_KO;
+    case 'tableBreak':
+      return ROAR_BIG_HIT;
+    case 'fighterRise':
+      return ROAR_PERFECT;
     default:
       return 0;
   }
@@ -225,6 +232,7 @@ export class MatchView {
   private safe: SafeFrame = safeFrameFor(1, 1, false);
   private readonly fx: Fx;
   private readonly telegraphs: TelegraphView;
+  private readonly modeView: ModeView;
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
 
   constructor(
@@ -255,6 +263,8 @@ export class MatchView {
       reduceMotion,
     });
     this.telegraphs = new TelegraphView(this.scene, reduceMotion);
+    const hands = [this.slots[0].rig.rightHand, this.slots[1].rig.rightHand] as const;
+    this.modeView = new ModeView(this.scene, hands, reduceMotion);
     this.resize();
     window.addEventListener('resize', this.onResize);
   }
@@ -274,6 +284,10 @@ export class MatchView {
     const previous = this.previous ?? state;
     for (const side of FIGHTER_SIDES) this.syncFighter(side, previous, state, alpha, elapsedTicks);
     this.telegraphs.sync(state.telegraphs, state.tick + alpha);
+    this.modeView.sync(state.rules, state.tick + alpha, [
+      this.slots[0].frame?.cue != null,
+      this.slots[1].frame?.cue != null,
+    ]);
     this.arena.update(Math.max(0, elapsedTicks), this.reducedMotion.matches);
     this.syncCamera(state, elapsedTicks);
     this.fx.update(Math.max(0, elapsedTicks), this.camera.quaternion);
@@ -303,6 +317,7 @@ export class MatchView {
   /** Releases all GPU resources and listeners. */
   dispose(): void {
     window.removeEventListener('resize', this.onResize);
+    this.modeView.dispose();
     for (const slot of this.slots) {
       slot.rig.dispose();
       disposeTree(slot.shadow);
@@ -350,8 +365,8 @@ export class MatchView {
     const before = fighterAtRest(previous.fighters[side], previous.phase);
     const after = fighterAtRest(state.fighters[side], state.phase);
     const position = interpolatePosition(before, after, alpha);
-    const ages = this.agesFor(slot, after, state.phase, elapsedTicks);
     const reduced = this.reducedMotion.matches;
+    const ages = this.risingAges(state, side, this.agesFor(slot, after, state.phase, elapsedTicks));
     const target = motionFrame(
       blendFrames(
         animationFor(before, state.defs[side], previous.tick, ages),
@@ -429,6 +444,15 @@ export class MatchView {
     return motionContext(showing, this.reducedMotion.matches);
   }
 
+  /** Plays the flop backward for a Last Man Standing fighter getting up; holds still under reduced motion. */
+  private risingAges(state: MatchState, side: 0 | 1, ages: AnimationContext): AnimationContext {
+    const { rules } = state;
+    if (rules.kind !== 'lastman' || this.reducedMotion.matches) return ages;
+    const { riseTicks } = rules.sides[side];
+    if (riseTicks === 0) return ages;
+    return { ...ages, koAge: riseKoAge(riseTicks, LASTMAN_RISE_TICKS) };
+  }
+
   /** Eases the camera toward the framing of the fighters and live zones, then holds them in it. */
   private syncCamera(state: MatchState, elapsedTicks: number): void {
     const { wanted, held } = this;
@@ -444,6 +468,7 @@ export class MatchView {
       wanted.addZone(telegraph);
       if (state.tick >= telegraph.activeTick) held.addZone(telegraph);
     }
+    this.modeView.frame(state.rules, wanted, state.fighters);
     const { aspect } = this.camera;
     const target = frameCamera(wanted, aspect, this.safe);
     if (this.pose === null) {

@@ -331,6 +331,11 @@ function koTrack(fighter: FighterState, poseSet: string): readonly PoseKey[] {
   return built;
 }
 
+/** Age on the KO track that shows a fighter getting up: the flop played backward over the rise. */
+export function riseKoAge(riseTicksLeft: number, riseTicks: number): number {
+  return (KO_FALL_TICKS * Math.max(0, riseTicksLeft)) / riseTicks;
+}
+
 /** Draws a fighter who is down: the flop while the age runs, flat and still after it. */
 function koFrame(
   fighter: FighterState,

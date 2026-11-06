@@ -3,6 +3,8 @@
  * play it. Plain data plus one rule, so the menu, the flow and the renderer read the same table.
  */
 
+import type { RulesKind } from './modes/modeTypes';
+
 /** Every match type, in id form. */
 export type MatchTypeId = 'classic' | 'rally' | 'lastman' | 'nomans' | 'tlc' | 'tournament';
 
@@ -66,21 +68,21 @@ export const MATCH_TYPES: Readonly<Record<MatchTypeId, MatchTypeDef>> = {
     name: 'Last Man Standing',
     rule: 'No clock. Stay down for ten and lose your seat.',
     arena: 'countingHall',
-    playable: false,
+    playable: true,
     hotseat: true,
   },
   nomans: {
     name: 'No Man Standing',
     rule: 'One fall. The floor shrinks like a budget.',
     arena: 'monsoonStage',
-    playable: false,
+    playable: true,
     hotseat: true,
   },
   tlc: {
     name: 'TLC',
     rule: 'Tables, ladders, chairs. Standard session procedure.',
     arena: 'assemblyHall',
-    playable: false,
+    playable: true,
     hotseat: true,
   },
   tournament: {
@@ -97,4 +99,9 @@ export function matchTypeBlock(id: MatchTypeId, mode: MatchMode): MatchTypeBlock
   const type = MATCH_TYPES[id];
   if (!type.playable) return 'comingSoon';
   return mode === 'hotseat' && !type.hotseat ? 'onePlayerOnly' : null;
+}
+
+/** The rules a match type runs its fights under; runs of fights are classic fights. */
+export function rulesOfMatchType(id: MatchTypeId): RulesKind {
+  return id === 'lastman' || id === 'nomans' || id === 'tlc' ? id : 'classic';
 }

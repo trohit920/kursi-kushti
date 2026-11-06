@@ -129,6 +129,29 @@ export function runScoreLine(kind: 'rally' | 'tournament', beaten: number): stri
     : `${beaten} of ${BRACKET_ROUNDS} matches won.`;
 }
 
+/** The title of a double KO in No Man Standing. */
+export const NO_MAN_STANDING_TITLE = 'No man standing';
+
+/** Status line of a fighter outside the safe floor. */
+export const OUTSIDE_LINE = 'Outside the line!';
+
+/** Names of the items a fighter can carry. */
+export const ITEM_LABELS = { chair: 'Chair', ladder: 'Ladder' } as const;
+
+/** Over a count: the call to get up, and the fall that cannot be beaten. */
+export const COUNT_MASH_LABEL = 'MASH!';
+export const COUNT_FINAL_LABEL = 'FINAL COUNT';
+
+/** Status line of how many falls a fighter has taken. */
+export function fallsLine(falls: number, limit: number): string {
+  return `Falls ${Math.min(falls, limit)} of ${limit}`;
+}
+
+/** The line across the top before the floor shrinks. */
+export function shrinkBanner(seconds: number): string {
+  return `Floor shrinks in ${seconds}`;
+}
+
 /** Pause menu words. */
 export const PAUSE_HEADING = 'Paused';
 export const PAUSE_NOTE = 'Quitting a match earns no Approval.';

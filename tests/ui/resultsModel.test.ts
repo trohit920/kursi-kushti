@@ -135,3 +135,14 @@ describe('runResultsModel', () => {
     expect(model.newUnlocks).toEqual(['Gavel Saheb']);
   });
 });
+
+describe('the No Man Standing draw', () => {
+  it('takes its own title, in place of a plain draw', () => {
+    const state = matchWith({ phase: 'matchEnd', isDraw: true, winner: null });
+    const save = defaultSave();
+    const result = resultWith({ playerWon: false, isDraw: true, roundsWon: 0 });
+    const input = { before: save, after: save, result, state, names: NAMES };
+    expect(resultsModel(input).headline).toBe("It's a draw!");
+    expect(resultsModel({ ...input, noManStanding: true }).headline).toBe('No man standing');
+  });
+});

@@ -9,7 +9,7 @@ import type { TrackId } from '../audio/music';
 import { sfxForEvent } from '../audio/sfxMap';
 import type { DifficultyId } from '../core/ai/difficulty';
 import { type CustomFighterSpec, newCustomId, resolveFighterDef } from '../core/customFighter';
-import { type ArenaId, MATCH_TYPES, type MatchTypeId } from '../core/matchTypes';
+import { type ArenaId, MATCH_TYPES, type MatchTypeId, rulesOfMatchType } from '../core/matchTypes';
 import type { Options, SaveData } from '../core/progression';
 import type { FighterDef, GameEvent } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
@@ -300,7 +300,7 @@ export class AppFlow {
 
   /** The rival column of a run of fights, where the player picks only their own; null otherwise. */
   private soloPick(): { name: string; line: string } | null {
-    if (this.matchType === 'classic') return null;
+    if (this.matchType !== 'rally' && this.matchType !== 'tournament') return null;
     const name = this.matchType === 'rally' ? RUMBLE_RIVAL_NAME : TOURNAMENT_RIVAL_NAME;
     return { name, line: MATCH_TYPES[this.matchType].rule };
   }
@@ -322,7 +322,14 @@ export class AppFlow {
       return;
     }
     const setup = this.setupFrom(state, difficulty);
-    this.showPreMatch(setup, null, () => this.showSelect(setup.mode));
+    this.showPreMatch(setup, this.ruleBanner(), () => this.showSelect(setup.mode));
+  }
+
+  /** The heading before a mode's fight: its name and its rule; classic needs none. */
+  private ruleBanner(): FightBanner | null {
+    if (rulesOfMatchType(this.matchType) === 'classic') return null;
+    const { name, rule } = MATCH_TYPES[this.matchType];
+    return { title: name, note: rule };
   }
 
   /** The slot the first cursor starts on: a fighter just saved, the last pick, or a random owned one. */
@@ -386,6 +393,7 @@ export class AppFlow {
   private setupFrom(state: SelectState, difficulty: DifficultyId | null): MatchSetup {
     this.lastFirstCursor = state.cursors[0];
     const fighterIds = resolveFighters(state, randomSeed());
+    const rules = rulesOfMatchType(this.matchType);
     return {
       mode: state.mode,
       fighterIds,
@@ -393,6 +401,8 @@ export class AppFlow {
       difficulty,
       seed: randomSeed(),
       arena: MATCH_TYPES[this.matchType].arena,
+      rules,
+      introLabel: rules === 'classic' ? null : MATCH_TYPES[this.matchType].name,
     };
   }
 

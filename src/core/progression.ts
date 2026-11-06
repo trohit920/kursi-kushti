@@ -6,6 +6,7 @@
 import { DIFFICULTIES, type DifficultyId } from './ai/difficulty';
 import { CUSTOM_ID_PATTERN, type CustomFighterSpec, sanitizeCustomList } from './customFighter';
 import { FIGHTERS } from './data/fighters';
+import type { RulesKind } from './modes/modeTypes';
 
 export const SAVE_VERSION = 3;
 /** Oldest save version that still upgrades; its unknown fighter ids are dropped and it holds no custom fighters. */
@@ -51,6 +52,15 @@ export const UNLOCK_COSTS: Readonly<Record<string, number>> = {
   anna: 500,
 };
 
+/** Extra approval for winning under each set of rules, in percent; Last Man is the longest fight. */
+const RULES_BONUS_PCT: Readonly<Record<RulesKind, number>> = {
+  classic: 0,
+  lastman: 50,
+  nomans: 20,
+  tlc: 20,
+};
+const WHOLE_PCT = 100;
+
 /** A rumble rival pays a win on its tier divided by this. */
 const RUMBLE_RIVAL_DIVISOR = 2;
 /** The tournament champion's bonus, in wins on the picked tier; a rumble's win bonus is one. */
@@ -92,6 +102,8 @@ export interface MatchResult {
   isDraw: boolean;
   healthPct: number;
   roundsWon: number;
+  /** The rules it was fought under; absent means classic. */
+  rules?: RulesKind;
 }
 
 /** A rival beaten in a run of fights, and the tier it happened on. */
@@ -246,7 +258,9 @@ export function parseSave(raw: string | null): SaveData {
 function approvalFor(result: MatchResult): number {
   if (result.mode === 'hotseat' || result.difficulty === null) return 0;
   const won = result.playerWon && !result.isDraw;
-  return won ? WIN_APPROVAL[result.difficulty] : LOSS_APPROVAL;
+  if (!won) return LOSS_APPROVAL;
+  const bonusPct = RULES_BONUS_PCT[result.rules ?? 'classic'];
+  return Math.trunc((WIN_APPROVAL[result.difficulty] * (WHOLE_PCT + bonusPct)) / WHOLE_PCT);
 }
 
 function isAiWin(result: MatchResult): boolean {

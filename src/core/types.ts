@@ -3,6 +3,8 @@
  * Everything here is JSON-serialisable; later tasks extend these shapes with more fields.
  */
 
+import type { FloorItemKind, HeldItemKind, MatchRules } from './modes/modeTypes';
+
 /** One tick of controller state for one fighter. */
 export interface InputFrame {
   left: boolean;
@@ -416,6 +418,14 @@ export type GameEvent =
   | { type: 'specialStart'; fighter: 0 | 1 }
   | { type: 'superStart'; fighter: 0 | 1 }
   | { type: 'passive'; player: 0 | 1; passive: PassiveId }
+  | { type: 'fighterRise'; fighter: 0 | 1; health: number }
+  | { type: 'countTick'; fighter: 0 | 1; seconds: number }
+  | { type: 'floorWarning'; step: number }
+  | { type: 'floorShrink'; step: number }
+  | { type: 'itemSpawn'; item: FloorItemKind; x: number; z: number }
+  | { type: 'itemPickup'; fighter: 0 | 1; item: HeldItemKind }
+  | { type: 'itemSpent'; fighter: 0 | 1; item: HeldItemKind }
+  | { type: 'tableBreak'; fighter: 0 | 1; x: number; z: number; damage: number }
   | ({ type: 'telegraph' } & Telegraph);
 
 /** High-level stage of a match. */
@@ -433,6 +443,8 @@ export interface CarriedFighter {
 export interface MatchState {
   /** Rounds this match is limited to; absent means the normal MAX_ROUNDS. */
   maxRounds?: number;
+  /** Which rules this match runs under, with whatever state they keep. */
+  rules: MatchRules;
   tick: number;
   seed: number;
   rngState: number;

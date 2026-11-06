@@ -6,7 +6,7 @@
 import { getFighterDef } from '../core/data/fighters';
 import type { MatchResult, RunResult, SaveData } from '../core/progression';
 import type { MatchState } from '../core/types';
-import { RESULT_QUIPS, RUN_HEADLINES, runScoreLine } from './copy';
+import { NO_MAN_STANDING_TITLE, RESULT_QUIPS, RUN_HEADLINES, runScoreLine } from './copy';
 
 /** Winning margin in rounds that counts as a sweep. */
 const SWEEP_MARGIN = 2;
@@ -18,6 +18,8 @@ export interface ResultsInput {
   result: MatchResult;
   state: Pick<MatchState, 'winner' | 'isDraw' | 'roundWins'>;
   names: readonly [string, string];
+  /** True for the double KO of No Man Standing, whose draw has a title of its own. */
+  noManStanding?: boolean;
 }
 
 /** What the results screen shows. */
@@ -87,7 +89,7 @@ export function runResultsModel(
 export function resultsModel(input: ResultsInput): ResultsModel {
   const { before, after, result, state, names } = input;
   return {
-    headline: matchResultText(state, names),
+    headline: input.noManStanding === true ? NO_MAN_STANDING_TITLE : matchResultText(state, names),
     quip: quipFor(input),
     rounds: [state.roundWins[0], state.roundWins[1]],
     scoreLine: `${state.roundWins[0]} - ${state.roundWins[1]}`,

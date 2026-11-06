@@ -176,7 +176,7 @@ function announceTrigger(
  */
 export function inflictDamage(
   state: MatchState,
-  hit: Hit,
+  hit: Pick<Hit, 'attacker' | 'defender'>,
   damage: number,
   isChip = false,
 ): boolean {

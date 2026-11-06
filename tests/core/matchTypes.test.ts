@@ -4,6 +4,7 @@ import {
   MATCH_TYPE_ORDER,
   MATCH_TYPES,
   matchTypeBlock,
+  rulesOfMatchType,
 } from '../../src/core/matchTypes';
 import { BANNED_WORDS, WORD_PATTERN } from './contentWords';
 
@@ -43,10 +44,21 @@ describe('MATCH_TYPES', () => {
   });
 });
 
+describe('rulesOfMatchType', () => {
+  it('gives each mode its own rules and every other type classic rules', () => {
+    expect(rulesOfMatchType('lastman')).toBe('lastman');
+    expect(rulesOfMatchType('nomans')).toBe('nomans');
+    expect(rulesOfMatchType('tlc')).toBe('tlc');
+    for (const id of ['classic', 'rally', 'tournament'] as const) {
+      expect(rulesOfMatchType(id)).toBe('classic');
+    }
+  });
+});
+
 describe('matchTypeBlock', () => {
-  it.each(['lastman', 'nomans', 'tlc'] as const)('%s is coming soon in both modes', (id) => {
-    expect(matchTypeBlock(id, 'ai')).toBe('comingSoon');
-    expect(matchTypeBlock(id, 'hotseat')).toBe('comingSoon');
+  it.each(['lastman', 'nomans', 'tlc'] as const)('%s opens in both modes', (id) => {
+    expect(matchTypeBlock(id, 'ai')).toBeNull();
+    expect(matchTypeBlock(id, 'hotseat')).toBeNull();
   });
 
   it('opens Classic in both modes and the two runs to one player only', () => {

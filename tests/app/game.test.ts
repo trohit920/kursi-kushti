@@ -218,6 +218,21 @@ describe('Game match end', () => {
     expect(ended[0]?.setup).toEqual(AI_SETUP);
   });
 
+  it.each(['lastman', 'nomans', 'tlc'] as const)(
+    'reports a %s match that ends by play exactly once',
+    (rules) => {
+      const { game, ended } = recordingGame();
+      game.stop();
+      game.start({ ...AI_SETUP, rules });
+      const state = game.getState();
+      game.debugReplaceState({ ...state, phase: 'fight', roundTicksLeft: 2 });
+      for (let i = 0; i < 400; i++) game.advance(ONE_STEP_MS);
+      expect(ended).toHaveLength(1);
+      expect(ended[0]?.state.phase).toBe('matchEnd');
+      expect(ended[0]?.setup.rules).toBe(rules);
+    },
+  );
+
   it('reports the next match after a restart', () => {
     const { game, ended } = recordingGame();
     game.debugReplaceState({ ...game.getState(), phase: 'matchEnd' });

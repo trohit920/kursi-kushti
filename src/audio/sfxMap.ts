@@ -56,6 +56,20 @@ export function sfxForEvent(event: GameEvent): SfxId | null {
       return 'warning';
     case 'ko':
       return 'ko';
+    case 'fighterRise':
+      return 'perfectBlock';
+    case 'countTick':
+    case 'itemSpawn':
+      return 'blip';
+    case 'floorWarning':
+      return 'warning';
+    case 'floorShrink':
+      return 'guardBreak';
+    case 'itemPickup':
+    case 'itemSpent':
+      return 'block';
+    case 'tableBreak':
+      return 'hitHeavy';
     // Silent on purpose: the telegraph and hit sounds already cover specials, and the rest is UI.
     case 'roundStart':
     case 'roundEnd':

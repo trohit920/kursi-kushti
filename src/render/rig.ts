@@ -83,6 +83,8 @@ const SHIELD_TURN_RATE = 0.01;
 /** A renderable fighter whose joints follow a pose. */
 export interface FighterRig {
   root: THREE.Group;
+  /** The joint at the right fist; whatever is added here follows the arm and bends nothing. */
+  rightHand: THREE.Group;
   /** Applies a whole frame: joints, squash and stretch, cape, stack and props. */
   applyFrame(frame: AnimationFrame, clockTicks: number): void;
   /** Lights the whole body by a strength in 0..1, to show a hit landing. */
@@ -405,6 +407,7 @@ export function createRig(visual: FighterVisual): FighterRig {
 
   return {
     root,
+    rightHand: rightArm.hand,
     applyFrame(frame: AnimationFrame, clockTicks: number): void {
       applyPose(frame.pose);
       const width = 1 / Math.sqrt(frame.squash);

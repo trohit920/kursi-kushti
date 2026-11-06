@@ -1,10 +1,11 @@
 /**
- * Turns the events of a simulation step into HUD callouts: move names, PERFECT!, GUARD BREAK! and
- * combo counts. It is pure; the Hud decides how and where the text appears.
+ * Turns the events of a simulation step into HUD callouts: move names, PERFECT!, GUARD BREAK!, combo
+ * counts and the moments of the match modes. It is pure; the Hud decides how and where the text appears.
  */
 
 import { getMove } from '../core/data/moves';
 import type { GameEvent, MatchState } from '../core/types';
+import { ITEM_LABELS } from './copy';
 
 /** Fewest landed hits in a row that earns a combo callout. */
 export const COMBO_CALLOUT_MIN_HITS = 3;
@@ -26,7 +27,7 @@ function moveName(state: MatchState, side: 0 | 1, slot: 'special' | 'super'): st
 }
 
 /** The callout one event produces, or null when it produces none. */
-function calloutFor(event: GameEvent, state: MatchState): EventCallout | null {
+export function eventCalloutFor(event: GameEvent, state: MatchState): EventCallout | null {
   switch (event.type) {
     case 'specialStart':
       return { kind: 'move', side: event.fighter, text: moveName(state, event.fighter, 'special') };
@@ -41,6 +42,22 @@ function calloutFor(event: GameEvent, state: MatchState): EventCallout | null {
       if (event.blocked || hits < COMBO_CALLOUT_MIN_HITS) return null;
       return { kind: 'combo', side: event.attacker, text: `${hits} HIT COMBO` };
     }
+    case 'itemPickup':
+      return {
+        kind: 'reaction',
+        side: event.fighter,
+        text: `${ITEM_LABELS[event.item].toUpperCase()}!`,
+      };
+    case 'itemSpent':
+      return {
+        kind: 'reaction',
+        side: event.fighter,
+        text: `${ITEM_LABELS[event.item].toUpperCase()} BROKE!`,
+      };
+    case 'tableBreak':
+      return { kind: 'reaction', side: event.fighter, text: 'THROUGH THE TABLE!' };
+    case 'fighterRise':
+      return { kind: 'reaction', side: event.fighter, text: 'BACK UP!' };
     default:
       return null;
   }
@@ -50,7 +67,7 @@ function calloutFor(event: GameEvent, state: MatchState): EventCallout | null {
 export function calloutsForEvents(events: readonly GameEvent[], state: MatchState): EventCallout[] {
   const callouts: EventCallout[] = [];
   for (const event of events) {
-    const callout = calloutFor(event, state);
+    const callout = eventCalloutFor(event, state);
     if (callout !== null) callouts.push(callout);
   }
   return callouts;

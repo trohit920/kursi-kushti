@@ -61,6 +61,12 @@ export const MAX_HEALTH = 3000;
 /** Ticks in a round of fighting (60 seconds). */
 export const ROUND_TICKS = 3600;
 
+/**
+ * Hard limit of a fight with no clock (five minutes): when it runs out the fight is decided by health
+ * share, so a mode can never hang. Players see no timer; a real fight should end well before this.
+ */
+export const MODE_TICK_LIMIT = 18000;
+
 /** Ticks of the intro before each round, during which inputs are ignored. */
 export const INTRO_TICKS = 120;
 

@@ -15,10 +15,25 @@ import {
   tryStartZoneMove,
 } from './attacks';
 import { resetStaleCombos, tickChainWindow } from './combos';
-import { ROUND_TICKS, START_X } from './constants';
+import { MAX_ROUNDS_SINGLE_FALL, MODE_TICK_LIMIT, ROUND_TICKS, START_X } from './constants';
 import { getFighterDef } from './data/fighters';
 import { updateParry } from './guard';
 import { rechargedSpecial } from './meters';
+import {
+  countRisePresses,
+  createLastManRules,
+  settleLastMan,
+  stepDownedFighter,
+} from './modes/lastMan';
+import type { MatchRules, RulesKind } from './modes/modeTypes';
+import { createNoMansRules, stepNoMans } from './modes/noMans';
+import {
+  breakTables,
+  createTlcRules,
+  itemHitAdjust,
+  stepTlcFloor,
+  wearHeldItems,
+} from './modes/tlc';
 import { advancePassive } from './passives';
 import {
   applyJumpInput,
@@ -54,6 +69,15 @@ export interface MatchConfig {
   maxRounds?: number | null;
   /** What side 0 brings from the fight before; absent or null means fresh. */
   playerStart?: CarriedFighter | null;
+  /** Which rules to run; absent or null means classic. */
+  rules?: RulesKind | null;
+}
+
+/** The starting state of a set of rules. */
+function createRules(kind: RulesKind): MatchRules {
+  if (kind === 'lastman') return createLastManRules();
+  if (kind === 'nomans') return createNoMansRules();
+  return kind === 'tlc' ? createTlcRules() : { kind };
 }
 
 /** The definitions a config asks for: the ones it carries, else the roster's for its ids. */
@@ -65,15 +89,19 @@ function resolveDefs(config: MatchConfig): [FighterDef, FighterDef] {
 export function createMatch(config: MatchConfig): MatchState {
   const defs = resolveDefs(config);
   const first = createFighter(defs[0], START_X[0], 1);
+  const rules = createRules(config.rules ?? 'classic');
+  const isClassic = rules.kind === 'classic';
+  const maxRounds = isClassic ? config.maxRounds : MAX_ROUNDS_SINGLE_FALL;
   return {
-    ...(config.maxRounds == null ? {} : { maxRounds: config.maxRounds }),
+    ...(maxRounds == null ? {} : { maxRounds }),
+    rules,
     tick: 0,
     seed: config.seed,
     rngState: config.seed >>> 0,
     phase: 'intro',
     phaseTicks: 0,
     round: 1,
-    roundTicksLeft: ROUND_TICKS,
+    roundTicksLeft: isClassic ? ROUND_TICKS : MODE_TICK_LIMIT,
     roundWins: [0, 0],
     winner: null,
     isDraw: false,
@@ -138,19 +166,37 @@ function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame, foe: Flo
   fighter.previousInput = { ...input };
 }
 
-/** Runs one fight tick: movement, attacks, separation, hits, then the round-end check. */
+/** One fighter's tick: a fighter on the floor only slides and lands. */
+function stepSeat(state: MatchState, side: 0 | 1, input: InputFrame, foe: FloorPoint): void {
+  const fighter = state.fighters[side];
+  if (fighter.action === 'ko') stepDownedFighter(fighter, input);
+  else stepFighter(state, side, input, foe);
+}
+
+/**
+ * Runs one fight tick: movement, attacks, separation, the mode's floor, hits, then the round-end check.
+ * A fighter is on the floor mid-fight only in Last Man Standing; nobody collides with one until it is up.
+ */
 function stepFight(state: MatchState, inputs: [InputFrame, InputFrame]): void {
   const [first, second] = state.fighters;
   const firstAt: FloorPoint = { x: first.x, z: first.z };
   const secondAt: FloorPoint = { x: second.x, z: second.z };
-  stepFighter(state, 0, inputs[0] ?? NO_INPUT, secondAt);
-  stepFighter(state, 1, inputs[1] ?? NO_INPUT, firstAt);
-  separateFighters(state.fighters);
+  const firstInput = inputs[0] ?? NO_INPUT;
+  const secondInput = inputs[1] ?? NO_INPUT;
+  if (state.rules.kind === 'lastman') countRisePresses(state, [firstInput, secondInput]);
+  stepSeat(state, 0, firstInput, secondAt);
+  stepSeat(state, 1, secondInput, firstAt);
+  if (first.action !== 'ko' && second.action !== 'ko') separateFighters(state.fighters);
   updateLockOn(state.fighters);
   resetStaleCombos(state.fighters);
-  resolveHits(state);
+  stepNoMans(state);
+  stepTlcFloor(state);
+  const hits = resolveHits(state, itemHitAdjust(state));
+  wearHeldItems(state, hits);
+  breakTables(state);
   pruneTelegraphs(state);
-  checkRoundEnd(state);
+  if (state.rules.kind === 'lastman') settleLastMan(state);
+  else checkRoundEnd(state);
 }
 
 /** Advances one tick according to the phase. Input state is never mutated. */

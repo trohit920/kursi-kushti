@@ -99,13 +99,14 @@ export function aimAt(fighter: FighterState, target: FloorPoint): void {
   if (aim.x !== 0) fighter.facing = aim.x > 0 ? 1 : -1;
 }
 
-/** True when lock-on holds: during an attack and in any stun, a fighter keeps its direction. */
+/** True when lock-on holds: during an attack, in any stun and on the floor, a fighter keeps its direction. */
 function holdsDirection(fighter: FighterState): boolean {
   return (
     fighter.attack !== null ||
     fighter.action === 'hitstun' ||
     fighter.action === 'blockstun' ||
-    fighter.action === 'guardBroken'
+    fighter.action === 'guardBroken' ||
+    fighter.action === 'ko'
   );
 }
 

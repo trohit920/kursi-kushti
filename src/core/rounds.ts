@@ -117,7 +117,7 @@ function applyKnockouts(state: MatchState): boolean {
 }
 
 /** Picks the round winner by health share of maxHealth (integer cross-multiplication). */
-function winnerByHealth(state: MatchState): Side | null {
+export function winnerByHealth(state: MatchState): Side | null {
   const [first, second] = state.fighters;
   const firstScore = first.health * second.maxHealth;
   const secondScore = second.health * first.maxHealth;
@@ -134,7 +134,7 @@ function winnerByKnockout(state: MatchState): Side | null {
 }
 
 /** Records the round result, awards the point and moves to the round-end phase. */
-function endRound(state: MatchState, winner: Side | null): void {
+export function endRound(state: MatchState, winner: Side | null): void {
   if (winner !== null) state.roundWins[winner] += 1;
   state.phase = 'roundEnd';
   state.phaseTicks = 0;

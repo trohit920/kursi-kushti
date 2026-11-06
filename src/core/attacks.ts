@@ -17,6 +17,7 @@ import {
   HITBOX_BOTTOM,
   HITBOX_TOP,
   MIDPOINT_DIVISOR,
+  PERCENT_SCALE,
   SPECIAL_MAX,
   SUPER_MAX,
 } from './constants';
@@ -43,6 +44,17 @@ import type {
   MoveDef,
   Telegraph,
 } from './types';
+
+/** What a mode changes about hits this tick, per attacking seat; classic changes nothing. */
+export interface HitAdjust {
+  /** Extra floor reach of a melee hit, in world units. */
+  reachBonus: readonly [number, number];
+  /** Extra damage, in percent. */
+  damageBonusPct: readonly [number, number];
+}
+
+/** Hits exactly as the moves define them. */
+export const NO_HIT_ADJUST: HitAdjust = { reachBonus: [0, 0], damageBonusPct: [0, 0] };
 
 /** True when the fighter is free to walk, jump or start an attack. */
 export function canAct(fighter: FighterState): boolean {
@@ -244,6 +256,7 @@ function overlaps(
   defender: FighterState,
   move: MoveDef,
   attack: ActiveAttack,
+  reachBonus: number,
 ): boolean {
   const vertical =
     attacker.y + HITBOX_BOTTOM < defender.y + FIGHTER_HEIGHT &&
@@ -255,10 +268,15 @@ function overlaps(
     dirX: attack.dirX,
     dirZ: attack.dirZ,
     near: 0,
-    far: move.reach,
+    far: move.reach + reachBonus,
     halfDepth: HIT_HALF_DEPTH,
   };
   return boxHitsCircle(box, defender.x, defender.z, FIGHTER_HALF_WIDTH);
+}
+
+/** Damage with a bonus share added, in whole numbers. */
+function withDamageBonus(damage: number, bonusPct: number): number {
+  return Math.trunc((damage * (PERCENT_SCALE + bonusPct)) / PERCENT_SCALE);
 }
 
 /** True when a zone move's fixed warning covers the defender; the attacker's body is irrelevant. */
@@ -272,25 +290,30 @@ function zoneHits(
   return telegraph !== undefined && zoneContains(telegraph, defender);
 }
 
-/** Finds every hit this tick from the current, not yet resolved, state. */
+/**
+ * Finds every hit this tick from the current, not yet resolved, state. A fighter on the floor, which
+ * happens only in a mode with a count, cannot be hit.
+ */
 export function findHits(
   fighters: [FighterState, FighterState],
   telegraphs: readonly Telegraph[],
   defs: readonly [FighterDef, FighterDef],
+  adjust: HitAdjust = NO_HIT_ADJUST,
 ): Hit[] {
   const hits: Hit[] = [];
   for (const attacker of [0, 1] as const) {
     const defender = attacker === 0 ? 1 : 0;
     const source = fighters[attacker];
-    if (!isLive(source) || source.attack === null) continue;
+    if (!isLive(source) || source.attack === null || fighters[defender].action === 'ko') continue;
     const move = getMove(source.attack.moveId);
     const landed =
       move.zone === null
-        ? overlaps(source, fighters[defender], move, source.attack)
+        ? overlaps(source, fighters[defender], move, source.attack, adjust.reachBonus[attacker])
         : zoneHits(telegraphs, attacker, move.id, fighters[defender]);
     if (landed) {
       const passive = defs[attacker].passive;
-      const damage = outgoingDamage(source, fighters[defender], move.damage, attacker, passive);
+      const base = outgoingDamage(source, fighters[defender], move.damage, attacker, passive);
+      const damage = withDamageBonus(base, adjust.damageBonusPct[attacker]);
       const { dirX, dirZ } = source.attack;
       hits.push({ attacker, defender, move, dirX, dirZ, damage });
     }
@@ -358,9 +381,12 @@ function isUnblocked(outcome: DefenseOutcome): boolean {
   return outcome === 'hit' || outcome === 'guardBreak';
 }
 
-/** Resolves all hits of the tick; every hit and its defense outcome is decided before any is applied. */
-export function resolveHits(state: MatchState): void {
-  const hits = findHits(state.fighters, state.telegraphs, state.defs);
+/**
+ * Resolves all hits of the tick; every hit and its defense outcome is decided before any is applied.
+ * Returns the hits, blocked or not, so a mode can count them.
+ */
+export function resolveHits(state: MatchState, adjust: HitAdjust = NO_HIT_ADJUST): readonly Hit[] {
+  const hits = findHits(state.fighters, state.telegraphs, state.defs, adjust);
   const outcomes = hits.map((hit) =>
     resolveDefense(hit.move, state.fighters[hit.defender], state.defs[hit.defender]),
   );
@@ -383,4 +409,5 @@ export function resolveHits(state: MatchState): void {
     state,
     hits.filter((_hit, index) => outcomes[index] !== 'perfect'),
   );
+  return hits;
 }

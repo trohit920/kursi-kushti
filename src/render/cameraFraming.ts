@@ -58,7 +58,9 @@ const MAX_ZONES = 3;
 /** A box clipped by the four walls of a rectangle has at most eight corners. */
 const POINTS_PER_ZONE = 8;
 const FIGHTERS = 2;
-const MAX_POINTS = FIGHTERS * POINTS_PER_FIGHTER + MAX_ZONES * POINTS_PER_ZONE;
+/** Floor points a match mode can ask to keep in view: four items, or the safe floor's corners. */
+const FLOOR_POINTS = 4;
+const MAX_POINTS = FIGHTERS * POINTS_PER_FIGHTER + MAX_ZONES * POINTS_PER_ZONE + FLOOR_POINTS;
 const HALF = 0.5;
 const HALF_TURN_DEGREES = 180;
 const DIRECTION_LENGTH = 1000;
@@ -248,7 +250,7 @@ export class FrameSubjects {
   }
 
   /** Adds one scene point, ignoring any past the buffer's end. */
-  private addPoint(x: number, y: number, z: number): void {
+  addPoint(x: number, y: number, z: number): void {
     if (this.count >= MAX_POINTS) return;
     const start = this.count * COORDS_PER_POINT;
     this.coords[start] = x;

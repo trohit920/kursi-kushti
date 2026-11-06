@@ -30,6 +30,11 @@ describe('buildMatchResult', () => {
     expect(result.difficulty).toBe('cm');
   });
 
+  it('carries the rules of the match into the result', () => {
+    expect(buildMatchResult(endedMatch(1500), AI_SETUP).rules).toBe('classic');
+    expect(buildMatchResult(endedMatch(1500), { ...AI_SETUP, rules: 'tlc' }).rules).toBe('tlc');
+  });
+
   it('takes rounds won from the player side', () => {
     expect(buildMatchResult(endedMatch(1500), AI_SETUP).roundsWon).toBe(2);
   });

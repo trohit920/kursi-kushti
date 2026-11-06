@@ -27,5 +27,6 @@ export function buildMatchResult(state: MatchState, setup: MatchSetup): MatchRes
     isDraw: state.isDraw,
     healthPct: healthPercent(player.health, player.maxHealth),
     roundsWon: state.roundWins[0],
+    rules: setup.rules ?? 'classic',
   };
 }

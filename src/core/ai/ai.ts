@@ -28,6 +28,7 @@ import {
   type Telegraph,
 } from '../types';
 import type { DifficultyParams } from './difficulty';
+import { heldReachBonus, hoverInput, keepOnFloor, mashInput, modeGoalInput } from './modeGoals';
 import {
   approachInput,
   centerInput,
@@ -99,8 +100,8 @@ function isThreatened(me: FighterState, foe: FighterState): boolean {
 }
 
 /** True when the foe is within punch reach on the floor, measured between the two centres. */
-function inPunchRange(me: FighterState, foe: FighterState): boolean {
-  const reach = getMove('punch').reach;
+function inPunchRange(me: FighterState, foe: FighterState, reachBonus: number): boolean {
+  const reach = getMove('punch').reach + reachBonus;
   return (foe.x - me.x) ** 2 + (foe.z - me.z) ** 2 <= reach * reach;
 }
 
@@ -152,8 +153,9 @@ function positioningPlan(
   strafing: boolean,
   sideRoll: number,
   holdsBack: boolean,
+  reachBonus: number,
 ): InputFrame | null {
-  if (!inPunchRange(me, foe)) {
+  if (!inPunchRange(me, foe, reachBonus)) {
     return strafing ? driftApproachInput(me, foe, sideRoll) : approachInput(me, foe);
   }
   if (strafing) return strafeInput(me, foe, sideRoll);
@@ -188,6 +190,8 @@ function replan(
   if (isThreatened(me, foe) && guardDraw.value < params.blockPct) {
     return { ...base, plan: { ...NO_INPUT, parry: true } };
   }
+  const goal = modeGoalInput(state, self, params, sideDraw.value);
+  if (goal !== null) return { ...base, plan: goal };
   if (memory.wallTicks >= WALL_PATIENCE_TICKS) return { ...base, plan: centerInput(me) };
   const strafing = strafeDraw.value < params.strafePct;
   const moving = positioningPlan(
@@ -196,6 +200,7 @@ function replan(
     strafing,
     sideDraw.value,
     attackDraw.value >= params.attackPct,
+    heldReachBonus(state, self),
   );
   if (moving !== null) return { ...base, plan: moving };
   if (comboDraw.value < params.comboPct) {
@@ -270,6 +275,13 @@ export function decideAi(
 ): AiDecision {
   if (state.phase !== 'fight')
     return { input: { ...NO_INPUT }, memory: { ...memory, wallTicks: 0 } };
+  const me = state.fighters[self];
+  if (me.action === 'ko') {
+    return { input: mashInput(state, params), memory: { ...memory, combo: null } };
+  }
+  const foe = state.fighters[otherSide(self)];
+  if (foe.action === 'ko')
+    return { input: hoverInput(me, foe), memory: { ...memory, combo: null } };
   const wallTicks = isAtWall(state.fighters[self]) ? memory.wallTicks + 1 : 0;
   const due = state.tick >= memory.nextDecisionTick;
   let next = due
@@ -280,5 +292,8 @@ export function decideAi(
   const dodge = reactionInput(state, next.reaction);
   if (dodge !== null) return { input: dodge, memory: next };
   const { plan, memory: advanced } = withCombo(state, self, next);
-  return { input: releaseHeldButtons(plan, previous), memory: advanced };
+  return {
+    input: keepOnFloor(state, self, params, releaseHeldButtons(plan, previous)),
+    memory: advanced,
+  };
 }

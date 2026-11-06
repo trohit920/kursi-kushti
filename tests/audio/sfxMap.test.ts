@@ -17,6 +17,20 @@ const BASE_HIT = {
 /** One sample of every GameEvent type; the Record key set makes a missing type a compile error. */
 const SAMPLES: Record<GameEvent['type'], { event: GameEvent; expected: SfxId | null }> = {
   roundStart: { event: { type: 'roundStart' }, expected: null },
+  fighterRise: {
+    event: { type: 'fighterRise', fighter: 0, health: 900 },
+    expected: 'perfectBlock',
+  },
+  countTick: { event: { type: 'countTick', fighter: 0, seconds: 9 }, expected: 'blip' },
+  floorWarning: { event: { type: 'floorWarning', step: 1 }, expected: 'warning' },
+  floorShrink: { event: { type: 'floorShrink', step: 1 }, expected: 'guardBreak' },
+  itemSpawn: { event: { type: 'itemSpawn', item: 'chair', x: 1, z: 2 }, expected: 'blip' },
+  itemPickup: { event: { type: 'itemPickup', fighter: 0, item: 'chair' }, expected: 'block' },
+  itemSpent: { event: { type: 'itemSpent', fighter: 0, item: 'chair' }, expected: 'block' },
+  tableBreak: {
+    event: { type: 'tableBreak', fighter: 1, x: 1, z: 2, damage: 100 },
+    expected: 'hitHeavy',
+  },
   ko: { event: { type: 'ko', fighter: 1 }, expected: 'ko' },
   roundEnd: { event: { type: 'roundEnd', winner: 0 }, expected: null },
   matchEnd: { event: { type: 'matchEnd', winner: 0 }, expected: null },

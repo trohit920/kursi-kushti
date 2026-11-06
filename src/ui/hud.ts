@@ -5,10 +5,12 @@
  * game time it is given, so a paused match holds every callout where it is.
  */
 
-import { ROUND_TICKS, ROUNDS_TO_WIN } from '../core/constants';
+import { MODE_TICK_LIMIT, ROUND_TICKS, ROUNDS_TO_WIN } from '../core/constants';
+import { isNoManStanding } from '../core/modes/noMans';
 import type { GameEvent, MatchState } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
 import { CalloutClock } from './calloutClock';
+import { COUNT_FINAL_LABEL, COUNT_MASH_LABEL, NO_MAN_STANDING_TITLE } from './copy';
 import { calloutsForEvents, type EventCallout } from './eventCallouts';
 import {
   type FighterHudModel,
@@ -18,6 +20,7 @@ import {
   timerSeconds,
 } from './hudModel';
 import { controlsHint } from './keyNames';
+import { type CountModel, modeHudModel } from './modeHud';
 
 export { healthFraction, timerSeconds };
 
@@ -33,16 +36,32 @@ const COMBO_CALLOUT_MS = 1300;
 const MAX_EVENT_CALLOUTS = 4;
 const PERCENT_SCALE = 100;
 
+/** Text of the callout when a Last Man Standing fight ends with someone still on the floor. */
+function countOutCallout(state: MatchState, knockedOut: number): string {
+  if (knockedOut === state.fighters.length) return 'DOUBLE COUNT OUT!';
+  const { rules } = state;
+  const downSide = state.fighters[0].action === 'ko' ? 0 : 1;
+  const stillCounting = rules.kind === 'lastman' && rules.sides[downSide].countTicks > 0;
+  return stillCounting ? 'FIRST UP!' : 'COUNT OUT!';
+}
+
+/** Text of the callout when a round has ended. */
+function roundEndCallout(state: MatchState): string {
+  const knockedOut = state.fighters.filter((fighter) => fighter.action === 'ko').length;
+  if (knockedOut === 0) return 'TIME!';
+  if (state.rules.kind === 'lastman') return countOutCallout(state, knockedOut);
+  if (isNoManStanding(state)) return NO_MAN_STANDING_TITLE.toUpperCase();
+  return knockedOut === state.fighters.length ? 'DOUBLE KO!' : 'KO!';
+}
+
 /** Text of the big centred callout for this state, or null for none. */
 export function calloutFor(state: MatchState, introLabel: string | null = null): string | null {
   if (state.phase === 'intro') return introLabel ?? `ROUND ${state.round}`;
   if (state.phase === 'fight') {
-    return state.roundTicksLeft > ROUND_TICKS - FIGHT_CALLOUT_TICKS ? 'FIGHT!' : null;
+    const startTicks = state.rules.kind === 'classic' ? ROUND_TICKS : MODE_TICK_LIMIT;
+    return state.roundTicksLeft > startTicks - FIGHT_CALLOUT_TICKS ? 'FIGHT!' : null;
   }
-  if (state.phase === 'matchEnd') return null;
-  const knockedOut = state.fighters.filter((fighter) => fighter.action === 'ko').length;
-  if (knockedOut === state.fighters.length) return 'DOUBLE KO!';
-  return knockedOut > 0 ? 'KO!' : 'TIME!';
+  return state.phase === 'matchEnd' ? null : roundEndCallout(state);
 }
 
 /** Creates an element with a class name and optional text. */
@@ -89,10 +108,12 @@ class FighterBar {
   private readonly special = new MeterBar('special', 'SPECIAL');
   private readonly superMeter = new MeterBar('super', 'SUPER');
   private readonly passive = element('span', 'passive');
+  private readonly modeLine = element('span', 'mode-line');
   private readonly pips: HTMLElement[] = [];
   private lastPct = -1;
   private lastWins = -1;
   private lastPassive = '';
+  private lastModeLine = '';
 
   constructor(name: string, side: 'left' | 'right') {
     this.node = element('section', `fighter-bar ${side}`);
@@ -110,7 +131,14 @@ class FighterBar {
     row.append(pipRow);
     const meters = element('div', 'meters');
     meters.append(this.special.node, this.superMeter.node);
-    this.node.append(track, row, meters, this.passive);
+    this.node.append(track, row, meters, this.passive, this.modeLine);
+  }
+
+  /** Shows the line a match mode has for this fighter. */
+  showModeLine(text: string): void {
+    if (text === this.lastModeLine) return;
+    this.lastModeLine = text;
+    this.modeLine.textContent = text;
   }
 
   /** Shows the fighter's health, meters, round wins and passive status. */
@@ -137,6 +165,45 @@ class FighterBar {
   }
 }
 
+/** The count over one downed fighter: seconds left, and how far the mash has got. */
+class CountPanel {
+  readonly node: HTMLElement;
+  private readonly number = element('div', 'count-number');
+  private readonly label = element('div', 'count-label');
+  private readonly fill = element('div', 'count-fill');
+  private readonly track = element('div', 'count-track');
+  private lastSeconds = -1;
+  private lastPct = -1;
+  private lastFinal: boolean | null = null;
+
+  constructor(side: 0 | 1) {
+    this.node = element('div', `count-panel side-${side}`);
+    this.track.append(this.fill);
+    this.node.append(this.number, this.label, this.track);
+    this.node.hidden = true;
+  }
+
+  /** Shows a count, or hides the panel when there is none. */
+  update(model: CountModel | null): void {
+    this.node.hidden = model === null;
+    if (model === null) return;
+    if (model.seconds !== this.lastSeconds) {
+      this.lastSeconds = model.seconds;
+      this.number.textContent = String(model.seconds);
+    }
+    if (model.mashPct !== this.lastPct) {
+      this.lastPct = model.mashPct;
+      this.fill.style.transform = `scaleX(${model.mashPct / PERCENT_SCALE})`;
+    }
+    if (model.final !== this.lastFinal) {
+      this.lastFinal = model.final;
+      this.label.textContent = model.final ? COUNT_FINAL_LABEL : COUNT_MASH_LABEL;
+      this.track.hidden = model.final;
+      this.node.classList.toggle('final', model.final);
+    }
+  }
+}
+
 /** Restarts a CSS animation on an element so a new message pops in again. */
 function replayAnimation(node: HTMLElement): void {
   for (const animation of node.getAnimations()) {
@@ -151,6 +218,8 @@ export class Hud {
   private readonly timer = element('div', 'timer');
   private readonly callout = element('div', 'callout');
   private readonly eventLayer = element('div', 'event-callouts');
+  private readonly banner = element('div', 'mode-banner');
+  private readonly counts: [CountPanel, CountPanel] = [new CountPanel(0), new CountPanel(1)];
   private readonly comboNodes: [HTMLElement, HTMLElement];
   private readonly comboTimers: [number | null, number | null] = [null, null];
   private readonly calloutTimers = new Set<number>();
@@ -158,6 +227,7 @@ export class Hud {
   private readonly hint = element('p', 'controls-hint', controlsHint(KEY_LAYOUTS[0]));
   private lastSeconds = -1;
   private lastCallout: string | null = null;
+  private lastBanner: string | null = null;
   private readonly showControlsHint: boolean;
   private readonly introLabel: string | null;
   private readonly nodes: HTMLElement[];
@@ -185,7 +255,17 @@ export class Hud {
     top.append(this.bars[0].node, centre, this.bars[1].node);
     this.callout.setAttribute('aria-live', 'polite');
     this.hint.hidden = true;
-    this.nodes = [top, this.callout, this.eventLayer, this.hint];
+    this.banner.hidden = true;
+    this.banner.setAttribute('role', 'status');
+    this.nodes = [
+      top,
+      this.callout,
+      this.eventLayer,
+      this.hint,
+      this.banner,
+      this.counts[0].node,
+      this.counts[1].node,
+    ];
     root.append(...this.nodes);
   }
 
@@ -203,8 +283,24 @@ export class Hud {
       this.timer.textContent = String(model.timerSeconds);
     }
     this.updateCallout(calloutFor(state, this.introLabel));
+    this.updateMode(state);
     this.hint.hidden = !(this.showControlsHint && state.phase === 'intro' && state.round === 1);
     return model;
+  }
+
+  /** Shows what the match's rules add: the count, the status lines and the shrink warning. */
+  private updateMode(state: MatchState): void {
+    const mode = modeHudModel(state);
+    this.timer.hidden = !mode.showTimer;
+    this.bars[0].showModeLine(mode.lines[0]);
+    this.bars[1].showModeLine(mode.lines[1]);
+    this.counts[0].update(mode.counts[0]);
+    this.counts[1].update(mode.counts[1]);
+    if (mode.banner !== this.lastBanner) {
+      this.lastBanner = mode.banner;
+      this.banner.hidden = mode.banner === null;
+      this.banner.textContent = mode.banner ?? '';
+    }
   }
 
   /** Shows move names, reactions and combo counts for one simulation step's events. */
