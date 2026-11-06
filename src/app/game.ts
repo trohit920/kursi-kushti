@@ -60,6 +60,8 @@ export interface MatchSession {
   readHeld(): ReadonlySet<string>;
   /** Forgets every held key and press, when the match pauses; absent means nothing to forget. */
   releaseInput?(): void;
+  /** Starts taking input again after a pause; absent means nothing was stopped. */
+  resumeInput?(): void;
   dispose(): void;
 }
 
@@ -202,6 +204,7 @@ export class Game {
     if (match === null || !match.paused) return;
     match.paused = false;
     match.lastFrameMs = null;
+    match.session.resumeInput?.();
     match.frameHandle = this.config.frames.request(this.onFrame);
   }
 

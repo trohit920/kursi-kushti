@@ -86,6 +86,7 @@ export class KeyboardInput {
   private virtualHeld: ReadonlySet<string> = clearHeld();
   private tapped: ReadonlySet<string> = clearHeld();
   private detach: (() => void) | null = null;
+  private suspended = false;
 
   /**
    * Records a key going down or up. The auto-repeat of a key that is not already held is ignored:
@@ -93,7 +94,7 @@ export class KeyboardInput {
    * or was let go of by release-all, and it must not act until it has been released and pressed.
    */
   handleKey(code: string, isDown: boolean, repeat = false): void {
-    if (isDown && repeat && !this.held.has(code)) return;
+    if (this.suspended || (isDown && repeat && !this.held.has(code))) return;
     this.held = applyKeyEvent(this.held, code, isDown);
     if (isDown) this.tapped = applyKeyEvent(this.tapped, code, true);
   }
@@ -108,6 +109,7 @@ export class KeyboardInput {
 
   /** Holds a key from an on-screen button; a physical press of the same key is tracked apart. */
   pressVirtual(code: string): void {
+    if (this.suspended) return;
     this.virtualHeld = applyKeyEvent(this.virtualHeld, code, true);
     this.tapped = applyKeyEvent(this.tapped, code, true);
   }
@@ -115,6 +117,16 @@ export class KeyboardInput {
   /** Lets go of an on-screen button; the key stays held while the physical key is down. */
   releaseVirtual(code: string): void {
     this.virtualHeld = applyKeyEvent(this.virtualHeld, code, false);
+  }
+
+  /**
+   * Stops taking input, for a pause: every key and press is forgotten now, and none is recorded
+   * until it is lifted. Lifting forgets again, so a key pressed or still held through the pause, such
+   * as the one that chose Resume, does not act until it has been released and pressed afresh.
+   */
+  setSuspended(suspended: boolean): void {
+    this.releaseAll();
+    this.suspended = suspended;
   }
 
   /** Whether a key is down now, from the physical keyboard or an on-screen button. */

@@ -7,6 +7,7 @@
 
 import { ROUND_TICKS, ROUNDS_TO_WIN } from '../core/constants';
 import type { GameEvent, MatchState } from '../core/types';
+import { KEY_LAYOUTS } from '../input/keyboard';
 import { CalloutClock } from './calloutClock';
 import { calloutsForEvents, type EventCallout } from './eventCallouts';
 import {
@@ -16,6 +17,7 @@ import {
   hudModel,
   timerSeconds,
 } from './hudModel';
+import { controlsHint } from './keyNames';
 
 export { healthFraction, timerSeconds };
 
@@ -23,7 +25,6 @@ export { healthFraction, timerSeconds };
 const FIGHT_CALLOUT_TICKS = 50;
 /** Health share below which a bar turns to its danger colour. */
 const LOW_HEALTH_FRACTION = 0.25;
-const CONTROLS_HINT = 'A / D move   W jump   J punch   K kick   L special   I super   Shift parry';
 /** Milliseconds a move-name or reaction callout stays on screen. */
 const EVENT_CALLOUT_MS = 1100;
 /** Milliseconds a combo count stays up after its last hit. */
@@ -154,7 +155,7 @@ export class Hud {
   private readonly comboTimers: [number | null, number | null] = [null, null];
   private readonly calloutTimers = new Set<number>();
   private readonly clock = new CalloutClock();
-  private readonly hint = element('p', 'controls-hint', CONTROLS_HINT);
+  private readonly hint = element('p', 'controls-hint', controlsHint(KEY_LAYOUTS[0]));
   private lastSeconds = -1;
   private lastCallout: string | null = null;
   private readonly showControlsHint: boolean;

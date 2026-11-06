@@ -14,6 +14,7 @@ export interface ControlsRow {
 
 const KEY_CODE_PREFIX = 'Key';
 const KEY_SEPARATOR = ' / ';
+const HINT_SEPARATOR = '   ';
 
 /** Names of the codes that are not simply KeyX. */
 const SPECIAL_KEY_NAMES: Readonly<Record<string, string>> = {
@@ -50,6 +51,13 @@ export function keyName(code: string): string {
 /** Joins the names of several codes into one cell. */
 function keysText(codes: readonly string[]): string {
   return codes.map(keyName).join(KEY_SEPARATOR);
+}
+
+/** One line of the in-match hint, such as "A / D move   W / Space jump", built from a real layout. */
+export function controlsHint(layout: KeyLayout): string {
+  return controlsRows(layout)
+    .map((row) => `${row.keys} ${row.action.toLowerCase()}`)
+    .join(HINT_SEPARATOR);
 }
 
 /** Lists a layout as rows for the screen: Move first, then each other action. */

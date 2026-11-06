@@ -46,6 +46,7 @@ export function createMatchSession(
   const hud = new Hud(hudRoot, names, isAi, setup.introLabel ?? null, pauseButton);
   const screenKeys = isAi ? new ScreenKeys(hudRoot, keyboard, KEY_LAYOUTS[0]) : null;
   const eventLog: GameEvent[] = [];
+  let resumeTimer: ReturnType<typeof setTimeout> | undefined;
   return {
     matchView,
     eventLog,
@@ -64,8 +65,16 @@ export function createMatchSession(
       },
     },
     readHeld: () => keyboard.read(),
-    releaseInput: () => keyboard.releaseAll(),
+    releaseInput: () => {
+      clearTimeout(resumeTimer);
+      keyboard.setSuspended(true);
+    },
+    resumeInput: () => {
+      // Deferred a turn: the key that chose Resume is still being delivered to this keyboard.
+      resumeTimer = setTimeout(() => keyboard.setSuspended(false), 0);
+    },
     dispose: () => {
+      clearTimeout(resumeTimer);
       keyboard.dispose();
       screenKeys?.dispose();
       hud.dispose();

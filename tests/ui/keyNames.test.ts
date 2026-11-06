@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KEY_LAYOUTS } from '../../src/input/keyboard';
-import { controlsRows, keyName } from '../../src/ui/keyNames';
+import { controlsHint, controlsRows, keyName } from '../../src/ui/keyNames';
 
 describe('keyName', () => {
   it.each([
@@ -41,5 +41,21 @@ describe('controlsRows', () => {
     expect(rows[0]?.keys).toBe('Left arrow / Right arrow');
     expect(rows[2]?.keys).toBe(',');
     expect(rows[6]?.keys).toBe('Right Shift');
+  });
+});
+
+describe('controlsHint', () => {
+  it.each([0, 1] as const)('names every key of layout %i, so it follows the layout', (index) => {
+    const layout = KEY_LAYOUTS[index];
+    const hint = controlsHint(layout);
+    for (const codes of Object.values(layout)) {
+      for (const code of codes) expect(hint).toContain(keyName(code));
+    }
+  });
+
+  it('follows a changed layout', () => {
+    const changed = { ...KEY_LAYOUTS[0], jump: ['KeyZ'] };
+    expect(controlsHint(changed)).toContain('Z jump');
+    expect(controlsHint(changed)).not.toContain('Space');
   });
 });

@@ -29,6 +29,7 @@ function rig(failures: { sync?: boolean } = {}) {
     hudElapsed: [] as number[],
     disposed: 0,
     released: 0,
+    resumed: 0,
     crashes: [] as Crash[],
   };
   let nextHandle = 1;
@@ -58,6 +59,9 @@ function rig(failures: { sync?: boolean } = {}) {
       readHeld: () => new Set<string>(),
       releaseInput: () => {
         log.released += 1;
+      },
+      resumeInput: () => {
+        log.resumed += 1;
       },
       dispose: () => {
         log.disposed += 1;
@@ -113,6 +117,16 @@ describe('Game pause', () => {
     runFrames(MUCH_LATER_MS + FRAME_MS);
     expect(game.getState().tick).toBeGreaterThan(frozenTick);
     expect(game.getState().tick).toBeLessThanOrEqual(frozenTick + 2);
+  });
+
+  it('tells the session to take input again on resume, once', () => {
+    const { game, log } = rig();
+    game.start(SETUP);
+    game.pause();
+    expect(log.resumed).toBe(0);
+    game.resume();
+    game.resume();
+    expect(log.resumed).toBe(1);
   });
 
   it('ignores a second pause and a resume that was never paused', () => {

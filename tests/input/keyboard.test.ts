@@ -141,6 +141,35 @@ describe('KeyboardInput key gate', () => {
   });
 });
 
+describe('KeyboardInput suspended', () => {
+  it('records nothing while suspended, from the keyboard or an on-screen key', () => {
+    const input = new KeyboardInput();
+    input.handleKey('KeyD', true, false);
+    input.setSuspended(true);
+    expect([...input.read()]).toEqual([]);
+    input.handleKey('KeyW', true, false);
+    input.handleKey('Space', true, false);
+    input.pressVirtual('KeyJ');
+    expect([...input.read()]).toEqual([]);
+    expect(input.isHeld('KeyW')).toBe(false);
+    expect(input.isHeld('KeyJ')).toBe(false);
+  });
+
+  it('forgets what happened during the pause when lifted, and a still-held key must be lifted first', () => {
+    const input = new KeyboardInput();
+    input.setSuspended(true);
+    input.handleKey('Enter', true, false);
+    input.handleKey('KeyW', true, false);
+    input.setSuspended(false);
+    expect([...input.read()]).toEqual([]);
+    input.handleKey('Enter', true, true);
+    expect(input.isHeld('Enter')).toBe(false);
+    input.handleKey('Enter', false, false);
+    input.handleKey('Enter', true, false);
+    expect(input.isHeld('Enter')).toBe(true);
+  });
+});
+
 describe('KeyboardInput.handleEvent', () => {
   const base = { code: 'KeyA', isDown: true, repeat: false, ctrlKey: false, metaKey: false };
 
