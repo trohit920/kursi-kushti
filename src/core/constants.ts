@@ -8,3 +8,27 @@ export const MAX_STEPS_PER_FRAME = 5;
 
 /** Milliseconds per second, for tick-length arithmetic. */
 export const MS_PER_SECOND = 1000;
+
+/** Arena width in world units (x runs 0..ARENA_WIDTH). */
+export const ARENA_WIDTH = 1600;
+
+/** Half the horizontal extent of a fighter body, in world units. */
+export const FIGHTER_HALF_WIDTH = 40;
+
+/** Fighter body height in world units. */
+export const FIGHTER_HEIGHT = 180;
+
+/** Starting x of fighter 0 and fighter 1, in world units. */
+export const START_X: readonly [number, number] = [500, 1100];
+
+/** Horizontal walking speed in world units per tick. */
+export const WALK_SPEED = 6;
+
+/** Initial upward velocity of a jump in world units per tick. */
+export const JUMP_VELOCITY = 20;
+
+/** Downward acceleration in world units per tick squared. */
+export const GRAVITY = 1;
+
+/** Starting and maximum health of a fighter. */
+export const MAX_HEALTH = 1000;
