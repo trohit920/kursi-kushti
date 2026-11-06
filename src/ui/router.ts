@@ -18,14 +18,34 @@ export interface Screen {
 /** Keys that activate a focused button, which the browser would repeat while they are held. */
 const ACTIVATION_KEYS: ReadonlySet<string> = new Set(['Enter', 'Space', 'NumpadEnter']);
 
+/** Keys that move or leave on a menu; each one gets the navigation cue. */
+const NAVIGATION_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'KeyJ',
+  'Comma',
+  'Escape',
+]);
+
 /** Swaps screens inside a root element. */
 export class Router {
   private readonly root: HTMLElement;
   private current: Screen | null = null;
 
-  constructor(root: HTMLElement) {
+  /** Called for each navigation key press and each click on a menu button; absent means silent. */
+  private readonly onCue: (() => void) | undefined;
+
+  constructor(root: HTMLElement, onCue?: () => void) {
     this.root = root;
+    this.onCue = onCue;
     window.addEventListener('keydown', this.onKeyDown);
+    root.addEventListener('click', this.onClick);
   }
 
   /** Disposes the current screen and shows the next. */
@@ -53,6 +73,13 @@ export class Router {
       event.preventDefault();
       return;
     }
+    if (!event.repeat && NAVIGATION_KEYS.has(event.code)) this.onCue?.();
     this.current.onKey?.(event);
+  };
+
+  /** A click on a button, which also covers Enter and Space on a focused button. */
+  private readonly onClick = (event: MouseEvent): void => {
+    if (this.current === null) return;
+    if (event.target instanceof Element && event.target.closest('button') !== null) this.onCue?.();
   };
 }

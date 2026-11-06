@@ -4,10 +4,13 @@
  * it needs. Screens only report what the player did, so all the navigation is readable here.
  */
 
+import { AudioManager } from '../audio/audioManager';
+import type { TrackId } from '../audio/music';
+import { sfxForEvent } from '../audio/sfxMap';
 import type { DifficultyId } from '../core/ai/difficulty';
 import { getFighterDef } from '../core/data/fighters';
 import { awardMatch, purchaseUnlock, type SaveData } from '../core/progression';
-import type { MatchState } from '../core/types';
+import type { GameEvent, MatchState } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
 import { PortraitStage } from '../render/portrait';
 import { WebGlUnavailableError } from '../render/webgl';
@@ -47,6 +50,8 @@ export interface FlowElements {
 /** Runs the player's trip through the game. */
 export class AppFlow {
   readonly game: Game;
+  /** The game's sound; open so the dev-only hooks can reach it. */
+  readonly audio: AudioManager = new AudioManager();
   private readonly elements: FlowElements;
   private readonly router: Router;
   private readonly store: SaveStore | null = browserStore();
@@ -59,9 +64,11 @@ export class AppFlow {
 
   constructor(elements: FlowElements) {
     this.elements = elements;
-    this.router = new Router(elements.screens);
+    this.router = new Router(elements.screens, () => this.audio.play('blip'));
+    this.audio.unlockOnFirstGesture(window);
     const loaded = loadSave(this.store);
     this.save = loaded.save;
+    this.audio.setVolumes(this.save.options);
     this.storageAvailable = loaded.storageAvailable;
     this.game = new Game({
       frames: {
@@ -73,7 +80,19 @@ export class AppFlow {
         return this.session;
       },
       onMatchEnd: (state, setup) => this.finishMatch(state, setup),
+      audio: {
+        consume: (events) => this.playEvents(events),
+        stop: () => this.audio.stopAll(),
+      },
     });
+  }
+
+  /** Plays the sound of each event of one simulation step. */
+  private playEvents(events: readonly GameEvent[]): void {
+    for (const event of events) {
+      const id = sfxForEvent(event);
+      if (id !== null) this.audio.play(id);
+    }
   }
 
   /** Starts at the title screen. */
@@ -91,14 +110,21 @@ export class AppFlow {
     return this.stage?.renderer ?? null;
   }
 
+  /** Plays a music track, which does nothing if it is already the one playing. */
+  private playTrack(track: TrackId): void {
+    this.audio.startMusic(track);
+  }
+
   /** Shows a screen with no live stage. */
   private showPlain(screen: Screen): void {
+    this.playTrack('menu');
     this.releaseStage();
     this.router.show(screen);
   }
 
   /** Shows a screen with the live stage behind its type, creating the stage if needed. */
   private showWithStage(screen: Screen, anchors: readonly [number, number]): void {
+    this.playTrack('menu');
     const stage = this.acquireStage();
     stage?.setAnchors(anchors);
     this.router.show(screen);
@@ -238,6 +264,7 @@ export class AppFlow {
     this.releaseStage();
     try {
       this.game.start(setup);
+      this.playTrack('match');
     } catch (error) {
       if (!(error instanceof WebGlUnavailableError)) throw error;
       this.elements.onWebGlLost();

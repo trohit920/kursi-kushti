@@ -11,6 +11,7 @@ import './ui/screensPost.css';
 import './ui/select.css';
 import type { WebGLRenderer } from 'three';
 import { AppFlow } from './app/flow';
+import type { AudioManager } from './audio/audioManager';
 import type { GameEvent, MatchState } from './core/types';
 import type { ShakeOffset } from './render/fx';
 import { webGlAvailable } from './render/webgl';
@@ -34,6 +35,8 @@ declare global {
       shake(): ShakeOffset | null;
       /** Replaces the match state, to set up a situation quickly. */
       setState(state: MatchState): void;
+      /** The sound system, to trigger and measure sounds. */
+      audio(): AudioManager;
     };
   }
 }
@@ -72,6 +75,7 @@ function exposeDevHooks(flow: AppFlow): void {
     eventLog: () => flow.liveSession()?.eventLog ?? [],
     shake: () => flow.liveSession()?.matchView.shakeOffset() ?? null,
     setState: (state) => flow.game.debugReplaceState(state),
+    audio: () => flow.audio,
   };
 }
 

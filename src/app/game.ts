@@ -55,12 +55,22 @@ export interface FrameScheduler {
   cancel(handle: number): void;
 }
 
+/** What the game needs from the sound system; optional, so a game runs silent without it. */
+export interface GameAudio {
+  /** Receives the events of one simulation step. */
+  consume(events: readonly GameEvent[]): void;
+  /** Cuts any sound still ringing; called when the match stops. */
+  stop(): void;
+}
+
 /** Everything a game is built from. */
 export interface GameConfig {
   frames: FrameScheduler;
   createSession(setup: MatchSetup): MatchSession;
   /** Called once per match, from a frame, when the match ends; it may stop the game. */
   onMatchEnd(state: MatchState, setup: MatchSetup): void;
+  /** Sound for each step's events; absent means silent. */
+  audio?: GameAudio;
 }
 
 /** The state of the match being played. */
@@ -139,6 +149,7 @@ export class Game {
     this.lastState = match.state;
     this.match = null;
     match.session.dispose();
+    this.config.audio?.stop();
   }
 
   /** Advances the clock by real elapsed time, runs the steps due, and updates view and HUD. */
@@ -181,6 +192,7 @@ export class Game {
     match.state = stepMatch(match.state, inputs);
     match.session.view.consume(match.state.events);
     match.session.hud.consume(match.state.events, match.state);
+    this.config.audio?.consume(match.state.events);
   }
 
   /** Player 2's input: the second key layout in hotseat, otherwise the AI's decision. */
