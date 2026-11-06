@@ -13,12 +13,12 @@ import {
   SPECIAL_MAX,
   SUPER_MAX,
 } from '../constants';
-import { getFighterDef } from '../data/fighters';
 import { getMove } from '../data/moves';
 import { randomInt } from '../rng';
 import { createTelegraph, zoneContains } from '../telegraphs';
 import {
   type AttackButton,
+  type FighterDef,
   type FighterState,
   type InputFrame,
   type MatchState,
@@ -83,7 +83,7 @@ function readyZoneMove(state: MatchState, self: 0 | 1): 'special' | 'super' | nu
   const me = state.fighters[self];
   const foe = state.fighters[otherSide(self)];
   if (!canAct(me) || !me.grounded) return null;
-  const def = getFighterDef(me.id);
+  const def = state.defs[self];
   const covers = (moveId: string): boolean => {
     const telegraph = createTelegraph(self, me, getMove(moveId), state.tick);
     return telegraph !== null && zoneContains(telegraph, foe);
@@ -105,8 +105,8 @@ function releaseHeldButtons(plan: InputFrame, previous: InputFrame): InputFrame 
 }
 
 /** Picks the signature sequence a roll selects for the fighter. */
-function pickSequence(fighter: FighterState, roll: number): AttackButton[] {
-  const combos = getFighterDef(fighter.id).combos;
+function pickSequence(def: FighterDef, roll: number): AttackButton[] {
+  const combos = def.combos;
   return [...(combos[roll % combos.length]?.sequence ?? ['punch'])];
 }
 
@@ -146,7 +146,7 @@ function replan(
     return { ...base, plan: walkPlan(towardRight) };
   if (attackDraw.value >= params.attackPct) return { ...base, plan: walkPlan(!towardRight) };
   if (comboDraw.value < params.comboPct) {
-    const combo = pickSequence(me, comboDraw.value);
+    const combo = pickSequence(state.defs[self], comboDraw.value);
     return { ...base, plan: { ...NO_INPUT }, combo, comboStartTick: state.tick };
   }
   return { ...base, plan: { ...NO_INPUT, punch: true } };
@@ -201,7 +201,11 @@ function senseWarning(
   if (warning === undefined || !canAct(me)) return memory;
   const draw = rollPercent(memory.rngState);
   const answered = draw.value < params.dodgePct;
-  return { ...memory, rngState: draw.state, reaction: planReaction(state, me, warning, answered) };
+  return {
+    ...memory,
+    rngState: draw.state,
+    reaction: planReaction(state, me, warning, answered, state.defs[self].walkSpeed),
+  };
 }
 
 /** Decides the input for fighter `self` this tick without mutating state or memory. */

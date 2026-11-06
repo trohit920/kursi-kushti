@@ -1,5 +1,5 @@
 /**
- * Costumes: the worn props that give each fighter a silhouette (cape, shawl, blazer, file stack,
+ * Costumes: the worn props that give each fighter a silhouette (cape, file stack,
  * laptop, belt tools), and the showing and hiding of the move props built in moveProps.ts.
  * Every prop is a neutral everyday object with no symbols, flags or text; static pieces merge into the
  * body parts they ride on.
@@ -8,11 +8,11 @@
 import * as THREE from 'three';
 import type { FighterVisual, MoveProp, WornProp } from '../core/types';
 import type { AnimationFrame, PropCue } from './animations';
-import { CAPE_SHAPE, type ClothSheet, createCape, SHAWL_SHAPE } from './cloth';
+import { CAPE_SHAPE, type ClothSheet, createCape } from './cloth';
 import { addGarments, type BodySize } from './garments';
 import { buildGavel } from './handProps';
 import { buildMoveProp, buildScissors } from './moveProps';
-import { boxOf, capsuleOf, PartBuilder, type RigMaterials, taperOf } from './rigParts';
+import { boxOf, PartBuilder, type RigMaterials, taperOf } from './rigParts';
 import { WORLD_UNITS_PER_SCENE_UNIT as UNITS } from './viewMath';
 
 const HALF = 0.5;
@@ -32,33 +32,6 @@ const FILE_STACK_Z = -0.08;
 const FILE_STACK_BASE_Y = 0.42;
 const TAPE_THICKNESS = 0.018;
 const TAPE_SHARE = 0.34;
-
-const BLAZER_WIDTH_SCALE = 1.95;
-const BLAZER_DEPTH_SCALE = 1.5;
-const BLAZER_LENGTH_SCALE = 1.34;
-const BLAZER_DROP_SHARE = 0.12;
-const PAD_WIDTH = 0.62;
-const PAD_HEIGHT = 0.15;
-const PAD_DEPTH = 0.36;
-const PAD_X_SHARE = 0.72;
-const PAD_ROUND_RISE = 0.04;
-const SHIRT_V_WIDTH_SHARE = 0.46;
-const SHIRT_V_HEIGHT_SHARE = 0.72;
-const SHIRT_V_THICK = 0.03;
-const LAPEL_COLOR = 0x46568a;
-const LAPEL_LENGTH_SHARE = 0.86;
-const LAPEL_WIDTH = 0.1;
-const LAPEL_TILT = 0.3;
-const LAPEL_X_SHARE = 0.3;
-const LAPEL_FRONT_SHARE = 1.03;
-const LAPEL_RISE_SHARE = 0.6;
-
-const SHAWL_TAIL_LENGTH_SHARE = 0.86;
-const SHAWL_TAIL_RADIUS = 0.1;
-const SHAWL_TAIL_X_SHARE = 0.34;
-const SHAWL_TAIL_FRONT_SHARE = 0.86;
-const SHAWL_TAIL_DEPTH_SCALE = 0.42;
-const SHAWL_TAIL_TILT = 0.18;
 
 const LAPTOP_BODY_COLOR = 0x8e93a3;
 const LAPTOP_SCREEN_COLOR = 0x9fe9ff;
@@ -137,67 +110,6 @@ function buildFileStack(materials: RigMaterials): THREE.Group {
   return part.build(materials);
 }
 
-/** Adds the wide padded shoulders, open front and lapels of a too-big blazer. */
-function addBlazerFront(
-  part: PartBuilder,
-  visual: FighterVisual,
-  body: BodySize,
-  radius: number,
-): void {
-  const front = radius * (BLAZER_DEPTH_SCALE / BLAZER_WIDTH_SCALE);
-  part.lit(
-    new THREE.BoxGeometry(
-      radius * SHIRT_V_WIDTH_SHARE,
-      body.torsoHeight * SHIRT_V_HEIGHT_SHARE,
-      SHIRT_V_THICK,
-    ),
-    visual.palette.shirt,
-    { position: [0, body.torsoHeight * LAPEL_RISE_SHARE, front] },
-  );
-  for (const side of [1, -1]) {
-    part.outlined(boxOf(PAD_WIDTH, PAD_HEIGHT, PAD_DEPTH), visual.palette.vest, {
-      position: [side * radius * PAD_X_SHARE, body.torsoHeight + PAD_ROUND_RISE, 0],
-    });
-    part.lit(
-      new THREE.BoxGeometry(LAPEL_WIDTH, body.torsoHeight * LAPEL_LENGTH_SHARE, LAPEL_WIDTH),
-      LAPEL_COLOR,
-      {
-        position: [
-          side * radius * LAPEL_X_SHARE,
-          body.torsoHeight * LAPEL_RISE_SHARE,
-          front * LAPEL_FRONT_SHARE,
-        ],
-        rotation: [0, 0, side * LAPEL_TILT],
-      },
-    );
-  }
-}
-
-/** Adds a blazer several sizes too big: boxy shoulders and a hem past the hips. */
-function addBlazer(part: PartBuilder, visual: FighterVisual, body: BodySize): void {
-  const radius = body.torsoWidth * HALF * BLAZER_WIDTH_SCALE;
-  const length = Math.max(0, body.torsoHeight * BLAZER_LENGTH_SCALE - radius * 2);
-  part.outlined(capsuleOf(radius, length), visual.palette.vest, {
-    position: [0, body.torsoHeight * (HALF - BLAZER_DROP_SHARE), 0],
-    scale: [1, 1, BLAZER_DEPTH_SCALE / BLAZER_WIDTH_SCALE],
-  });
-  addBlazerFront(part, visual, body, radius);
-}
-
-/** Adds the end of a shawl thrown over one shoulder and hanging down the chest. */
-function addShawlTail(part: PartBuilder, visual: FighterVisual, body: BodySize): void {
-  const length = body.torsoHeight * SHAWL_TAIL_LENGTH_SHARE;
-  part.outlined(capsuleOf(SHAWL_TAIL_RADIUS, length), visual.palette.drape, {
-    position: [
-      body.torsoWidth * SHAWL_TAIL_X_SHARE,
-      body.torsoHeight * HALF,
-      body.torsoWidth * HALF * SHAWL_TAIL_FRONT_SHARE,
-    ],
-    rotation: [0, 0, SHAWL_TAIL_TILT],
-    scale: [1, 1, SHAWL_TAIL_DEPTH_SCALE],
-  });
-}
-
 /** Adds one bright screen with bars on one face of the lid; face +1 looks back at the fighter. */
 function addLaptopScreen(part: PartBuilder, hingeY: number, hingeZ: number, face: 1 | -1): void {
   const tilt = [LAPTOP_OPEN, 0, 0] as const;
@@ -270,8 +182,6 @@ function buildBeltMegaphone(body: BodySize, materials: RigMaterials): THREE.Grou
 
 /** Adds worn pieces that merge into the torso. */
 export function addTorsoWear(part: PartBuilder, visual: FighterVisual, body: BodySize): void {
-  if (wears(visual, 'blazer')) addBlazer(part, visual, body);
-  if (wears(visual, 'shawl')) addShawlTail(part, visual, body);
   addGarments(part, visual, body);
 }
 
@@ -345,9 +255,6 @@ export function buildCostume(
   const sheets: ClothSheet[] = [];
   if (wears(visual, 'cape')) {
     sheets.push(createCape(CAPE_SHAPE, visual.palette.drape, body, materials));
-  }
-  if (wears(visual, 'shawl')) {
-    sheets.push(createCape(SHAWL_SHAPE, visual.palette.drape, body, materials));
   }
   for (const sheet of sheets) anchors.spine.add(sheet.mesh);
 

@@ -4,6 +4,7 @@
  * page and turns keys, clicks and taps back into its calls.
  */
 
+import { MAX_CUSTOM_FIGHTERS } from '../../core/customFighter';
 import type { SaveData } from '../../core/progression';
 import {
   RANDOM_OPPONENT_LINE,
@@ -17,11 +18,11 @@ import {
   canConfirm,
   confirmSelect,
   createSelect,
+  isCreateSlot,
   isSelectComplete,
   moveSelect,
   nextChoosingSide,
   pointSelect,
-  RANDOM_SLOT,
   type SelectEntry,
   type SelectMode,
   type SelectState,
@@ -48,6 +49,10 @@ export interface SelectOptions {
   preview(side: Side, fighterId: string | null): void;
   /** Buys a fighter and returns the save and whether it could be stored. */
   buy(fighterId: string): { save: SaveData; storageAvailable: boolean };
+  /** Opens the creator for a new fighter. */
+  onCreate(): void;
+  /** Opens the creator on a fighter the player made. */
+  onEdit(fighterId: string): void;
   onBack(): void;
   onComplete(state: SelectState): void;
 }
@@ -60,6 +65,12 @@ const HOTSEAT_KEY_HINTS: readonly [readonly string[], readonly string[]] = [
 const SOLO_KEY_HINTS: readonly string[] = ['A', 'D', 'J'];
 const BUY_KEY_HINT = 'B';
 const RANDOM_MARK = '?';
+const CREATE_MARK = '+';
+const CREATE_NAME = 'Create your own';
+const CREATE_TILE_LABEL = 'Create';
+const CREATE_FULL_LABEL = 'Full';
+const CREATE_FULL_LINE = 'Six fighters made. Delete one to add another.';
+const EDIT_KEY_HINT = 'E';
 const BUTTON_TARGET_KEYS: ReadonlySet<string> = new Set(['Enter', 'Space', 'NumpadEnter']);
 const LOCKED_BUY_HINT = 'beat them on CM or PM';
 const LOCKED_RIVAL_HINT = 'Locked. Beat them on CM or PM to unlock.';
@@ -128,7 +139,7 @@ class CharacterSelect {
     this.options = options;
     this.save = options.save;
     this.storageAvailable = options.storageAvailable;
-    this.state = createSelect(options.mode, options.firstCursor);
+    this.state = createSelect(options.mode, options.save, options.firstCursor);
     this.buildRoster();
     const top = element('header', 'select-bar');
     top.append(
@@ -162,6 +173,7 @@ class CharacterSelect {
     if (action.kind === 'move') this.update(moveSelect(this.state, action.side, action.delta));
     if (action.kind === 'confirm') this.confirm(action.side);
     if (action.kind === 'buy') this.buy();
+    if (action.kind === 'edit') this.edit();
     if (action.kind === 'back') this.goBack();
   }
 
@@ -174,12 +186,27 @@ class CharacterSelect {
     entries.forEach((entry, slot) => {
       this.addTile(slot, entry.tileLabel, entry.shirtColor, entry.vestColor);
     });
-    if (this.options.mode === 'ai') this.addTile(RANDOM_SLOT, RANDOM_OPPONENT_NAME, null, null);
+    const { createSlot, randomSlot } = this.state.layout;
+    this.addTile(
+      createSlot,
+      this.isFull() ? CREATE_FULL_LABEL : CREATE_TILE_LABEL,
+      null,
+      null,
+      CREATE_MARK,
+    );
+    if (this.options.mode === 'ai') this.addTile(randomSlot, RANDOM_OPPONENT_NAME, null, null);
   }
 
   /** Adds one tile to the strip. */
-  private addTile(slot: number, name: string, shirt: string | null, vest: string | null): void {
+  private addTile(
+    slot: number,
+    name: string,
+    shirt: string | null,
+    vest: string | null,
+    mark = RANDOM_MARK,
+  ): void {
     const tile = element('div', 'tile');
+    if (slot === this.state.layout.createSlot) tile.classList.add('tile-create');
     tile.id = `tile-${slot}`;
     tile.setAttribute('role', 'option');
     tile.dataset.slot = String(slot);
@@ -188,7 +215,7 @@ class CharacterSelect {
       swatch.style.setProperty('--tile-shirt', shirt);
       swatch.style.setProperty('--tile-vest', vest);
     } else {
-      swatch.textContent = '?';
+      swatch.textContent = mark;
     }
     tile.append(swatch, element('span', 'tile-name', name), element('span', 'tile-cost'));
     tile.addEventListener('click', () => this.onTileClick(slot));
@@ -206,6 +233,10 @@ class CharacterSelect {
 
   /** Confirms a side's pick, and hands over once both are in. */
   private confirm(side: Side): void {
+    if (isCreateSlot(this.state, this.state.cursors[side])) {
+      this.create(side);
+      return;
+    }
     if (!canConfirm(this.state, this.save, side)) return;
     this.update(confirmSelect(this.state, this.save, side));
     if (isSelectComplete(this.state)) this.options.onComplete(this.state);
@@ -221,6 +252,36 @@ class CharacterSelect {
     this.storageAvailable = bought.storageAvailable;
     this.roster.focus();
     this.render();
+  }
+
+  /** True when the save holds as many custom fighters as it may. */
+  private isFull(): boolean {
+    return this.save.customFighters.length >= MAX_CUSTOM_FIGHTERS;
+  }
+
+  /** Opens the creator for a new fighter, unless the save is full. */
+  private create(side: Side): void {
+    if (!sideCanAct(this.state, side) || this.isFull()) return;
+    this.options.onCreate();
+  }
+
+  /** Opens the creator on the custom fighter under a side's cursor; the shared key serves the first side able. */
+  private edit(side?: Side): void {
+    const sides: readonly Side[] = side === undefined ? [0, 1] : [side];
+    for (const candidate of sides) {
+      if (!sideCanAct(this.state, candidate)) continue;
+      const entry = this.entryAt(this.state.cursors[candidate]);
+      if (entry?.isCustom !== true) continue;
+      this.options.onEdit(entry.id);
+      return;
+    }
+  }
+
+  /** The fighter in a slot, or null for the create tile and the random slot. */
+  private entryAt(slot: number): SelectEntry | null {
+    return slotFighter(this.state.layout, slot) === null
+      ? null
+      : selectModel(this.save, slot).highlighted;
   }
 
   /** Takes back the latest pick, or leaves the screen when there is none. */
@@ -244,7 +305,8 @@ class CharacterSelect {
     this.noteSlot.replaceChildren(...(note === null ? [] : [note]));
     this.renderTiles();
     for (const side of [0, 1] as const) this.renderSide(side);
-    this.randomMark.hidden = slotFighter(this.state.cursors[1]) !== null;
+    const rivalSlot = this.state.cursors[1];
+    this.randomMark.hidden = rivalSlot !== this.state.layout.randomSlot;
   }
 
   /** The heading: whose choice it is, and against what. */
@@ -280,14 +342,16 @@ class CharacterSelect {
   private renderSide(side: Side): void {
     const dossier = this.dossiers[side];
     const slot = this.state.cursors[side];
-    const fighterId = slotFighter(slot);
+    const fighterId = slotFighter(this.state.layout, slot);
     dossier.node.classList.toggle(
       'waiting',
       !sideCanAct(this.state, side) && !this.state.confirmed[side],
     );
     dossier.owner.textContent = this.ownerText(side);
-    if (fighterId === null) this.renderRandom(dossier);
-    else this.renderEntry(dossier, selectModel(this.save, slot).highlighted);
+    const entry = this.entryAt(slot);
+    if (entry !== null) this.renderEntry(dossier, entry);
+    else if (isCreateSlot(this.state, slot)) this.renderCreate(dossier);
+    else this.renderRandom(dossier);
     this.renderAction(dossier, side);
     if (this.shownFighters[side] !== fighterId) {
       this.shownFighters[side] = fighterId;
@@ -299,6 +363,14 @@ class CharacterSelect {
   private ownerText(side: Side): string {
     if (this.options.mode === 'hotseat') return side === 0 ? 'Player 1' : 'Player 2';
     return side === 0 ? 'You' : 'Rival';
+  }
+
+  /** Fills a dossier for the create tile. */
+  private renderCreate(dossier: Dossier): void {
+    dossier.name.textContent = CREATE_NAME;
+    dossier.archetype.textContent = '';
+    dossier.passive.textContent = this.isFull() ? CREATE_FULL_LINE : '';
+    dossier.moves.replaceChildren();
   }
 
   /** Fills a dossier with the random opponent. */
@@ -332,16 +404,35 @@ class CharacterSelect {
       return;
     }
     const slot = this.state.cursors[side];
-    const fighterId = slotFighter(slot);
-    const entry = fighterId === null ? null : selectModel(this.save, slot).highlighted;
+    if (isCreateSlot(this.state, slot)) {
+      this.renderCreateAction(dossier, side);
+      return;
+    }
+    const entry = this.entryAt(slot);
     if (entry?.locked === true) this.renderLockedAction(dossier, side, entry);
-    else this.renderPickAction(dossier, side);
+    else this.renderPickAction(dossier, side, entry?.isCustom === true);
   }
 
   /** Shows the pick button with the keys that also press it. */
-  private renderPickAction(dossier: Dossier, side: Side): void {
+  private renderPickAction(dossier: Dossier, side: Side, isCustom: boolean): void {
     const label = sideNeedsUnlock(this.state, side) ? 'Nominate' : 'Challenge';
     const button = actionButton('pick-button', label, () => this.confirm(side));
+    const nodes: HTMLElement[] = [button, this.keyHints(side)];
+    if (isCustom) {
+      const edit = actionButton('pick-button edit', 'Edit', () => this.edit(side));
+      edit.append(keyChip(EDIT_KEY_HINT));
+      nodes.push(edit);
+    }
+    dossier.action.replaceChildren(...nodes);
+  }
+
+  /** Shows the create button, or nothing when the save already holds the most fighters. */
+  private renderCreateAction(dossier: Dossier, side: Side): void {
+    if (this.isFull()) {
+      dossier.action.replaceChildren();
+      return;
+    }
+    const button = actionButton('pick-button', 'Create', () => this.confirm(side));
     dossier.action.replaceChildren(button, this.keyHints(side));
   }
 

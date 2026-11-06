@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchSetup } from '../../src/app/game';
 import { buildMatchResult } from '../../src/app/matchResult';
+import { getFighterDef } from '../../src/core/data/fighters';
 import { createMatch } from '../../src/core/match';
 import type { MatchState } from '../../src/core/types';
 
 const AI_SETUP: MatchSetup = {
   mode: 'ai',
   fighterIds: ['mody', 'gavel'],
+  defs: [getFighterDef('mody'), getFighterDef('gavel')],
   difficulty: 'cm',
   seed: 9,
 };

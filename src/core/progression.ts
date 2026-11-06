@@ -4,10 +4,11 @@
  */
 
 import { DIFFICULTIES, type DifficultyId } from './ai/difficulty';
+import { CUSTOM_ID_PATTERN, type CustomFighterSpec, sanitizeCustomList } from './customFighter';
 import { FIGHTERS } from './data/fighters';
 
-export const SAVE_VERSION = 2;
-/** Oldest save version that still upgrades; its unknown fighter ids are dropped. */
+export const SAVE_VERSION = 3;
+/** Oldest save version that still upgrades; its unknown fighter ids are dropped and it holds no custom fighters. */
 const OLDEST_UPGRADABLE_VERSION = 1;
 export const LEADERBOARD_MAX = 10;
 export const DEFAULT_VOLUME = 80;
@@ -73,6 +74,8 @@ export interface SaveData {
   beaten: string[];
   leaderboard: LeaderboardEntry[];
   options: Options;
+  /** Fighters the player made; always unlocked, and never drawn as a random opponent. */
+  customFighters: CustomFighterSpec[];
 }
 
 export interface MatchResult {
@@ -107,6 +110,7 @@ export function defaultSave(): SaveData {
       musicVolume: DEFAULT_VOLUME,
       sfxVolume: DEFAULT_VOLUME,
     },
+    customFighters: [],
   };
 }
 
@@ -121,6 +125,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isKnownFighter(value: unknown): value is string {
   return typeof value === 'string' && Object.hasOwn(FIGHTERS, value);
+}
+
+/** True for a roster id or any well-formed custom id, so a leaderboard entry outlives its fighter. */
+function isLeaderboardFighter(value: unknown): value is string {
+  return isKnownFighter(value) || (typeof value === 'string' && CUSTOM_ID_PATTERN.test(value));
 }
 
 function isDifficultyId(value: unknown): value is DifficultyId {
@@ -157,7 +166,8 @@ function parseOptions(value: unknown): Options {
 }
 
 function parseEntry(value: unknown): LeaderboardEntry | null {
-  if (!isRecord(value) || !isKnownFighter(value.fighterId) || !isDifficultyId(value.difficulty)) {
+  if (!isRecord(value) || !isLeaderboardFighter(value.fighterId)) return null;
+  if (!isDifficultyId(value.difficulty)) {
     return null;
   }
   return {
@@ -208,6 +218,7 @@ export function parseSave(raw: string | null): SaveData {
     beaten: uniqueKnownIds(parsed.beaten),
     leaderboard: parseLeaderboard(parsed.leaderboard),
     options: parseOptions(parsed.options),
+    customFighters: sanitizeCustomList(parsed.customFighters),
   };
 }
 
@@ -241,7 +252,9 @@ function applyWin(save: SaveData, result: MatchResult, awarded: number): SaveDat
   };
   return {
     ...save,
-    beaten: withUnique(save.beaten, result.opponentFighterId),
+    beaten: isKnownFighter(result.opponentFighterId)
+      ? withUnique(save.beaten, result.opponentFighterId)
+      : save.beaten,
     unlocked: unlocksOpponent ? withUnique(save.unlocked, result.opponentFighterId) : save.unlocked,
     leaderboard: topEntries([...save.leaderboard, entry]),
   };

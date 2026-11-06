@@ -1,5 +1,5 @@
 /**
- * A cheap flowing cloth for capes and shawls: one grid of vertices recomputed each frame around the
+ * A cheap flowing cloth for capes: one grid of vertices recomputed each frame around the
  * shoulders, streaming with a wave. The edge rows are painted dark, which draws the toon outline
  * without a second hull mesh, so a cape costs one draw call.
  */
@@ -54,18 +54,6 @@ export const CAPE_SHAPE: ClothShape = {
   flowLift: 0.46,
   rippleSize: 0.12,
   neckHeightShare: 0.98,
-};
-
-/** A big heavy shawl that wraps most of the way round and hardly lifts. */
-export const SHAWL_SHAPE: ClothShape = {
-  topRadiusShare: 0.56,
-  bottomRadiusShare: 0.98,
-  lengthShare: 1.5,
-  arc: 5,
-  flowReach: 0.24,
-  flowLift: 0.05,
-  rippleSize: 0.028,
-  neckHeightShare: 1.06,
 };
 
 /** One animated cloth. */

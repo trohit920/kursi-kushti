@@ -162,11 +162,11 @@ export interface FighterPalette {
   hair: number;
   /** Sleeves and shirt front. */
   shirt: number;
-  /** Waistcoat, vest or blazer over the torso. */
+  /** Waistcoat or vest over the torso. */
   vest: number;
   trousers: number;
   shoes: number;
-  /** Cape, shawl, stole or scarf cloth, for the fighters that wear one. */
+  /** Cape, stole or scarf cloth, for the fighters that wear one. */
   drape: number;
   /** Second cloth colour: the plain cap, scarf bands and costume trim. */
   accent: number;
@@ -202,8 +202,8 @@ export type BrowStyle = 'angry' | 'raised' | 'bushy' | 'worried';
 /** Set of the mouth. */
 export type MouthStyle = 'flat' | 'open' | 'smirk';
 
-/** How the arms are covered: fitted sleeves, half sleeves, bare arms, or sleeves far too big. */
-export type SleeveStyle = 'fitted' | 'half' | 'none' | 'baggy';
+/** How the arms are covered: fitted sleeves, half sleeves, or bare arms. */
+export type SleeveStyle = 'fitted' | 'half' | 'none';
 
 /** How far a shirt or kurta falls below the waist; always well above the ankle. */
 export type HemStyle = 'none' | 'hip' | 'kurta' | 'kameez';
@@ -218,8 +218,6 @@ export type WornProp =
   | 'sunglasses'
   | 'headset'
   | 'cape'
-  | 'shawl'
-  | 'blazer'
   | 'fileStack'
   | 'laptop'
   | 'beltMegaphone'
@@ -313,6 +311,11 @@ export interface FighterDef {
   specialMoveId: string;
   superMoveId: string;
   visual: FighterVisual;
+  /**
+   * Roster fighter whose pose set this fighter borrows; absent for roster fighters, which use
+   * their own. Custom fighters set it to the fighting style they were built on.
+   */
+  styleId?: string;
 }
 
 /** A ground warning: the floor span a special or super will hit, fixed when the move starts. */
@@ -378,6 +381,8 @@ export interface MatchState {
   winner: 0 | 1 | null;
   isDraw: boolean;
   fighters: [FighterState, FighterState];
+  /** Static definitions of the two fighters, fixed for the whole match; stepping reads these. */
+  defs: [FighterDef, FighterDef];
   /** Ground warnings of specials and supers in progress. */
   telegraphs: Telegraph[];
   events: GameEvent[];

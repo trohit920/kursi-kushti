@@ -3,7 +3,6 @@
  * combo counts. It is pure; the Hud decides how and where the text appears.
  */
 
-import { getFighterDef } from '../core/data/fighters';
 import { getMove } from '../core/data/moves';
 import type { GameEvent, MatchState } from '../core/types';
 
@@ -22,7 +21,7 @@ export interface EventCallout {
 
 /** Upper-case display name of a fighter's special or super. */
 function moveName(state: MatchState, side: 0 | 1, slot: 'special' | 'super'): string {
-  const def = getFighterDef(state.fighters[side].id);
+  const def = state.defs[side];
   return getMove(slot === 'super' ? def.superMoveId : def.specialMoveId).name.toUpperCase();
 }
 

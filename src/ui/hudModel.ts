@@ -11,8 +11,7 @@ import {
   SUPER_MAX,
   TICKS_PER_SECOND,
 } from '../core/constants';
-import { getFighterDef } from '../core/data/fighters';
-import type { FighterState, MatchState } from '../core/types';
+import type { FighterState, MatchState, PassiveId } from '../core/types';
 
 /** What the HUD shows for one fighter. */
 export interface FighterHudModel {
@@ -55,8 +54,7 @@ export function percentOf(value: number, maximum: number): number {
 }
 
 /** Status text of the fighter's passive: roll stacks, or the shield share or its reboot time. */
-function passiveText(fighter: FighterState): string {
-  const { passive } = getFighterDef(fighter.id);
+function passiveText(fighter: FighterState, passive: PassiveId): string {
   if (passive === 'onARoll') {
     return fighter.passive.rollStacks > 0 ? `Roll x${fighter.passive.rollStacks}` : '';
   }
@@ -70,7 +68,7 @@ function passiveText(fighter: FighterState): string {
 }
 
 /** Builds one fighter's HUD model. */
-function fighterModel(fighter: FighterState, wins: number): FighterHudModel {
+function fighterModel(fighter: FighterState, wins: number, passive: PassiveId): FighterHudModel {
   return {
     healthPct: percentOf(fighter.health, fighter.maxHealth),
     specialPct: percentOf(fighter.special, SPECIAL_MAX),
@@ -79,7 +77,7 @@ function fighterModel(fighter: FighterState, wins: number): FighterHudModel {
     superReady: fighter.super >= SUPER_MAX,
     comboHits: fighter.comboHits,
     roundWins: wins,
-    passiveText: passiveText(fighter),
+    passiveText: passiveText(fighter, passive),
   };
 }
 
@@ -87,8 +85,8 @@ function fighterModel(fighter: FighterState, wins: number): FighterHudModel {
 export function hudModel(state: MatchState): HudModel {
   return {
     fighters: [
-      fighterModel(state.fighters[0], state.roundWins[0]),
-      fighterModel(state.fighters[1], state.roundWins[1]),
+      fighterModel(state.fighters[0], state.roundWins[0], state.defs[0].passive),
+      fighterModel(state.fighters[1], state.roundWins[1], state.defs[1].passive),
     ],
     timerSeconds: timerSeconds(state.roundTicksLeft),
   };

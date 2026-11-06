@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import { getMove } from '../../src/core/data/moves';
-import { createFighter } from '../../src/core/rounds';
 import type { MoveProp } from '../../src/core/types';
-import { animationFor } from '../../src/render/animations';
 import { placketStations } from '../../src/render/garments';
 import { buildMoveProp } from '../../src/render/moveProps';
 import { createRig } from '../../src/render/rig';
 import { browRoll } from '../../src/render/rigHead';
 import { createMaterials } from '../../src/render/rigParts';
 import { createToonGradient } from '../../src/render/toon';
+import { fighterOf } from '../core/helpers';
+import { animate } from './animate';
 
 const ROSTER = Object.keys(FIGHTERS);
 /** Two rigs may spend most of the 150k scene budget, and the arena and crowd need their share. */
@@ -50,7 +50,7 @@ function anchors(): { root: THREE.Group; spine: THREE.Group; rightHand: THREE.Gr
 /** A fighter partway through a move. */
 function inMove(id: string, moveId: string, frame: number) {
   const attack = { moveId, frame, hasHit: false, connected: false };
-  return { ...createFighter(id, 800, 1), action: 'attack' as const, attack };
+  return { ...fighterOf(id, 800, 1), action: 'attack' as const, attack };
 }
 
 describe('faces and fronts', () => {
@@ -101,13 +101,10 @@ describe('move props', () => {
   ])('puts the belt copy of %s away while the hand holds the %s', (id, prop) => {
     const def = getFighterDef(id);
     const rig = createRig(def.visual);
-    const standing = animationFor(createFighter(id, 800, 1), 0);
+    const standing = animate(fighterOf(id, 800, 1), 0);
     rig.applyFrame(standing, 0);
     const atRest = meshStats(rig.root, true).meshes;
-    const frame = animationFor(
-      inMove(id, def.specialMoveId, getMove(def.specialMoveId).startup),
-      0,
-    );
+    const frame = animate(inMove(id, def.specialMoveId, getMove(def.specialMoveId).startup), 0);
     expect(frame.cue?.prop).toBe(prop);
     rig.applyFrame(frame, 0);
     expect(meshStats(rig.root, true).meshes).toBe(atRest);

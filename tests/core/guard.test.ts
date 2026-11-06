@@ -12,7 +12,6 @@ import { getFighterDef } from '../../src/core/data/fighters';
 import { getMove } from '../../src/core/data/moves';
 import { resolveDefense } from '../../src/core/guard';
 import { createMatch, stepMatch } from '../../src/core/match';
-import { createFighter } from '../../src/core/rounds';
 import {
   type FighterAction,
   type FighterState,
@@ -21,7 +20,7 @@ import {
   type MatchState,
   NO_INPUT,
 } from '../../src/core/types';
-import { run, skipIntro } from './helpers';
+import { fighterOf, run, skipIntro } from './helpers';
 
 const SEED = 42;
 const KICK_MOVE = getMove('kick');
@@ -361,7 +360,7 @@ describe('resolveDefense', () => {
   /** A defender in the given action with the given parry timing. */
   function defender(action: FighterAction, parryHeldTicks: number): FighterState {
     return {
-      ...createFighter('cyber', NEAR_DEFENDER_X, -1),
+      ...fighterOf('cyber', NEAR_DEFENDER_X, -1),
       action,
       parryHeldTicks,
       perfectWindow: parryHeldTicks <= PERFECT_BLOCK_WINDOW_TICKS,

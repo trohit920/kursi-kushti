@@ -20,7 +20,6 @@ import {
   START_X,
   THICK_SKIN_REDUCTION_PCT,
 } from './constants';
-import { getFighterDef } from './data/fighters';
 import { gainSuper } from './meters';
 import type { FighterState, Hit, MatchState, PassiveId, PassiveState } from './types';
 
@@ -36,14 +35,14 @@ export interface IncomingResult {
   flinch: boolean;
 }
 
-/** Returns the passive ability a fighter has. */
-function passiveOf(fighter: FighterState): PassiveId {
-  return getFighterDef(fighter.id).passive;
+/** Returns the passive ability of one side of the match, from the definitions the match carries. */
+function passiveOf(state: MatchState, side: 0 | 1): PassiveId {
+  return state.defs[side].passive;
 }
 
 /** Builds the starting passive state of a fighter: no stacks, and a full shield for Firewall Patch. */
-export function createPassiveState(fighterId: string): PassiveState {
-  const isShielded = getFighterDef(fighterId).passive === 'firewallPatch';
+export function createPassiveState(passive: PassiveId): PassiveState {
+  const isShielded = passive === 'firewallPatch';
   return {
     rollStacks: 0,
     shieldHp: isShielded ? SHIELD_HP : 0,
@@ -74,8 +73,8 @@ export function outgoingDamage(
   _defender: FighterState,
   baseDamage: number,
   side: 0 | 1,
+  passive: PassiveId,
 ): number {
-  const passive = passiveOf(attacker);
   if (passive === 'onARoll') {
     const stackPercent = ROLL_PCT_PER_STACK * attacker.passive.rollStacks;
     return scaleByPercent(baseDamage, PERCENT_SCALE + stackPercent);
@@ -87,8 +86,7 @@ export function outgoingDamage(
 }
 
 /** Walking speed in world units per tick: the fighter's own, cut by Red Tape while it is slowed. */
-export function walkSpeedOf(fighter: FighterState): number {
-  const base = getFighterDef(fighter.id).walkSpeed;
+export function walkSpeedOf(fighter: FighterState, base: number): number {
   if (fighter.passive.slowTicks <= 0) return base;
   return scaleByPercent(base, PERCENT_SCALE - RED_TAPE_SLOW_PCT);
 }
@@ -116,11 +114,11 @@ function armourHolds(passive: PassiveState, damage: number, isChip: boolean): bo
  */
 export function applyIncoming(
   defender: FighterState,
+  kind: PassiveId,
   damage: number,
   isChip = false,
 ): IncomingResult {
   const passive = { ...defender.passive };
-  const kind = passiveOf(defender);
   const trimmed =
     kind === 'thickSkin'
       ? scaleByPercent(damage, PERCENT_SCALE - THICK_SKIN_REDUCTION_PCT)
@@ -153,7 +151,7 @@ export function advancePassive(state: MatchState, side: 0 | 1): void {
   const shieldBefore = fighter.passive.shieldHp;
   fighter.passive = tickPassive(fighter).passive;
   if (shieldBefore === 0 && fighter.passive.shieldHp > 0) {
-    state.events.push({ type: 'passive', player: side, passive: passiveOf(fighter) });
+    state.events.push({ type: 'passive', player: side, passive: passiveOf(state, side) });
   }
 }
 
@@ -168,7 +166,7 @@ function announceTrigger(
   const armourSpent = before.armorCooldown === 0 && after.armorCooldown > 0;
   const seatUsed = !before.usedFamilySeat && after.usedFamilySeat;
   if (!shieldBroke && !armourSpent && !seatUsed) return;
-  state.events.push({ type: 'passive', player, passive: passiveOf(state.fighters[player]) });
+  state.events.push({ type: 'passive', player, passive: passiveOf(state, player) });
 }
 
 /**
@@ -185,7 +183,7 @@ export function inflictDamage(
   const attacker = state.fighters[hit.attacker];
   const defender = state.fighters[hit.defender];
   const before = defender.passive;
-  const incoming = applyIncoming(defender, damage, isChip);
+  const incoming = applyIncoming(defender, passiveOf(state, hit.defender), damage, isChip);
   const healthLost = Math.min(defender.health, incoming.damage);
   defender.passive = incoming.fighter.passive;
   defender.health = incoming.fighter.health;
@@ -203,11 +201,14 @@ export function inflictDamage(
 export function settleRollStacks(state: MatchState, connected: readonly Hit[]): void {
   for (const hit of connected) {
     const defender = state.fighters[hit.defender];
-    if (passiveOf(defender) === 'onARoll') defender.passive.rollStacks = 0;
+    if (passiveOf(state, hit.defender) === 'onARoll') defender.passive.rollStacks = 0;
   }
   for (const hit of connected) {
     const attacker = state.fighters[hit.attacker];
-    if (passiveOf(attacker) !== 'onARoll' || attacker.passive.rollStacks >= ROLL_MAX_STACKS) {
+    if (
+      passiveOf(state, hit.attacker) !== 'onARoll' ||
+      attacker.passive.rollStacks >= ROLL_MAX_STACKS
+    ) {
       continue;
     }
     attacker.passive.rollStacks += 1;
@@ -218,7 +219,7 @@ export function settleRollStacks(state: MatchState, connected: readonly Hit[]): 
 /** Starts the Red Tape slow on the defender of every connected hit whose attacker has Red Tape. */
 export function settleRedTape(state: MatchState, connected: readonly Hit[]): void {
   for (const hit of connected) {
-    if (passiveOf(state.fighters[hit.attacker]) !== 'redTape') continue;
+    if (passiveOf(state, hit.attacker) !== 'redTape') continue;
     state.fighters[hit.defender].passive.slowTicks = RED_TAPE_SLOW_TICKS;
     state.events.push({ type: 'passive', player: hit.attacker, passive: 'redTape' });
   }

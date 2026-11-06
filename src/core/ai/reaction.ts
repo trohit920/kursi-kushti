@@ -5,7 +5,6 @@
  */
 
 import { ARENA_WIDTH, FIGHTER_HALF_WIDTH } from '../constants';
-import { getFighterDef } from '../data/fighters';
 import {
   type FighterState,
   type InputFrame,
@@ -56,8 +55,8 @@ function walkAnswer(
   me: FighterState,
   warning: Telegraph,
   ticksToWalk: number,
+  speed: number,
 ): { walkRight: boolean } | null {
-  const speed = getFighterDef(me.id).walkSpeed;
   const left = leftEscape(me, warning);
   const right = rightEscape(me, warning);
   const goRight = right !== null && (left === null || right < left);
@@ -71,6 +70,7 @@ export function planReaction(
   me: FighterState,
   warning: Telegraph,
   answered: boolean,
+  walkSpeed: number,
 ): AiReaction {
   const firstInput = state.tick + 1;
   const reaction: AiReaction = {
@@ -81,7 +81,7 @@ export function planReaction(
     walkRight: false,
   };
   if (!answered) return reaction;
-  const walk = walkAnswer(me, warning, warning.activeTick - firstInput + 1);
+  const walk = walkAnswer(me, warning, warning.activeTick - firstInput + 1, walkSpeed);
   if (walk !== null) return { ...reaction, kind: 'walk', walkRight: walk.walkRight };
   if (!me.grounded) return reaction;
   if (warning.activeTick - JUMP_LEAD_TICKS >= firstInput) {

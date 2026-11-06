@@ -13,8 +13,8 @@ const MIN_SEPARATION = 2 * FIGHTER_HALF_WIDTH;
 const HALF_DIVISOR = 2;
 
 /** Sets horizontal velocity from left/right input; opposite directions cancel. */
-export function applyWalkInput(fighter: FighterState, input: InputFrame): void {
-  fighter.velocityX = (Number(input.right) - Number(input.left)) * walkSpeedOf(fighter);
+export function applyWalkInput(fighter: FighterState, input: InputFrame, walkSpeed: number): void {
+  fighter.velocityX = (Number(input.right) - Number(input.left)) * walkSpeedOf(fighter, walkSpeed);
 }
 
 /** Starts a jump on a fresh jump press while grounded. */

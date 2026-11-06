@@ -9,6 +9,7 @@ import './ui/hudCombat.css';
 import './ui/screens.css';
 import './ui/screensPost.css';
 import './ui/select.css';
+import './ui/creator.css';
 import type { WebGLRenderer } from 'three';
 import { AppFlow } from './app/flow';
 import type { AudioManager } from './audio/audioManager';

@@ -3,9 +3,9 @@
  * save it is given.
  */
 
-import { getFighterDef } from '../../core/data/fighters';
+import { type CustomFighterSpec, resolveFighterDef } from '../../core/customFighter';
 import type { LeaderboardEntry } from '../../core/progression';
-import { DIFFICULTY_NAMES, LEADERBOARD_EMPTY, LEADERBOARD_HEADING } from '../copy';
+import { DIFFICULTY_NAMES, LEADERBOARD_EMPTY, LEADERBOARD_HEADING, RETIRED_FIGHTER } from '../copy';
 import type { Screen } from '../router';
 import { backButton, element, screenRoot } from './dom';
 
@@ -20,7 +20,10 @@ function buildRow(cells: readonly string[], cellTag: 'td' | 'th'): HTMLElement {
 }
 
 /** Builds the table of entries. */
-function buildTable(entries: readonly LeaderboardEntry[]): HTMLElement {
+function buildTable(
+  entries: readonly LeaderboardEntry[],
+  customs: readonly CustomFighterSpec[],
+): HTMLElement {
   const table = element('table', 'leaderboard');
   const head = element('thead', '');
   head.append(buildRow(COLUMNS, 'th'));
@@ -30,7 +33,7 @@ function buildTable(entries: readonly LeaderboardEntry[]): HTMLElement {
       buildRow(
         [
           String(index + 1),
-          getFighterDef(entry.fighterId).name,
+          resolveFighterDef(customs, entry.fighterId)?.name ?? RETIRED_FIGHTER,
           DIFFICULTY_NAMES[entry.difficulty],
           String(entry.approval),
           String(entry.score),
@@ -46,6 +49,7 @@ function buildTable(entries: readonly LeaderboardEntry[]): HTMLElement {
 /** Builds the leaderboard screen. */
 export function leaderboardScreen(
   entries: readonly LeaderboardEntry[],
+  customs: readonly CustomFighterSpec[],
   onBack: () => void,
 ): Screen {
   const node = screenRoot('leaderboard');
@@ -53,7 +57,7 @@ export function leaderboardScreen(
   const content =
     entries.length === 0
       ? element('p', 'leaderboard-empty', LEADERBOARD_EMPTY)
-      : buildTable(entries);
+      : buildTable(entries, customs);
   node.append(back, element('h2', 'screen-heading', LEADERBOARD_HEADING), content);
   return {
     name: 'leaderboard',

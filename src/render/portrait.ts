@@ -5,9 +5,8 @@
  */
 
 import * as THREE from 'three';
-import { getFighterDef } from '../core/data/fighters';
 import { createFighter } from '../core/rounds';
-import type { FighterState } from '../core/types';
+import type { FighterDef, FighterState } from '../core/types';
 import {
   type AnimationContext,
   animationFor,
@@ -66,6 +65,7 @@ export type StageMood = 'ready' | 'winner' | 'knockedOut';
 interface StageFighter {
   rig: FighterRig;
   state: FighterState;
+  def: FighterDef;
   mood: StageMood;
   /** Stage time at which the slot was filled, in ticks; null until the first frame draws it. */
   shownAtTick: number | null;
@@ -155,19 +155,19 @@ export class PortraitStage {
   }
 
   /** Puts a fighter on a slot's podium in a mood, or clears the slot with null. */
-  show(side: 0 | 1, fighterId: string | null, mood: StageMood = 'ready'): void {
+  show(side: 0 | 1, def: FighterDef | null, mood: StageMood = 'ready'): void {
     const current = this.fighters[side];
     if (current !== null) {
       this.scene.remove(current.rig.root);
       current.rig.dispose();
       this.fighters[side] = null;
     }
-    if (fighterId !== null) {
-      const rig = createRig(getFighterDef(fighterId).visual);
-      const state = createFighter(fighterId, WORLD_X, side === 0 ? 1 : -1);
+    if (def !== null) {
+      const rig = createRig(def.visual);
+      const state = createFighter(def, WORLD_X, side === 0 ? 1 : -1);
       if (mood === 'knockedOut') state.action = 'ko';
       this.scene.add(rig.root);
-      this.fighters[side] = { rig, state, mood, shownAtTick: null };
+      this.fighters[side] = { rig, state, def, mood, shownAtTick: null };
     }
     this.placeSlots();
     this.scheduleFrame();
@@ -200,7 +200,7 @@ export class PortraitStage {
       if (fighter === null) continue;
       fighter.shownAtTick ??= tick;
       const ages = contextOf(fighter.mood, tick - fighter.shownAtTick);
-      const frame = animationFor(fighter.state, tick, motionContext(ages, reduced));
+      const frame = animationFor(fighter.state, fighter.def, tick, motionContext(ages, reduced));
       fighter.rig.applyFrame(motionFrame(frame, reduced), tick);
     }
     this.renderer.render(this.scene, this.camera);

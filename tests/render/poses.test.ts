@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { getMove } from '../../src/core/data/moves';
-import { createFighter } from '../../src/core/rounds';
 import type { ActiveAttack, FighterAction, FighterState } from '../../src/core/types';
 import {
   blendPose,
@@ -9,6 +8,7 @@ import {
   pelvisHeight,
   poseFor,
 } from '../../src/render/poses';
+import { fighterOf } from '../core/helpers';
 
 const TICK = 37;
 const THIGH = 0.3;
@@ -18,7 +18,7 @@ const PUNCH = getMove('punch');
 
 /** Builds a fighter in the given action with optional field overrides. */
 function fighterIn(action: FighterAction, overrides: Partial<FighterState> = {}): FighterState {
-  return { ...createFighter('mody', 500, 1), action, ...overrides };
+  return { ...fighterOf('mody', 500, 1), action, ...overrides };
 }
 
 /** Builds a fighter attacking with the given move at the given frame. */

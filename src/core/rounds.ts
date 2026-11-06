@@ -12,19 +12,17 @@ import {
   ROUNDS_TO_WIN,
   START_X,
 } from './constants';
-import { getFighterDef } from './data/fighters';
 import { createPassiveState } from './passives';
 import { integrate, updateMovementAction } from './physics';
-import { type FighterState, type MatchState, NO_INPUT } from './types';
+import { type FighterDef, type FighterState, type MatchState, NO_INPUT } from './types';
 
 /** Index of a fighter in the match. */
 type Side = 0 | 1;
 
 /** Builds a fighter standing at x, facing the given direction, at full health. */
-export function createFighter(id: string, x: number, facing: 1 | -1): FighterState {
-  const def = getFighterDef(id);
+export function createFighter(def: FighterDef, x: number, facing: 1 | -1): FighterState {
   return {
-    id,
+    id: def.id,
     x,
     y: 0,
     velocityX: 0,
@@ -47,7 +45,7 @@ export function createFighter(id: string, x: number, facing: 1 | -1): FighterSta
     parryHeldTicks: 0,
     parryLockoutTicks: 0,
     perfectWindow: false,
-    passive: createPassiveState(id),
+    passive: createPassiveState(def.passive),
   };
 }
 
@@ -61,8 +59,8 @@ function carryOver(fresh: FighterState, previous: FighterState): FighterState {
 function resetFighters(state: MatchState): void {
   const [first, second] = state.fighters;
   state.fighters = [
-    carryOver(createFighter(first.id, START_X[0], 1), first),
-    carryOver(createFighter(second.id, START_X[1], -1), second),
+    carryOver(createFighter(state.defs[0], START_X[0], 1), first),
+    carryOver(createFighter(state.defs[1], START_X[1], -1), second),
   ];
 }
 

@@ -39,16 +39,11 @@ const TORSO_DEPTH_SCALE = 0.82;
 const HIP_SPREAD_SHARE = 0.27;
 const SHOULDER_DROP = 0.1;
 const FIST_RADIUS_SCALE = 1.5;
-const BAGGY_FIST_SCALE = 1.25;
-const BAGGY_SLEEVE_SCALE = 1.9;
-const BAGGY_SLEEVE_REACH = 1.08;
 /** A half sleeve is cut wide over the upper arm, and the bare forearm shows below it. */
 const HALF_SLEEVE_SCALE = 1.28;
 /** A salwar stays loose down the thigh and narrows a little to the ankle. */
 const BAGGY_THIGH_SCALE = 1.6;
 const BAGGY_SHIN_SCALE = 1.34;
-/** How far out a too-big blazer's shoulder seam sits, as a share of the torso's half width. */
-const BAGGY_SHOULDER_SPREAD = 1.75;
 const DELTOID_SCALE = 1.42;
 const FOOT_LENGTH_SCALE = 2.2;
 const FOOT_HEIGHT_SCALE = 1.2;
@@ -109,7 +104,6 @@ interface ArmJoints {
 interface SleeveCut {
   radius: number;
   color: number;
-  reach: number;
   foreRadius: number;
   foreColor: number;
 }
@@ -117,28 +111,19 @@ interface SleeveCut {
 /** Works out how an arm is covered, from the style of sleeve. */
 function sleeveOf(visual: FighterVisual): SleeveCut {
   const radius = visual.limbRadius / UNITS;
-  const { skin, shirt, vest } = visual.palette;
+  const { skin, shirt } = visual.palette;
   switch (visual.sleeves) {
     case 'none':
-      return { radius, color: skin, reach: 1, foreRadius: radius, foreColor: skin };
+      return { radius, color: skin, foreRadius: radius, foreColor: skin };
     case 'half':
       return {
         radius: radius * HALF_SLEEVE_SCALE,
         color: shirt,
-        reach: 1,
         foreRadius: radius,
         foreColor: skin,
       };
-    case 'baggy':
-      return {
-        radius: radius * BAGGY_SLEEVE_SCALE,
-        color: vest,
-        reach: BAGGY_SLEEVE_REACH,
-        foreRadius: radius * BAGGY_SLEEVE_SCALE,
-        foreColor: vest,
-      };
     case 'fitted':
-      return { radius, color: shirt, reach: 1, foreRadius: radius, foreColor: shirt };
+      return { radius, color: shirt, foreRadius: radius, foreColor: shirt };
   }
 }
 
@@ -164,12 +149,11 @@ function buildArm(
   const elbow = new THREE.Group();
   elbow.position.y = -upper;
   shoulder.add(elbow);
-  const fistScale = visual.sleeves === 'baggy' ? BAGGY_FIST_SCALE : FIST_RADIUS_SCALE;
   const forePart = new PartBuilder()
-    .outlined(capsuleOf(sleeve.foreRadius, fore * sleeve.reach), sleeve.foreColor, {
-      position: [0, -fore * sleeve.reach * HALF, 0],
+    .outlined(capsuleOf(sleeve.foreRadius, fore), sleeve.foreColor, {
+      position: [0, -fore * HALF, 0],
     })
-    .outlined(sphereOf(limb * fistScale), visual.palette.skin, { position: [0, -fore, 0] });
+    .outlined(sphereOf(limb * FIST_RADIUS_SCALE), visual.palette.skin, { position: [0, -fore, 0] });
   if (carriesLaptop) addLaptop(forePart, -fore);
   elbow.add(forePart.build(materials));
   const hand = new THREE.Group();
@@ -333,9 +317,8 @@ function buildSkeleton(visual: FighterVisual, materials: RigMaterials): Skeleton
   const leftArm = buildArm(visual, materials, visual.worn.includes('laptop'));
   const rightArm = buildArm(visual, materials, false);
   const shoulderY = height - SHOULDER_DROP;
-  const shoulderX = visual.sleeves === 'baggy' ? halfWidth * BAGGY_SHOULDER_SPREAD : halfWidth;
-  leftArm.shoulder.position.set(shoulderX, shoulderY, 0);
-  rightArm.shoulder.position.set(-shoulderX, shoulderY, 0);
+  leftArm.shoulder.position.set(halfWidth, shoulderY, 0);
+  rightArm.shoulder.position.set(-halfWidth, shoulderY, 0);
   spine.add(leftArm.shoulder, rightArm.shoulder);
 
   const leftLeg = buildLeg(visual, materials);

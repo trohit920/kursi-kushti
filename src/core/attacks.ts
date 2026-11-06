@@ -17,7 +17,6 @@ import {
   SPECIAL_MAX,
   SUPER_MAX,
 } from './constants';
-import { getFighterDef } from './data/fighters';
 import { getMove } from './data/moves';
 import {
   applyBlock,
@@ -30,6 +29,7 @@ import { inflictDamage, outgoingDamage, settleRedTape, settleRollStacks } from '
 import { createTelegraph, findTelegraph, zoneContains } from './telegraphs';
 import type {
   AttackButton,
+  FighterDef,
   FighterState,
   Hit,
   InputFrame,
@@ -87,8 +87,8 @@ function pressedButton(fighter: FighterState, input: InputFrame): AttackButton |
 }
 
 /** Starts the attack a button becomes given the current chain, and adds it to the chain. */
-function beginAttack(fighter: FighterState, button: AttackButton): void {
-  const moveId = resolveChainMove(getFighterDef(fighter.id), fighter.chain, button);
+function beginAttack(fighter: FighterState, button: AttackButton, def: FighterDef): void {
+  const moveId = resolveChainMove(def, fighter.chain, button);
   if (fighter.chain.length > 0) fighter.knockbackX = fighter.facing * CHAIN_LUNGE_KNOCKBACK;
   fighter.chain = [...fighter.chain, button];
   fighter.bufferedButton = null;
@@ -99,15 +99,14 @@ function beginAttack(fighter: FighterState, button: AttackButton): void {
 }
 
 /** Starts an attack on a rising-edge button press; ground and air attacks are both allowed. */
-export function startAttack(fighter: FighterState, input: InputFrame): void {
+export function startAttack(fighter: FighterState, input: InputFrame, def: FighterDef): void {
   if (!canAct(fighter)) return;
   const button = pressedButton(fighter, input);
-  if (button !== null) beginAttack(fighter, button);
+  if (button !== null) beginAttack(fighter, button, def);
 }
 
 /** Picks the zone move a fresh press starts: the super when ready, else the special when ready. */
-function pickZoneMove(fighter: FighterState, input: InputFrame): MoveDef | null {
-  const def = getFighterDef(fighter.id);
+function pickZoneMove(fighter: FighterState, input: InputFrame, def: FighterDef): MoveDef | null {
   const previous = fighter.previousInput;
   if (input.super && !previous.super && fighter.super >= SUPER_MAX) return getMove(def.superMoveId);
   if (input.special && !previous.special && fighter.special >= SPECIAL_MAX) {
@@ -124,7 +123,7 @@ function pickZoneMove(fighter: FighterState, input: InputFrame): MoveDef | null 
 export function tryStartZoneMove(state: MatchState, side: 0 | 1, input: InputFrame): boolean {
   const fighter = state.fighters[side];
   if (!canAct(fighter) || !fighter.grounded) return false;
-  const move = pickZoneMove(fighter, input);
+  const move = pickZoneMove(fighter, input, state.defs[side]);
   if (move === null) return false;
   if (move.kind === 'super') fighter.super = 0;
   else fighter.special = 0;
@@ -146,14 +145,14 @@ export function tryStartZoneMove(state: MatchState, side: 0 | 1, input: InputFra
  * Buffers a press made while a connected attack is active or recovering, and starts it on the
  * first recovery frame (or at once if already recovering). Whiffs and finishers never cancel.
  */
-export function chainCancel(fighter: FighterState, input: InputFrame): void {
+export function chainCancel(fighter: FighterState, input: InputFrame, def: FighterDef): void {
   const attack = fighter.attack;
   if (attack === null || !attack.connected || fighter.chain.length >= CHAIN_LENGTH) return;
   const move = getMove(attack.moveId);
   if (move.zone !== null || attack.frame < move.startup) return;
   fighter.bufferedButton = pressedButton(fighter, input) ?? fighter.bufferedButton;
   if (fighter.bufferedButton !== null && attack.frame >= move.startup + move.active) {
-    beginAttack(fighter, fighter.bufferedButton);
+    beginAttack(fighter, fighter.bufferedButton, def);
   }
 }
 
@@ -204,6 +203,7 @@ function zoneHits(
 export function findHits(
   fighters: [FighterState, FighterState],
   telegraphs: readonly Telegraph[],
+  defs: readonly [FighterDef, FighterDef],
 ): Hit[] {
   const hits: Hit[] = [];
   for (const attacker of [0, 1] as const) {
@@ -216,7 +216,8 @@ export function findHits(
         ? overlaps(source, fighters[defender], move)
         : zoneHits(telegraphs, attacker, move.id, fighters[defender]);
     if (landed) {
-      const damage = outgoingDamage(source, fighters[defender], move.damage, attacker);
+      const passive = defs[attacker].passive;
+      const damage = outgoingDamage(source, fighters[defender], move.damage, attacker, passive);
       hits.push({ attacker, defender, move, damage });
     }
   }
@@ -284,13 +285,9 @@ function isUnblocked(outcome: DefenseOutcome): boolean {
 
 /** Resolves all hits of the tick; every hit and its defense outcome is decided before any is applied. */
 export function resolveHits(state: MatchState): void {
-  const hits = findHits(state.fighters, state.telegraphs);
+  const hits = findHits(state.fighters, state.telegraphs, state.defs);
   const outcomes = hits.map((hit) =>
-    resolveDefense(
-      hit.move,
-      state.fighters[hit.defender],
-      getFighterDef(state.fighters[hit.defender].id),
-    ),
+    resolveDefense(hit.move, state.fighters[hit.defender], state.defs[hit.defender]),
   );
   for (const hit of hits) {
     const attack = state.fighters[hit.attacker].attack;

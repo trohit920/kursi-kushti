@@ -12,8 +12,7 @@ import { getFighterDef } from '../../src/core/data/fighters';
 import { getMove } from '../../src/core/data/moves';
 import { resolveDefense } from '../../src/core/guard';
 import { createMatch, stepMatch } from '../../src/core/match';
-import { applyIncoming, outgoingDamage, tickPassive } from '../../src/core/passives';
-import { createFighter } from '../../src/core/rounds';
+import { tickPassive } from '../../src/core/passives';
 import {
   type FighterState,
   type GameEvent,
@@ -21,7 +20,7 @@ import {
   type MatchState,
   NO_INPUT,
 } from '../../src/core/types';
-import { ROSTER_IDS, run, skipIntro } from './helpers';
+import { fighterOf, incoming, outgoing, ROSTER_IDS, run, skipIntro } from './helpers';
 
 const SEED = 42;
 const PUNCH: InputFrame = { ...NO_INPUT, punch: true };
@@ -139,35 +138,35 @@ describe('roster tuning values', () => {
 });
 
 describe('Thick Skin', () => {
-  const strong = (): FighterState => createFighter('gavel', 1100, -1);
+  const strong = (): FighterState => fighterOf('gavel', 1100, -1);
 
   it('takes 15 percent less damage, truncated, and keeps its action on the first hit', () => {
-    const first = applyIncoming(strong(), 100);
+    const first = incoming(strong(), 100);
     expect(first.damage).toBe(85);
     expect(first.flinch).toBe(false);
     expect(first.fighter.passive.armorCooldown).toBe(ARMOR_COOLDOWN_TICKS);
-    expect(applyIncoming(strong(), PUNCH_DAMAGE).damage).toBe(THICK_SKIN_DAMAGE);
+    expect(incoming(strong(), PUNCH_DAMAGE).damage).toBe(THICK_SKIN_DAMAGE);
   });
 
   it('flinches while the armour recharges and is armoured again after 360 ticks', () => {
-    let fighter = applyIncoming(strong(), PUNCH_DAMAGE).fighter;
-    expect(applyIncoming(fighter, PUNCH_DAMAGE).flinch).toBe(true);
+    let fighter = incoming(strong(), PUNCH_DAMAGE).fighter;
+    expect(incoming(fighter, PUNCH_DAMAGE).flinch).toBe(true);
     for (let i = 0; i < ARMOR_COOLDOWN_TICKS - 1; i++) fighter = tickPassive(fighter);
     expect(fighter.passive.armorCooldown).toBe(1);
-    expect(applyIncoming(fighter, PUNCH_DAMAGE).flinch).toBe(true);
+    expect(incoming(fighter, PUNCH_DAMAGE).flinch).toBe(true);
     fighter = tickPassive(fighter);
     expect(fighter.passive.armorCooldown).toBe(0);
-    expect(applyIncoming(fighter, PUNCH_DAMAGE).flinch).toBe(false);
+    expect(incoming(fighter, PUNCH_DAMAGE).flinch).toBe(false);
   });
 
   it('does not spend the armour on chip damage from a block', () => {
-    const result = applyIncoming(strong(), KICK_CHIP, true);
+    const result = incoming(strong(), KICK_CHIP, true);
     expect(result.flinch).toBe(true);
     expect(result.fighter.passive.armorCooldown).toBe(0);
   });
 
   it('keeps flinching for fighters without armour', () => {
-    const result = applyIncoming(createFighter('cockroach', 1100, -1), PUNCH_DAMAGE);
+    const result = incoming(fighterOf('cockroach', 1100, -1), PUNCH_DAMAGE);
     expect(result.flinch).toBe(true);
     expect(result.damage).toBe(PUNCH_DAMAGE);
   });
@@ -221,7 +220,7 @@ describe('Thick Skin', () => {
 
 describe('Family Seat', () => {
   const heir = (health: number): FighterState => ({
-    ...createFighter('cockroach', 1100, -1),
+    ...fighterOf('cockroach', 1100, -1),
     health,
   });
 
@@ -230,21 +229,21 @@ describe('Family Seat', () => {
     [20, 40],
     [1, 500],
   ])('survives a lethal hit at %i health taking %i and wakes at 450', (health, damage) => {
-    const result = applyIncoming(heir(health), damage);
+    const result = incoming(heir(health), damage);
     expect(result.fighter.health).toBe(FAMILY_SEAT_HEALTH);
     expect(result.fighter.passive.usedFamilySeat).toBe(true);
     expect(result.flinch).toBe(true);
   });
 
   it('does not trigger on a hit that leaves health above zero', () => {
-    const result = applyIncoming(heir(41), PUNCH_DAMAGE);
+    const result = incoming(heir(41), PUNCH_DAMAGE);
     expect(result.fighter.health).toBe(1);
     expect(result.fighter.passive.usedFamilySeat).toBe(false);
   });
 
   it('lets the second lethal hit through', () => {
-    const saved = applyIncoming(heir(20), 40).fighter;
-    const second = applyIncoming({ ...saved, health: 20 }, 40);
+    const saved = incoming(heir(20), 40).fighter;
+    const second = incoming({ ...saved, health: 20 }, 40);
     expect(second.fighter.health).toBe(0);
   });
 
@@ -282,8 +281,8 @@ describe('Family Seat', () => {
 });
 
 describe('Home Turf', () => {
-  const attackerAt = (x: number): FighterState => createFighter('shaw', x, 1);
-  const foe = createFighter('mody', 0, -1);
+  const attackerAt = (x: number): FighterState => fighterOf('shaw', x, 1);
+  const foe = fighterOf('mody', 0, -1);
 
   it.each([
     [0, LEFT_HOME_X, HOME_BONUS_DAMAGE],
@@ -295,12 +294,12 @@ describe('Home Turf', () => {
     [1, MID_X - 1, PUNCH_DAMAGE],
     [1, LEFT_HOME_X, PUNCH_DAMAGE],
   ] as [0 | 1, number, number][])('side %i at x %i turns 40 into %i', (side, x, expected) => {
-    expect(outgoingDamage(attackerAt(x), foe, PUNCH_DAMAGE, side)).toBe(expected);
+    expect(outgoing(attackerAt(x), foe, PUNCH_DAMAGE, side)).toBe(expected);
   });
 
   it('does not boost other fighters on a half that is home to a Home Turf fighter', () => {
-    const other = createFighter('mody', LEFT_HOME_X, 1);
-    expect(outgoingDamage(other, foe, PUNCH_DAMAGE, 0)).toBe(PUNCH_DAMAGE);
+    const other = fighterOf('mody', LEFT_HOME_X, 1);
+    expect(outgoing(other, foe, PUNCH_DAMAGE, 0)).toBe(PUNCH_DAMAGE);
   });
 
   it('deals 48 on its home half in a real match and 40 on the far half', () => {
@@ -373,7 +372,7 @@ describe('Red Tape', () => {
 
 describe('Retake', () => {
   const retaker = (held: number): FighterState => ({
-    ...createFighter('palti', 1100, -1),
+    ...fighterOf('palti', 1100, -1),
     action: 'block',
     parryHeldTicks: held,
     perfectWindow: true,

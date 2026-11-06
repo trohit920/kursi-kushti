@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SHIELD_COOLDOWN_TICKS, SHIELD_HP, SPECIAL_MAX, SUPER_MAX } from '../../src/core/constants';
 import { createMatch, stepMatch } from '../../src/core/match';
-import { applyIncoming, outgoingDamage, tickPassive } from '../../src/core/passives';
+import { tickPassive } from '../../src/core/passives';
 import { randomInt } from '../../src/core/rng';
-import { createFighter } from '../../src/core/rounds';
 import {
   type FighterState,
   type GameEvent,
@@ -11,7 +10,7 @@ import {
   type MatchState,
   NO_INPUT,
 } from '../../src/core/types';
-import { deepFreeze, run, skipIntro } from './helpers';
+import { deepFreeze, fighterOf, incoming, outgoing, run, skipIntro } from './helpers';
 
 const PUNCH: InputFrame = { ...NO_INPUT, punch: true };
 const PARRY: InputFrame = { ...NO_INPUT, parry: true };
@@ -62,7 +61,7 @@ function damages(events: GameEvent[], type: 'hit' | 'block'): number[] {
 
 describe('pure passive functions', () => {
   const orator = (stacks: number): FighterState => {
-    const fighter = createFighter('mody', 500, 1);
+    const fighter = fighterOf('mody', 500, 1);
     return { ...fighter, passive: { ...fighter.passive, rollStacks: stacks } };
   };
 
@@ -72,23 +71,23 @@ describe('pure passive functions', () => {
     [3, 46],
     [5, 50],
   ])('On a Roll with %i stacks turns 40 into %i', (stacks, expected) => {
-    const defender = createFighter('cyber', 1100, -1);
-    expect(outgoingDamage(orator(stacks), defender, 40, 0)).toBe(expected);
+    const defender = fighterOf('cyber', 1100, -1);
+    expect(outgoing(orator(stacks), defender, 40, 0)).toBe(expected);
   });
 
   it('truncates scaled damage to an integer', () => {
-    const defender = createFighter('cyber', 1100, -1);
-    expect(outgoingDamage(orator(1), defender, 33, 0)).toBe(34);
+    const defender = fighterOf('cyber', 1100, -1);
+    expect(outgoing(orator(1), defender, 33, 0)).toBe(34);
   });
 
   it('leaves damage alone for attackers without an offensive passive', () => {
-    const attacker = createFighter('cyber', 500, 1);
-    expect(outgoingDamage(attacker, orator(0), 40, 0)).toBe(40);
+    const attacker = fighterOf('cyber', 500, 1);
+    expect(outgoing(attacker, orator(0), 40, 0)).toBe(40);
   });
 
   it('breaks a full shield with 100 damage and lets 20 through', () => {
-    const defender = deepFreeze(createFighter('cyber', 1100, -1));
-    const result = applyIncoming(defender, 100);
+    const defender = deepFreeze(fighterOf('cyber', 1100, -1));
+    const result = incoming(defender, 100);
     expect(result.damage).toBe(20);
     expect(result.fighter.passive.shieldHp).toBe(0);
     expect(result.fighter.passive.shieldCooldown).toBe(SHIELD_COOLDOWN_TICKS);
@@ -97,18 +96,18 @@ describe('pure passive functions', () => {
   });
 
   it('passes damage through unchanged without a shield', () => {
-    const result = applyIncoming(createFighter('mody', 500, 1), 40);
+    const result = incoming(fighterOf('mody', 500, 1), 40);
     expect(result.damage).toBe(40);
     expect(result.flinch).toBe(true);
   });
 
   it('starts the shield full only for Firewall Patch', () => {
-    expect(createFighter('cyber', 0, 1).passive.shieldHp).toBe(SHIELD_HP);
-    expect(createFighter('mody', 0, 1).passive.shieldHp).toBe(0);
+    expect(fighterOf('cyber', 0, 1).passive.shieldHp).toBe(SHIELD_HP);
+    expect(fighterOf('mody', 0, 1).passive.shieldHp).toBe(0);
   });
 
   it('returns the same passive state when ticking a fighter with nothing pending', () => {
-    const fighter = deepFreeze(createFighter('cyber', 0, 1));
+    const fighter = deepFreeze(fighterOf('cyber', 0, 1));
     expect(tickPassive(fighter).passive).toEqual(fighter.passive);
   });
 });

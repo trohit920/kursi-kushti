@@ -18,7 +18,6 @@ import {
   RETAKE_WINDOW_TICKS,
   SUPER_MAX,
 } from './constants';
-import { getFighterDef } from './data/fighters';
 import { inflictDamage } from './passives';
 import type { FighterDef, FighterState, Hit, InputFrame, MatchState, MoveDef } from './types';
 
@@ -69,7 +68,7 @@ function advanceParryTiming(fighter: FighterState, freshPress: boolean, windowTi
  * attack, a stun or a jump landing blocks normally. Nothing starts in the air, in an attack or
  * in any stun, and the block lasts as long as parry stays down.
  */
-export function updateParry(fighter: FighterState, input: InputFrame): void {
+export function updateParry(fighter: FighterState, input: InputFrame, def: FighterDef): void {
   fighter.parryLockoutTicks = Math.max(0, fighter.parryLockoutTicks - 1);
   if (!input.parry) {
     releaseParry(fighter);
@@ -80,11 +79,7 @@ export function updateParry(fighter: FighterState, input: InputFrame): void {
     fighter.perfectWindow = false;
     return;
   }
-  advanceParryTiming(
-    fighter,
-    !fighter.previousInput.parry,
-    getFighterDef(fighter.id).perfectWindowTicks,
-  );
+  advanceParryTiming(fighter, !fighter.previousInput.parry, def.perfectWindowTicks);
   if (fighter.action !== 'blockstun') {
     fighter.action = 'block';
     fighter.actionTicks = 0;
@@ -139,7 +134,7 @@ export function applyPerfectBlock(state: MatchState, hit: Hit): void {
   attacker.actionTicks = PERFECT_STUN_TICKS;
   state.fighters[hit.defender].parryLockoutTicks = 0;
   clearChain(attacker);
-  const bonus = getFighterDef(defender.id).perfectSuperBonus;
+  const bonus = state.defs[hit.defender].perfectSuperBonus;
   defender.super = Math.min(SUPER_MAX, defender.super + bonus);
   state.events.push({ type: 'perfectBlock', defender: hit.defender });
 }

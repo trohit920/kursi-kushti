@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type CustomFighterSpec,
+  defaultChoices,
+  visualFromChoices,
+} from '../../src/core/customFighter';
+import {
   awardMatch,
   defaultSave,
   LEADERBOARD_MAX,
@@ -8,6 +13,7 @@ import {
   NotEnoughApprovalError,
   parseSave,
   purchaseUnlock,
+  SAVE_VERSION,
   unlockCost,
 } from '../../src/core/progression';
 
@@ -40,7 +46,7 @@ function result(overrides: Partial<MatchResult> = {}): MatchResult {
 describe('defaultSave', () => {
   it('has starters unlocked and 80 volumes', () => {
     const save = defaultSave();
-    expect(save.version).toBe(2);
+    expect(save.version).toBe(SAVE_VERSION);
     expect(save.approval).toBe(0);
     expect(save.unlocked).toEqual(STARTERS);
     expect(save.options).toEqual({ masterVolume: 80, musicVolume: 80, sfxVolume: 80 });
@@ -54,7 +60,7 @@ describe('parseSave', () => {
     ['garbage', '{nope'],
     ['non-object json', '42'],
     ['array json', '[]'],
-    ['wrong version', JSON.stringify({ ...defaultSave(), version: 3, approval: 999 })],
+    ['wrong version', JSON.stringify({ ...defaultSave(), version: 4, approval: 999 })],
   ])('returns defaults for %s', (_label, raw) => {
     expect(parseSave(raw)).toEqual(defaultSave());
   });
@@ -96,7 +102,7 @@ describe('parseSave', () => {
       options: { masterVolume: 30, musicVolume: 40, sfxVolume: 50 },
     });
     const save = parseSave(raw);
-    expect(save.version).toBe(2);
+    expect(save.version).toBe(SAVE_VERSION);
     expect(save.approval).toBe(640);
     expect(save.unlocked).toEqual([...STARTERS, 'gavel']);
     expect(save.beaten).toEqual(['shaw']);
@@ -277,5 +283,92 @@ describe('awardMatch score sanitising', () => {
   ])('scores a health percent of %f as %i', (healthPct, counted) => {
     const save = awardMatch(defaultSave(), { ...WIN, healthPct });
     expect(save.leaderboard[0]?.score).toBe(BASE_SCORE + counted);
+  });
+});
+
+describe('save version 3 and custom fighters', () => {
+  const spec = (id: string, name: string): CustomFighterSpec => ({
+    id,
+    name,
+    style: 'kejri',
+    visual: visualFromChoices(defaultChoices()),
+  });
+
+  it('is version 3, and a version 2 save upgrades with its progress and no custom fighters', () => {
+    expect(SAVE_VERSION).toBe(3);
+    const raw = JSON.stringify({
+      version: 2,
+      approval: 410,
+      unlocked: [...STARTERS, 'gavel'],
+      beaten: ['shaw'],
+      leaderboard: [{ fighterId: 'mody', difficulty: 'cm', approval: 200, score: 250 }],
+      options: { masterVolume: 30, musicVolume: 40, sfxVolume: 50 },
+    });
+    const save = parseSave(raw);
+    expect(save.version).toBe(3);
+    expect(save.approval).toBe(410);
+    expect(save.unlocked).toEqual([...STARTERS, 'gavel']);
+    expect(save.beaten).toEqual(['shaw']);
+    expect(save.leaderboard).toHaveLength(1);
+    expect(save.customFighters).toEqual([]);
+  });
+
+  it('round-trips custom fighters through JSON', () => {
+    const saved = {
+      ...defaultSave(),
+      customFighters: [spec('custom-aaaa', 'Zed'), spec('custom-bbbb', 'Yan')],
+    };
+    expect(parseSave(JSON.stringify(saved))).toEqual(saved);
+  });
+
+  it('drops bad custom fighters on load and keeps the good ones', () => {
+    const good = spec('custom-aaaa', 'Zed');
+    const raw = JSON.stringify({
+      ...defaultSave(),
+      customFighters: [
+        good,
+        { ...good, id: 'custom-bbbb', style: 'ghost' },
+        7,
+        null,
+        { ...good, id: 'mody' },
+      ],
+    });
+    expect(parseSave(raw).customFighters).toEqual([good]);
+  });
+
+  it('keeps a leaderboard entry for a custom fighter that no longer exists', () => {
+    const raw = JSON.stringify({
+      ...defaultSave(),
+      leaderboard: [{ fighterId: 'custom-zzzz', difficulty: 'cm', approval: 200, score: 300 }],
+    });
+    expect(parseSave(raw).leaderboard).toEqual([
+      { fighterId: 'custom-zzzz', difficulty: 'cm', approval: 200, score: 300 },
+    ]);
+  });
+
+  it('still drops a leaderboard entry with a malformed fighter id', () => {
+    const raw = JSON.stringify({
+      ...defaultSave(),
+      leaderboard: [{ fighterId: 'custom-<b>', difficulty: 'cm', approval: 200, score: 300 }],
+    });
+    expect(parseSave(raw).leaderboard).toEqual([]);
+  });
+
+  it('awards a custom fighter normal approval and a leaderboard place', () => {
+    const won = awardMatch(
+      { ...defaultSave(), customFighters: [spec('custom-aaaa', 'Zed')] },
+      result({ playerFighterId: 'custom-aaaa', opponentFighterId: 'cyber', difficulty: 'cm' }),
+    );
+    expect(won.approval).toBe(200);
+    expect(won.leaderboard[0]?.fighterId).toBe('custom-aaaa');
+  });
+
+  it('never records a custom opponent as beaten or unlocked', () => {
+    const won = awardMatch(
+      defaultSave(),
+      result({ playerFighterId: 'mody', opponentFighterId: 'custom-aaaa', difficulty: 'pm' }),
+    );
+    expect(won.beaten).toEqual([]);
+    expect(won.unlocked).toEqual(defaultSave().unlocked);
   });
 });

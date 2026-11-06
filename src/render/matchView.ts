@@ -269,8 +269,8 @@ export class MatchView {
     const reduced = this.reducedMotion.matches;
     const target = motionFrame(
       blendFrames(
-        animationFor(before, previous.tick, ages),
-        animationFor(after, state.tick, ages),
+        animationFor(before, state.defs[side], previous.tick, ages),
+        animationFor(after, state.defs[side], state.tick, ages),
         alpha,
       ),
       reduced,

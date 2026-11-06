@@ -4,13 +4,11 @@
  */
 
 import { SPECIAL_MAX, SUPER_GAIN_DIVISOR_TAKEN, SUPER_MAX } from './constants';
-import { getFighterDef } from './data/fighters';
-import type { FighterState } from './types';
+import type { FighterDef, FighterState } from './types';
 
 /** Returns the special meter after one tick of recharge. */
-export function rechargedSpecial(fighter: FighterState): number {
-  const { specialRecharge } = getFighterDef(fighter.id);
-  return Math.min(SPECIAL_MAX, fighter.special + specialRecharge);
+export function rechargedSpecial(fighter: FighterState, def: FighterDef): number {
+  return Math.min(SPECIAL_MAX, fighter.special + def.specialRecharge);
 }
 
 /** Returns the super meter after dealing and taking the given damage, clamped to the maximum. */

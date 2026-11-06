@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game, type MatchSetup, MissingDifficultyError } from '../../src/app/game';
 import { INTRO_TICKS, MAX_STEPS_PER_FRAME, MS_PER_SECOND } from '../../src/core/constants';
+import { getFighterDef } from '../../src/core/data/fighters';
 import type { GameEvent, MatchState } from '../../src/core/types';
 
 const SEED = 42;
@@ -12,12 +13,14 @@ const FULL_FRAME_MS = 84;
 const AI_SETUP: MatchSetup = {
   mode: 'ai',
   fighterIds: ['mody', 'cyber'],
+  defs: [getFighterDef('mody'), getFighterDef('cyber')],
   difficulty: 'mla',
   seed: SEED,
 };
 const HOTSEAT_SETUP: MatchSetup = {
   mode: 'hotseat',
   fighterIds: ['mody', 'cyber'],
+  defs: [getFighterDef('mody'), getFighterDef('cyber')],
   difficulty: null,
   seed: SEED,
 };

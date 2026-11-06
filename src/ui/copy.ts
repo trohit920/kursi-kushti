@@ -60,6 +60,9 @@ export const LEADERBOARD_EMPTY = 'No mandate yet. Win a match.';
 /** Shown on results in place of points, in a two-player match. */
 export const HOTSEAT_NO_POINTS = 'Friendly match. No Approval changes hands.';
 
+/** Shown on the leaderboard for a custom fighter that has since been deleted. */
+export const RETIRED_FIGHTER = 'Retired';
+
 /** Shown beside a random AI opponent. */
 export const RANDOM_OPPONENT_NAME = 'Random';
 export const RANDOM_OPPONENT_LINE = 'High command will decide.';

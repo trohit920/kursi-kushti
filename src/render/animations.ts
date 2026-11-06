@@ -5,9 +5,8 @@
  */
 
 import { WALK_SPEED } from '../core/constants';
-import { getFighterDef } from '../core/data/fighters';
 import { getMove } from '../core/data/moves';
-import type { ActiveAttack, FighterState, MoveDef, MoveProp } from '../core/types';
+import type { ActiveAttack, FighterDef, FighterState, MoveDef, MoveProp } from '../core/types';
 import { blendPose, GUARD, type JointAngles, keyPosesFor, poseFor } from './poses';
 import { posesOf } from './signaturePoses';
 
@@ -199,17 +198,19 @@ function exaggerate(base: JointAngles, pose: JointAngles, factor: number): Joint
   return blendPose(base, pose, factor);
 }
 
+/** The roster fighter whose pose set a fighter uses: its own, or the style a custom fighter borrows. */
+export function poseSetOf(def: FighterDef): string {
+  return def.styleId ?? def.id;
+}
+
 /** The stance a fighter returns to between moves. */
-export function stanceOf(fighterId: string): JointAngles {
-  return posesOf(fighterId).stance;
+export function stanceOf(poseSet: string): JointAngles {
+  return posesOf(poseSet).stance;
 }
 
 /** Windup and strike of a move for a fighter: signature for a special or super. */
-function attackPoses(
-  fighterId: string,
-  move: MoveDef,
-): { windup: JointAngles; strike: JointAngles } {
-  const poses = posesOf(fighterId);
+function attackPoses(poseSet: string, move: MoveDef): { windup: JointAngles; strike: JointAngles } {
+  const poses = posesOf(poseSet);
   if (move.kind === 'special') return poses.special;
   if (move.kind === 'super') return poses.super;
   const keys = keyPosesFor(move);
@@ -244,9 +245,9 @@ function signatureWindupKeys(move: MoveDef, windup: JointAngles): PoseKey[] {
 }
 
 /** Builds the whole track of a move: stance, windup, strike, follow-through and back. */
-function buildAttackTrack(fighterId: string, move: MoveDef): PoseKey[] {
-  const stance = stanceOf(fighterId);
-  const { windup, strike } = attackPoses(fighterId, move);
+function buildAttackTrack(poseSet: string, move: MoveDef): PoseKey[] {
+  const stance = stanceOf(poseSet);
+  const { windup, strike } = attackPoses(poseSet, move);
   const isSignature = move.kind === 'special' || move.kind === 'super';
   const stretch = isSignature ? SIGNATURE_STRIKE_STRETCH : STRIKE_STRETCH;
   const recoveryStart = move.startup + move.active;
@@ -269,11 +270,11 @@ function buildAttackTrack(fighterId: string, move: MoveDef): PoseKey[] {
 const attackTracks = new Map<string, readonly PoseKey[]>();
 
 /** Returns the track of a move for a fighter, built once. */
-function attackTrack(fighterId: string, move: MoveDef): readonly PoseKey[] {
-  const key = `${fighterId}:${move.id}`;
+function attackTrack(poseSet: string, move: MoveDef): readonly PoseKey[] {
+  const key = `${poseSet}:${move.id}`;
   const known = attackTracks.get(key);
   if (known !== undefined) return known;
-  const built = buildAttackTrack(fighterId, move);
+  const built = buildAttackTrack(poseSet, move);
   attackTracks.set(key, built);
   return built;
 }
@@ -296,9 +297,9 @@ function impactSquash(age: number): number {
 }
 
 /** Keys of a KO: stiff reel back, topple, floor slam, bounce, settle and one last twitch. */
-function buildKoTrack(fighter: FighterState): PoseKey[] {
+function buildKoTrack(fighter: FighterState, poseSet: string): PoseKey[] {
   const flat = poseFor(fighter, 0);
-  const stance = stanceOf(fighter.id);
+  const stance = stanceOf(poseSet);
   const reel: JointAngles = { ...stance, ...KO_REEL_JOINTS };
   const falling: JointAngles = { ...reel, ...KO_FALL_JOINTS };
   const bounce: JointAngles = { ...flat, ...KO_BOUNCE_JOINTS };
@@ -322,33 +323,37 @@ function buildKoTrack(fighter: FighterState): PoseKey[] {
 const koTracks = new Map<string, readonly PoseKey[]>();
 
 /** Returns the KO track of a fighter, built once. */
-function koTrack(fighter: FighterState): readonly PoseKey[] {
-  const known = koTracks.get(fighter.id);
+function koTrack(fighter: FighterState, poseSet: string): readonly PoseKey[] {
+  const known = koTracks.get(poseSet);
   if (known !== undefined) return known;
-  const built = buildKoTrack(fighter);
-  koTracks.set(fighter.id, built);
+  const built = buildKoTrack(fighter, poseSet);
+  koTracks.set(poseSet, built);
   return built;
 }
 
 /** Draws a fighter who is down: the flop while the age runs, flat and still after it. */
-function koFrame(fighter: FighterState, context: AnimationContext): AnimationFrame {
+function koFrame(
+  fighter: FighterState,
+  def: FighterDef,
+  context: AnimationContext,
+): AnimationFrame {
   const age = context.koAge ?? KO_SETTLED_TICKS;
-  const { pose, squash } = sampleKeys(koTrack(fighter), age);
+  const { pose, squash } = sampleKeys(koTrack(fighter, poseSetOf(def)), age);
   const stackLean = KO_STACK_LEAN * Math.min(1, age / KO_FALL_TICKS);
   return { pose, squash, capeFlow: KO_FLOW, stackLean, cue: null };
 }
 
 /** Prop of a move for a fighter, from its plain-data look. */
-function movePropOf(fighterId: string, move: MoveDef): MoveProp | null {
-  const { visual } = getFighterDef(fighterId);
+function movePropOf(def: FighterDef, move: MoveDef): MoveProp | null {
+  const { visual } = def;
   if (move.kind === 'special') return visual.specialProp;
   if (move.kind === 'super') return visual.superProp;
   return null;
 }
 
 /** The prop cue of a move in progress: it pops out early and goes away at the end. */
-function attackCue(fighterId: string, attack: ActiveAttack, move: MoveDef): PropCue | null {
-  const prop = movePropOf(fighterId, move);
+function attackCue(def: FighterDef, attack: ActiveAttack, move: MoveDef): PropCue | null {
+  const prop = movePropOf(def, move);
   if (prop === null) return null;
   const total = move.startup + move.active + move.recovery;
   const rising = (attack.frame + 1) / PROP_REVEAL_TICKS;
@@ -366,18 +371,19 @@ function attackLean(attack: ActiveAttack, move: MoveDef): number {
 }
 
 /** Draws a fighter partway through a move. */
-function attackFrame(fighter: FighterState): AnimationFrame {
+function attackFrame(fighter: FighterState, def: FighterDef): AnimationFrame {
   const attack = fighter.attack;
-  if (attack === null) return plainFrame(stanceOf(fighter.id), IDLE_FLOW, 0);
+  const poseSet = poseSetOf(def);
+  if (attack === null) return plainFrame(stanceOf(poseSet), IDLE_FLOW, 0);
   const move = getMove(attack.moveId);
-  const { pose, squash } = sampleKeys(attackTrack(fighter.id, move), attack.frame);
+  const { pose, squash } = sampleKeys(attackTrack(poseSet, move), attack.frame);
   const isSignature = move.kind === 'special' || move.kind === 'super';
   return {
     pose,
     squash,
     capeFlow: isSignature ? SIGNATURE_FLOW : ATTACK_FLOW,
     stackLean: attackLean(attack, move),
-    cue: attackCue(fighter.id, attack, move),
+    cue: attackCue(def, attack, move),
   };
 }
 
@@ -387,12 +393,13 @@ function plainFrame(pose: JointAngles, capeFlow: number, stackLean: number): Ani
 }
 
 /** Draws a winner: rises into the win pose, shows off the super's prop, and bobs happily. */
-function winFrame(fighter: FighterState, age: number): AnimationFrame {
-  const { win } = posesOf(fighter.id);
+function winFrame(def: FighterDef, age: number): AnimationFrame {
+  const poseSet = poseSetOf(def);
+  const { win } = posesOf(poseSet);
   const rise = easeAmount(Math.min(1, age / WIN_RISE_TICKS), 'inOut');
   const bob = Math.sin(age * WIN_BOB_PHASE_PER_TICK) * rise;
-  const pose = blendPose(stanceOf(fighter.id), win, rise);
-  const prop = getFighterDef(fighter.id).visual.superProp;
+  const pose = blendPose(stanceOf(poseSet), win, rise);
+  const prop = def.visual.superProp;
   return {
     pose: {
       ...pose,
@@ -409,14 +416,14 @@ function winFrame(fighter: FighterState, age: number): AnimationFrame {
 }
 
 /** Draws a fighter in movement or in a stun, on top of the shared poses. */
-function movementFrame(fighter: FighterState, tick: number): AnimationFrame {
+function movementFrame(fighter: FighterState, def: FighterDef, tick: number): AnimationFrame {
   const idleSway = Math.sin(tick * STACK_SWAY_PHASE_PER_TICK) * STACK_IDLE_SWAY;
-  const stance = stanceOf(fighter.id);
+  const stance = stanceOf(poseSetOf(def));
   switch (fighter.action) {
     case 'idle':
       return plainFrame(withStance(poseFor(fighter, tick), stance), IDLE_FLOW, idleSway);
     case 'walk': {
-      const stride = tick * (getFighterDef(fighter.id).walkSpeed / WALK_SPEED);
+      const stride = tick * (def.walkSpeed / WALK_SPEED);
       const sway = Math.sin(stride * STACK_WALK_PHASE_PER_TICK) * STACK_WALK_SWAY;
       return plainFrame(withStance(poseFor(fighter, stride), stance), WALK_FLOW, sway);
     }
@@ -463,12 +470,14 @@ export function motionFrame(frame: AnimationFrame, reduced: boolean): AnimationF
 /** Returns the frame of a fighter at a tick; the same inputs always give the same frame. */
 export function animationFor(
   fighter: FighterState,
+  def: FighterDef,
   tick: number,
   context: AnimationContext = RESTING_CONTEXT,
 ): AnimationFrame {
-  if (fighter.action === 'ko') return koFrame(fighter, context);
-  if (context.winAge !== null) return winFrame(fighter, context.winAge);
-  const frame = fighter.action === 'attack' ? attackFrame(fighter) : movementFrame(fighter, tick);
+  if (fighter.action === 'ko') return koFrame(fighter, def, context);
+  if (context.winAge !== null) return winFrame(def, context.winAge);
+  const frame =
+    fighter.action === 'attack' ? attackFrame(fighter, def) : movementFrame(fighter, def, tick);
   if (context.impactAge === null) return frame;
   return { ...frame, squash: frame.squash * impactSquash(context.impactAge) };
 }

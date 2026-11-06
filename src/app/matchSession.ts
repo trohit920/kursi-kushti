@@ -4,7 +4,6 @@
  * on-screen keys, as they would suit only one of the two players (ruling R22).
  */
 
-import { getFighterDef } from '../core/data/fighters';
 import type { GameEvent } from '../core/types';
 import { KEY_LAYOUTS, KeyboardInput } from '../input/keyboard';
 import { MatchView } from '../render/matchView';
@@ -25,10 +24,7 @@ export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): Liv
   const canvas = document.createElement('canvas');
   canvas.id = STAGE_ID;
   hudRoot.before(canvas);
-  const visuals = [
-    getFighterDef(setup.fighterIds[0]).visual,
-    getFighterDef(setup.fighterIds[1]).visual,
-  ] as const;
+  const visuals = [setup.defs[0].visual, setup.defs[1].visual] as const;
   let matchView: MatchView;
   try {
     matchView = new MatchView(canvas, visuals);
@@ -39,10 +35,7 @@ export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): Liv
   const keyboard = new KeyboardInput();
   keyboard.attach(window);
   const isAi = setup.mode === 'ai';
-  const names = [
-    getFighterDef(setup.fighterIds[0]).name,
-    getFighterDef(setup.fighterIds[1]).name,
-  ] as const;
+  const names = [setup.defs[0].name, setup.defs[1].name] as const;
   const hud = new Hud(hudRoot, names, isAi);
   const screenKeys = isAi ? new ScreenKeys(hudRoot, keyboard, KEY_LAYOUTS[0]) : null;
   const eventLog: GameEvent[] = [];

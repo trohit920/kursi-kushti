@@ -15,6 +15,7 @@ import {
 } from './attacks';
 import { resetStaleCombos, tickChainWindow } from './combos';
 import { ROUND_TICKS, START_X } from './constants';
+import { getFighterDef } from './data/fighters';
 import { updateParry } from './guard';
 import { rechargedSpecial } from './meters';
 import { advancePassive } from './passives';
@@ -28,16 +29,32 @@ import {
 } from './physics';
 import { advanceIntro, advanceRoundEnd, checkRoundEnd, createFighter } from './rounds';
 import { pruneTelegraphs } from './telegraphs';
-import { type FighterState, type InputFrame, type MatchState, NO_INPUT } from './types';
+import {
+  type FighterDef,
+  type FighterState,
+  type InputFrame,
+  type MatchState,
+  NO_INPUT,
+} from './types';
 
-/** Match setup: fighter ids and the seed for the random generator. */
+/**
+ * Match setup: fighter ids, the seed for the random generator and, optionally, the resolved
+ * definitions. Without definitions the ids are looked up in the roster; custom fighters pass theirs.
+ */
 export interface MatchConfig {
   fighterIds: [string, string];
   seed: number;
+  defs?: [FighterDef, FighterDef];
+}
+
+/** The definitions a config asks for: the ones it carries, else the roster's for its ids. */
+function resolveDefs(config: MatchConfig): [FighterDef, FighterDef] {
+  return config.defs ?? [getFighterDef(config.fighterIds[0]), getFighterDef(config.fighterIds[1])];
 }
 
 /** Creates a fresh match in the intro phase. */
 export function createMatch(config: MatchConfig): MatchState {
+  const defs = resolveDefs(config);
   return {
     tick: 0,
     seed: config.seed,
@@ -49,10 +66,8 @@ export function createMatch(config: MatchConfig): MatchState {
     roundWins: [0, 0],
     winner: null,
     isDraw: false,
-    fighters: [
-      createFighter(config.fighterIds[0], START_X[0], 1),
-      createFighter(config.fighterIds[1], START_X[1], -1),
-    ],
+    fighters: [createFighter(defs[0], START_X[0], 1), createFighter(defs[1], START_X[1], -1)],
+    defs,
     telegraphs: [],
     events: [],
   };
@@ -83,19 +98,20 @@ function cloneMatch(state: MatchState): MatchState {
 /** Runs one fighter's timers, input handling and movement for the tick. */
 function stepFighter(state: MatchState, side: 0 | 1, input: InputFrame): void {
   const fighter = state.fighters[side];
-  fighter.special = rechargedSpecial(fighter);
+  const def = state.defs[side];
+  fighter.special = rechargedSpecial(fighter, def);
   advancePassive(state, side);
   tickActionTimers(fighter);
   tickChainWindow(fighter);
   advanceAttack(fighter);
-  updateParry(fighter, input);
+  updateParry(fighter, input, def);
   if (canAct(fighter)) {
-    applyWalkInput(fighter, input);
+    applyWalkInput(fighter, input, def.walkSpeed);
     applyJumpInput(fighter, input);
-    if (!tryStartZoneMove(state, side, input)) startAttack(fighter, input);
+    if (!tryStartZoneMove(state, side, input)) startAttack(fighter, input, def);
   } else {
     fighter.velocityX = 0;
-    chainCancel(fighter, input);
+    chainCancel(fighter, input, def);
   }
   integrate(fighter);
   applyKnockback(fighter);

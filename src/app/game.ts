@@ -9,7 +9,7 @@ import { DIFFICULTIES, type DifficultyId } from '../core/ai/difficulty';
 import { advanceClock, type ClockState, createClock } from '../core/clock';
 import { MS_PER_SECOND } from '../core/constants';
 import { createMatch, stepMatch } from '../core/match';
-import type { GameEvent, InputFrame, MatchState } from '../core/types';
+import type { FighterDef, GameEvent, InputFrame, MatchState } from '../core/types';
 import { framesFromHeld, KEY_LAYOUTS } from '../input/keyboard';
 
 /** Added to the match seed so the AI's generator is independent of the match's. */
@@ -20,6 +20,8 @@ const AI_SIDE = 1;
 export interface MatchSetup {
   mode: 'ai' | 'hotseat';
   fighterIds: [string, string];
+  /** The two fighters' definitions, resolved by the app so custom fighters need no global registry. */
+  defs: [FighterDef, FighterDef];
   /** AI strength; null in hotseat, where nobody is the AI. */
   difficulty: DifficultyId | null;
   seed: number;
@@ -131,7 +133,7 @@ export class Game {
     this.match = {
       setup,
       session: this.config.createSession(setup),
-      state: createMatch({ fighterIds: setup.fighterIds, seed: setup.seed }),
+      state: createMatch({ fighterIds: setup.fighterIds, seed: setup.seed, defs: setup.defs }),
       memory: setup.mode === 'ai' ? createAiMemory(setup.seed + AI_SEED_OFFSET) : null,
       clock: createClock(),
       frameHandle: null,

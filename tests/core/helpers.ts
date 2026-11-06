@@ -1,8 +1,16 @@
 /** Test helpers: deep freezing and repeated stepping of a match. */
 
 import { INTRO_TICKS } from '../../src/core/constants';
+import { getFighterDef } from '../../src/core/data/fighters';
 import { stepMatch } from '../../src/core/match';
-import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
+import { applyIncoming, type IncomingResult, outgoingDamage } from '../../src/core/passives';
+import { createFighter } from '../../src/core/rounds';
+import {
+  type FighterState,
+  type InputFrame,
+  type MatchState,
+  NO_INPUT,
+} from '../../src/core/types';
 
 /** Recursively freezes a value so any mutation attempt throws in strict mode. */
 export function deepFreeze<T>(value: T): T {
@@ -60,3 +68,23 @@ export const PARTY_OF: Readonly<Record<string, string>> = {
   camera: 'senaDark',
   anna: 'blackRed',
 };
+
+/** Builds a roster fighter standing at x, facing the given way, at full health. */
+export function fighterOf(id: string, x: number, facing: 1 | -1): FighterState {
+  return createFighter(getFighterDef(id), x, facing);
+}
+
+/** Runs damage through the roster passive of a fighter, found from its id. */
+export function incoming(defender: FighterState, damage: number, isChip = false): IncomingResult {
+  return applyIncoming(defender, getFighterDef(defender.id).passive, damage, isChip);
+}
+
+/** Scales an attacker's damage by the roster passive of its id. */
+export function outgoing(
+  attacker: FighterState,
+  defender: FighterState,
+  baseDamage: number,
+  side: 0 | 1,
+): number {
+  return outgoingDamage(attacker, defender, baseDamage, side, getFighterDef(attacker.id).passive);
+}

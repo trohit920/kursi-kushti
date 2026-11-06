@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Game, type MatchSetup } from '../../src/app/game';
 import { INTRO_TICKS, MAX_STEPS_PER_FRAME } from '../../src/core/constants';
+import { getFighterDef } from '../../src/core/data/fighters';
 import type { GameEvent } from '../../src/core/types';
 
 const SETUP: MatchSetup = {
   mode: 'ai',
   fighterIds: ['mody', 'cyber'],
+  defs: [getFighterDef('mody'), getFighterDef('cyber')],
   difficulty: 'mla',
   seed: 42,
 };

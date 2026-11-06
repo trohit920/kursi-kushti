@@ -4,7 +4,8 @@
  * picks and decide who may pick what. It touches no DOM, so every rule here is covered by tests.
  */
 
-import { FIGHTERS, getFighterDef } from '../core/data/fighters';
+import { resolveFighterDef } from '../core/customFighter';
+import { FIGHTERS } from '../core/data/fighters';
 import { getMove } from '../core/data/moves';
 import { type SaveData, STARTER_FIGHTER_IDS, unlockCost } from '../core/progression';
 
@@ -19,8 +20,18 @@ export const ROSTER_IDS: readonly string[] = [
   ...Object.keys(FIGHTERS).filter((id) => !STARTER_FIGHTER_IDS.includes(id)),
 ];
 
-/** The extra slot after the roster that a Versus AI opponent can use: a random fighter. */
-export const RANDOM_SLOT = ROSTER_IDS.length;
+/**
+ * Where the slots of a select sit: the roster, then the player's own fighters, then the create tile,
+ * then, for a Versus AI opponent only, the random slot. Fixed for one visit to the screen.
+ */
+export interface SlotLayout {
+  /** Roster and custom fighter ids, in slot order. */
+  fighterIds: readonly string[];
+  /** The "Create your own" tile, right after the last fighter. */
+  createSlot: number;
+  /** The random opponent slot, right after the create tile. */
+  randomSlot: number;
+}
 
 const HEX_RADIX = 16;
 const HEX_DIGITS = 6;
@@ -41,6 +52,8 @@ export interface SelectEntry {
   cost: number;
   /** True only for a locked fighter the save can pay for right now. */
   affordable: boolean;
+  /** True for a fighter the player made. */
+  isCustom: boolean;
   /** Shirt colour as a CSS hex string. */
   shirtColor: string;
   /** Waistcoat colour as a CSS hex string. */
@@ -50,9 +63,10 @@ export interface SelectEntry {
 /** Everything the screen shows for one cursor position. */
 export interface SelectModel {
   entries: SelectEntry[];
-  /** The cursor, wrapped into the roster. */
+  /** The cursor, wrapped over the fighters and the create tile. */
   cursor: number;
-  highlighted: SelectEntry;
+  /** The fighter under the cursor; null on the create tile. */
+  highlighted: SelectEntry | null;
 }
 
 /** Cursors and confirmations of the two players. */
@@ -60,6 +74,7 @@ export interface SelectState {
   mode: SelectMode;
   cursors: [number, number];
   confirmed: [boolean, boolean];
+  layout: SlotLayout;
 }
 
 /** What a key press asks for. */
@@ -67,6 +82,7 @@ export type SelectKeyAction =
   | { kind: 'move'; side: Side; delta: number }
   | { kind: 'confirm'; side: Side }
   | { kind: 'buy' }
+  | { kind: 'edit' }
   | { kind: 'back' };
 
 /** Raised when a roster slot has no fighter, which would be a bug in the slot arithmetic. */
@@ -87,10 +103,31 @@ export function wrapCursor(cursor: number, count: number): number {
   return ((cursor % count) + count) % count;
 }
 
+/** Raised when a slot's fighter is in neither the roster nor the save, which would be a bug. */
+export class MissingFighterError extends Error {
+  constructor(fighterId: string) {
+    super(`No definition for fighter ${fighterId}`);
+    this.name = 'MissingFighterError';
+  }
+}
+
+/** Lays out the slots for a save. */
+export function slotLayout(save: SaveData): SlotLayout {
+  const fighterIds = [...ROSTER_IDS, ...save.customFighters.map((spec) => spec.id)];
+  return { fighterIds, createSlot: fighterIds.length, randomSlot: fighterIds.length + 1 };
+}
+
+/** True when the player may use a fighter: unlocked in the roster, or one of their own. */
+export function isOwned(save: SaveData, id: string): boolean {
+  return save.unlocked.includes(id) || save.customFighters.some((spec) => spec.id === id);
+}
+
 /** Builds what a roster slot shows for a save. */
 function buildEntry(id: string, save: SaveData): SelectEntry {
-  const def = getFighterDef(id);
-  const locked = !save.unlocked.includes(id);
+  const def = resolveFighterDef(save.customFighters, id);
+  if (def === null) throw new MissingFighterError(id);
+  const isCustom = !Object.hasOwn(FIGHTERS, id);
+  const locked = !isOwned(save, id);
   const cost = unlockCost(id);
   return {
     id,
@@ -104,6 +141,7 @@ function buildEntry(id: string, save: SaveData): SelectEntry {
     locked,
     cost,
     affordable: locked && save.approval >= cost,
+    isCustom,
     shirtColor: cssColor(def.visual.palette.shirt),
     vestColor: cssColor(def.visual.palette.vest),
   };
@@ -111,33 +149,52 @@ function buildEntry(id: string, save: SaveData): SelectEntry {
 
 /** Works out the lock and affordability of every fighter and which one the cursor is on. */
 export function selectModel(save: SaveData, cursor: number): SelectModel {
-  const entries = ROSTER_IDS.map((id) => buildEntry(id, save));
-  const wrapped = wrapCursor(cursor, entries.length);
-  const highlighted = entries[wrapped];
-  if (highlighted === undefined) throw new EmptyRosterSlotError(wrapped);
-  return { entries, cursor: wrapped, highlighted };
+  const layout = slotLayout(save);
+  const entries = layout.fighterIds.map((id) => buildEntry(id, save));
+  const wrapped = wrapCursor(cursor, layout.createSlot + 1);
+  return { entries, cursor: wrapped, highlighted: entries[wrapped] ?? null };
 }
 
-/** The fighter in a slot, or null for the random slot. */
-export function slotFighter(slot: number): string | null {
-  return ROSTER_IDS[slot] ?? null;
+/** The fighter in a slot, or null for the create tile and the random slot. */
+export function slotFighter(layout: SlotLayout, slot: number): string | null {
+  return layout.fighterIds[slot] ?? null;
 }
 
-/** Picks a roster slot among the unlocked fighters from a random draw, so no party starts first. */
+/** True when a slot is the "Create your own" tile. */
+export function isCreateSlot(state: SelectState, slot: number): boolean {
+  return slot === state.layout.createSlot;
+}
+
+/** Picks a slot among the fighters the player owns from a random draw, so no party starts first. */
 export function randomUnlockedSlot(save: SaveData, draw: number): number {
-  const open = ROSTER_IDS.flatMap((id, slot) => (save.unlocked.includes(id) ? [slot] : []));
+  const open = slotLayout(save).fighterIds.flatMap((id, slot) => (isOwned(save, id) ? [slot] : []));
   return open[draw % open.length] ?? 0;
 }
 
-/** Starts a selection: Versus AI defaults the opponent to random; hotseat players start apart. */
-export function createSelect(mode: SelectMode, firstCursor = 0): SelectState {
-  const second = mode === 'ai' ? RANDOM_SLOT : wrapCursor(firstCursor + 1, ROSTER_IDS.length);
-  return { mode, cursors: [firstCursor, second], confirmed: [false, false] };
+/** The first slot after the given one, wrapping, that holds a fighter the player owns. */
+function nextOwnedSlot(save: SaveData, layout: SlotLayout, first: number): number {
+  for (let step = 1; step <= layout.fighterIds.length; step++) {
+    const slot = wrapCursor(first + step, layout.fighterIds.length);
+    const id = layout.fighterIds[slot];
+    if (id !== undefined && isOwned(save, id)) return slot;
+  }
+  return first;
+}
+
+/**
+ * Starts a selection: Versus AI defaults the opponent to random; hotseat players start apart, with
+ * the second cursor on the next fighter the player owns, never on a locked one.
+ */
+export function createSelect(mode: SelectMode, save: SaveData, firstCursor = 0): SelectState {
+  const layout = slotLayout(save);
+  const second = mode === 'ai' ? layout.randomSlot : nextOwnedSlot(save, layout, firstCursor);
+  return { mode, cursors: [firstCursor, second], confirmed: [false, false], layout };
 }
 
 /** Number of slots a side moves through; only a Versus AI opponent has the random slot. */
 function slotCount(state: SelectState, side: Side): number {
-  return state.mode === 'ai' && side === 1 ? ROSTER_IDS.length + 1 : ROSTER_IDS.length;
+  const withCreate = state.layout.createSlot + 1;
+  return state.mode === 'ai' && side === 1 ? withCreate + 1 : withCreate;
 }
 
 /** The first side still choosing, or null when both have confirmed; pointer input acts for it. */
@@ -175,8 +232,8 @@ export function sideNeedsUnlock(state: SelectState, side: Side): boolean {
 export function canConfirm(state: SelectState, save: SaveData, side: Side): boolean {
   if (!sideCanAct(state, side)) return false;
   if (!sideNeedsUnlock(state, side)) return true;
-  const id = slotFighter(state.cursors[side]);
-  return id !== null && save.unlocked.includes(id);
+  const id = slotFighter(state.layout, state.cursors[side]);
+  return id !== null && isOwned(save, id);
 }
 
 /** Confirms a side's pick; a pick that is not allowed leaves the state unchanged. */
@@ -199,11 +256,11 @@ export function isSelectComplete(state: SelectState): boolean {
   return state.confirmed[0] && state.confirmed[1];
 }
 
-/** The fighter ids of a finished selection; a random slot uses the draw over everyone else. */
+/** The fighter ids of a finished selection; a random slot draws from the roster, never a custom fighter. */
 export function resolveFighters(state: SelectState, randomDraw: number): [string, string] {
-  const first = slotFighter(state.cursors[0]);
+  const first = slotFighter(state.layout, state.cursors[0]);
   if (first === null) throw new EmptyRosterSlotError(state.cursors[0]);
-  const chosen = slotFighter(state.cursors[1]);
+  const chosen = slotFighter(state.layout, state.cursors[1]);
   if (chosen !== null) return [first, chosen];
   const others = ROSTER_IDS.filter((id) => id !== first);
   const drawn = others[wrapCursor(randomDraw, others.length)];
@@ -216,9 +273,9 @@ export function buyTarget(state: SelectState, save: SaveData, onlySide?: Side): 
   const sides: readonly Side[] = onlySide === undefined ? [0, 1] : [onlySide];
   for (const side of sides) {
     if (!sideCanAct(state, side) || !sideNeedsUnlock(state, side)) continue;
-    const id = slotFighter(state.cursors[side]);
+    const id = slotFighter(state.layout, state.cursors[side]);
     if (id === null) continue;
-    if (!save.unlocked.includes(id) && save.approval >= unlockCost(id)) return id;
+    if (!isOwned(save, id) && save.approval >= unlockCost(id)) return id;
   }
   return null;
 }
@@ -234,6 +291,7 @@ const HOTSEAT_CONFIRM_KEYS: Readonly<Record<string, Side>> = { KeyJ: 0, Comma: 1
 const SOLO_CONFIRM_KEYS: ReadonlySet<string> = new Set(['KeyJ', 'Enter', 'Space']);
 const BACK_KEY = 'Escape';
 const BUY_KEY = 'KeyB';
+const EDIT_KEY = 'KeyE';
 const ENTER_KEY = 'Enter';
 
 /** Maps a key in hotseat: each player has their own move and confirm keys. */
@@ -262,5 +320,6 @@ function soloKeyAction(code: string, state: SelectState): SelectKeyAction | null
 export function selectKeyAction(code: string, state: SelectState): SelectKeyAction | null {
   if (code === BACK_KEY) return { kind: 'back' };
   if (code === BUY_KEY) return { kind: 'buy' };
+  if (code === EDIT_KEY) return { kind: 'edit' };
   return state.mode === 'hotseat' ? hotseatKeyAction(code, state) : soloKeyAction(code, state);
 }
