@@ -20,7 +20,7 @@ This section supersedes anything below that conflicts with it.
 | BJP orange | Mitron Mody (`mody`) | Modi | White beard, half-sleeve kurta, jacket | On a Roll |
 | BJP orange | Shaw Saheb (`shaw`) | Amit Shah | Stocky, light kurta, glasses | Home Turf |
 | Congress light blue | Yatra Rahool (`rahool`) | Rahul Gandhi | Short beard, T-shirt | Hostel Hustle, renamed Long Walk |
-| Congress light blue | Khargosh Saheb (`khargosh`) | Kharge | White hair and moustache, white kurta | Thick Skin |
+| Congress light blue | Gavel Saheb (`gavel`) | Kharge | White hair and moustache, white kurta | Thick Skin |
 | SP red and green | Lal Topi Akhil (`akhil`) | Akhilesh Yadav | Red cap, kurta and jacket, tall | Home Turf |
 | AAP sky blue | Muffler Kejri (`kejri`) | Kejriwal | Moustache, thin glasses, muffler | Red Tape, renamed Dharna |
 | CJP brown | Cockroach Convenor (`cockroach`) | Party mascot, no real person | Cockroach costume, lazy posture | Family Seat, renamed Unkillable |
@@ -28,7 +28,7 @@ This section supersedes anything below that conflicts with it.
 | JD(U) green | Palti Babu (`palti`) | Nitish Kumar | Grey hair, slim, light kurta | Retake, renamed U-Turn |
 | BSP blue | Maya Behen (`maya`) | Mayawati | Bobbed hair, spectacles, salwar-kameez | Retake, renamed Command |
 | TDP yellow | Cyber Babu (`cyber`) | Naidu | Glasses, white shirt, laptop | Firewall Patch |
-| Shiv Sena orange | Auto Bhau (`autobhau`) | Shinde | Short beard, stocky | Thick Skin |
+| Shiv Sena orange | Ribbon Bhau (`ribbon`) | Shinde | Short beard, stocky | Thick Skin |
 | Sena (UBT) dark orange | Camera Saheb (`camera`) | Uddhav Thackeray | Grey hair, glasses, camera | Red Tape, renamed Flash |
 | DMK black and red | Scarf Anna (`anna`) | Stalin | Grey moustache, glasses, white shirt, black-red scarf | Home Turf |
 
