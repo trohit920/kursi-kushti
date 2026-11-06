@@ -6,6 +6,7 @@
  */
 
 import { type InputFrame, NO_INPUT } from '../core/types';
+import { FrameCache } from './frameCache';
 import { blockHeld, gateFrame, PAD_DEADZONE, type PadSnapshot, padToFrame } from './gamepad';
 import { assignPads, type PadAssignment } from './padSlots';
 
@@ -23,18 +24,36 @@ export interface RawPad {
 /** Returns the pads the browser knows, with null for empty slots; absent in browsers without the API. */
 export type PadSource = () => ArrayLike<RawPad | null>;
 
-/** Time of the animation frame cachedPads was read in; one frame reads the browser once. */
-let cachedFrame: CSSNumberish | null = null;
-let cachedPads: ArrayLike<RawPad | null> | null = null;
+type PadList = ArrayLike<RawPad | null>;
 
-/** The browser's pads, shared by every reader in one animation frame, or none where the Gamepad API is missing. */
-export function browserPads(): ArrayLike<RawPad | null> {
+/** One browser read per animation frame, shared by the menu reader, the match reader and the gate. */
+const padCache = new FrameCache<PadList>(
+  () => navigator.getGamepads(),
+  () => {
+    const time = document.timeline.currentTime;
+    return typeof time === 'number' ? time : null;
+  },
+);
+let listening = false;
+
+/** Makes the next browserPads call read the browser again; a pad plugged in or out changed the list. */
+export function invalidateBrowserPads(): void {
+  padCache.invalidate();
+}
+
+/** Starts dropping the cache on pad connect and disconnect, once. */
+function listenForPadEvents(): void {
+  if (listening) return;
+  listening = true;
+  window.addEventListener('gamepadconnected', invalidateBrowserPads);
+  window.addEventListener('gamepaddisconnected', invalidateBrowserPads);
+}
+
+/** The browser's pads, shared by every reader in one animation frame, or none without the API. */
+export function browserPads(): PadList {
   if (typeof navigator.getGamepads !== 'function') return [];
-  const frame = document.timeline.currentTime;
-  if (frame !== null && frame === cachedFrame && cachedPads !== null) return cachedPads;
-  cachedPads = navigator.getGamepads();
-  cachedFrame = frame;
-  return cachedPads;
+  listenForPadEvents();
+  return padCache.get();
 }
 
 /** Copies a pad's axes and pressed flags into a reused snapshot. */

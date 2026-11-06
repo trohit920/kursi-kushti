@@ -3,7 +3,7 @@
  * when that changes: touch with fewer than two gamepads and no keyboard seen cannot play hotseat.
  */
 
-import { browserPads } from '../input/padInput';
+import { browserPads, invalidateBrowserPads } from '../input/padInput';
 import { hotseatNeedsDevices } from '../input/touch';
 import type { PreMatchGate } from '../ui/screens/preMatch';
 import { touchMode } from '../ui/touchMode';
@@ -23,12 +23,16 @@ export function hotseatGate(): PreMatchGate {
     blocked: () => hotseatNeedsDevices(touch.isTouch(), connectedPads(), touch.keyboardUsed()),
     subscribe: (listener) => {
       const stopTouch = touch.onChange(listener);
-      window.addEventListener('gamepadconnected', listener);
-      window.addEventListener('gamepaddisconnected', listener);
+      const onPadEvent = (): void => {
+        invalidateBrowserPads();
+        listener();
+      };
+      window.addEventListener('gamepadconnected', onPadEvent);
+      window.addEventListener('gamepaddisconnected', onPadEvent);
       return () => {
         stopTouch();
-        window.removeEventListener('gamepadconnected', listener);
-        window.removeEventListener('gamepaddisconnected', listener);
+        window.removeEventListener('gamepadconnected', onPadEvent);
+        window.removeEventListener('gamepaddisconnected', onPadEvent);
       };
     },
   };
