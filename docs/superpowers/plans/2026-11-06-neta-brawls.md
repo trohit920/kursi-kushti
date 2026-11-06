@@ -411,6 +411,110 @@ README: run instructions, controls, architecture overview, disclaimer. Do not ad
 
 ---
 
+# Revision 2 execution order
+
+Owner direction changed the roster and added free 3D movement (see spec Revision 2). Order after Task 17: 21, 22, 19, 23, 24, 25, 18, 26, 27, 20, then final review. Task 18's joystick and buttons build on Task 25's controls. Task 20 remains the last build step.
+
+## Task 21: Replace roster with the 14 parody fighters and new disclaimer
+
+**Files:** Modify `src/core/data/fighters.ts`, `src/core/data/moves.ts`, `src/core/passives.ts` naming only where display names live, `src/core/progression.ts`, `src/ui/passiveCopy.ts`, `src/ui/copy.ts`, `index.html`, test files. Split data files if over 500 lines.
+
+Fighter ids, names, and passive engines are in the spec's Revision 2 table. Same engine with a new display name; a passive's display name and one-line description are per fighter. Starters: `mody`, `rahool`, `kejri`, `akhil`, `cockroach`, `maya`. Lockable costs: `shaw` 300, `khargosh` 300, `tez` 300, `palti` 300, `cyber` 500, `autobhau` 500, `camera` 500, `anna` 500. Existing saves sanitise cleanly: unknown ids drop, bump `SaveData.version` to 2.
+
+Move names: comic and about public political habits (rally, yatra, sit-in, press conference, slideshow, alliance U-turn, roadshow, manifesto, and so on). Every fighter has 2 signature combos, 2 finishers, a special, and a super, with unique names.
+
+- [ ] Write failing tests: 14 unique ids in the table; every move exists; banned-word list covers real full names, parties, religion, caste, and legal terms; all 14 combos land from every connecting gap; balance round robin at `cm` with `SEED` 42 gives 25-75% for every fighter and a fighter from any one party does not top the table by more than noise; median round stays in 25-50 s; disclaimer verbatim on title, about, and footer; old-roster ids in a save are dropped.
+- [ ] Implement, tune data only. `npm run check`, `npm run build`. Remove the saffron-hue guard (ruling R23 is reversed by the owner's direction: orange is now wanted) but keep the guard against a single fighter wearing the saffron, white, and green trio. Commit `feat: replace roster with parody party fighters`.
+
+## Task 22: Caricature visuals for the 14
+
+**Files:** Modify `src/core/data/fighters.ts` (visual), `src/render/costumes.ts`, `src/render/rigHair.ts`, `src/render/rigHead.ts`, `src/render/moveProps.ts`; test files.
+
+Build each look from the spec table, with reference notes in `.superpowers/sdd/2026-11-06-neta-brawls/party-leaders-research.md`, whose "avoid" lists are binding. Use recognisable caricature, not portrait likeness. No party symbols, no religious markers, no text. Cockroach Convenor is a person in a comic cockroach costume with antennae and no real person's features. Props must be generic: megaphone, laptop, camera, muffler, scarf, walking stick for a yatra.
+
+- [ ] Write failing tests: every fighter has distinct visual data; animation finite for all; prop mapping complete. Implement. `npm run check`, `npm run build`.
+- [ ] Browser QA: contact sheet and silhouettes to `docs/screenshots/rev2-roster.png`; real select to `docs/screenshots/rev2-select.png`. Under 150 draw calls. Commit `feat: add caricature looks for the party roster`.
+
+# Phase 6: Free 3D movement
+
+Design: core gains depth `z` in 0..900 (`ARENA_DEPTH = 900`, `START_Z = 450`). Fighters are locked on to each other. Every attack fixes its direction at start. Hits and zones are oriented floor boxes along that direction: forward reach as today, plus lateral half-depth (`HIT_HALF_DEPTH = 70`), tested against a circular hurtbox of radius 40 by integer projection. Direction vectors are scaled by 1000 and computed with an integer square root, no trigonometry. When both fighters share a `z`, every outcome must equal the side-view game's numbers, so existing tests stay meaningful.
+
+## Task 23: Core 3D movement and hits
+
+**Files:** Create `src/core/geometry.ts`. Modify `src/core/types.ts`, `physics.ts`, `attacks.ts`, `telegraphs.ts`, `rounds.ts`, `match.ts`, `constants.ts`; tests.
+
+**Interfaces:** `InputFrame` gains `up`, `down`. `FighterState` gains `z`, `velocityZ`, `knockbackZ`, `facingX`, `facingZ` (scaled by 1000), kept alongside `facing`. `ActiveAttack` gains `dirX`, `dirZ`. `Telegraph` gains `originX`, `originZ`, `dirX`, `dirZ`, `near`, `far`, `halfDepth`. Pure `isqrt(n)`, `direction(fromX, fromZ, toX, toZ)`, `boxHitsCircle(...)`.
+
+- [ ] Write failing tests: diagonal speed is no faster than straight within integer rounding; stays in arena on both axes; circles never overlap; lock-on updates when not attacking and holds during an attack; sidestep avoids a committed attack and a zone; a same-`z` scenario reproduces today's damage and timing for punch, kick, chain, and zone; knockback pushes along the attack direction and stops at walls in both axes; mirror symmetry through the arena centre; replay determinism, re-record the golden hash with the reason in the commit message; `isqrt` table including 0 and large values.
+- [ ] Implement. `npm run check`, `npm run build` (renderer may use `z` minimally). Commit `feat: add free 3D movement to the core`.
+
+## Task 24: AI and balance in 3D
+
+**Files:** Modify `src/core/ai/ai.ts`, `src/core/ai/reaction.ts`, `tests/core/scriptedHuman.ts`, balance and ladder tests.
+
+- [ ] Write failing tests: AI closes distance in both axes; lower tiers rarely sidestep and upper tiers do; dodge leaves a zone laterally; all existing ladder, balance, median round-length, and human-beats-tier thresholds hold unchanged; no AI corner pinning loop: a fighter is not stuck against a wall for more than 5 s in AI-vs-AI. Implement, tune data or AI only. Commit `feat: teach AI to fight in 3D`.
+
+## Task 25: Camera, controls, and rendering for 3D
+
+**Files:** Modify `src/render/matchView.ts`, `src/render/viewMath.ts`, `src/render/arena.ts`, `src/render/telegraphView.ts`, `src/render/fx.ts`, `src/input/keyboard.ts`, `src/ui/screenKeys.ts`, `src/ui/copy.ts`; tests.
+
+Controls: W up, S down, A left, D right, Space jump (world axes; W is no longer jump). Hotseat P2: arrows move, Right Ctrl or Enter jump. On-screen D-pad gains S and a separate jump button. Camera: tilted about 30 degrees, follows the midpoint and zooms to keep both fighters framed, with limited yaw so controls never invert. Stage becomes a full arena floor that fighters roam, with crowd on the sides. Fighters turn to their facing vector. Zones render as true oriented boxes.
+
+- [ ] Write failing tests: camera frames both fighters for all position pairs and aspect ratios, zoom limits hold, smoothing is frame-rate independent; new key layouts; screen key slots; zone corners match core geometry. Implement. `npm run check`, `npm run build`.
+- [ ] Browser QA with real keys: walk all four directions, sidestep a special, land a chain off-axis, full match. Screenshot `docs/screenshots/rev2-3d.png`. Commit `feat: add 3D camera and controls`.
+
+## Task 26: Realistic lighting and materials
+
+**Files:** Modify `src/render/toon.ts` or replace with `src/render/materials.ts`, `src/render/arena.ts`, `arenaProps.ts`, `crowd.ts`, `matchView.ts`; create `src/render/lighting.ts`.
+
+Physically based materials with procedural textures for floor and fabric, shadow-casting key light, soft fill, tone mapping, a procedural environment map, and an evening rally stage. Caricature proportions stay; no photoreal faces. Outlines are dropped or softened to suit. Budget: at most 150 draw calls and 150k triangles.
+
+- [ ] Write failing tests for pure quality-tier config. Implement. Browser QA: `docs/screenshots/rev2-realistic.png`, check guardrails and that telegraphs and fighters remain readable. Commit `feat: add realistic lighting and materials`.
+
+## Task 27: Smoothness: no hanging or buffering
+
+**Files:** Create `src/render/quality.ts`, `src/app/loading.ts`; modify `src/main.ts`, `src/app/flow.ts`, `src/render/matchView.ts`, `vite.config.ts`.
+
+Adaptive quality: measure frame time over a rolling window and step resolution, shadows, and crowd density down or up with hysteresis, pure and tested. Compile shaders and build match assets before the round starts, behind a short loading screen, with no first-hit hitch: pool every effect and prop. Split Three.js into its own chunk and lazy-load what the title does not need, so the title appears fast. The simulation stays fixed-step and independent of the frame rate. Avoid per-frame allocations in hot render paths.
+
+- [ ] Write failing tests: quality steps down after sustained slow frames, up after sustained fast ones, no oscillation on a mixed trace.
+- [ ] Measure on this machine's real GPU if possible, by launching a headed or GPU-enabled Chromium against the production build (`npm run preview`). Report frame time p50, p95, p99, longest frame, and input-to-first-frame for a full match, plus time to title and time from Fight to first frame, with renderer string proving which GPU ran. Targets: p95 under 16.7 ms on this GPU, no frame over 100 ms after the round starts. If real-GPU launch is impossible, say so plainly. Commit `perf: add adaptive quality and preloading`.
+
+# Revision 3: match types and custom fighters
+
+Execution order after Task 17 is now: 21, 22, 30, 28, 19, 23, 24, 25, 29, 18, 26, 27, 20, then final review.
+
+## Task 30: Create your own fighter
+
+**Files:** Create `src/core/customFighter.ts`, `src/ui/screens/creator.ts`, `src/ui/creator.css`. Modify `src/core/types.ts`, `src/core/match.ts`, `src/core/data/fighters.ts`, `src/core/progression.ts`, `src/ui/screens/characterSelect.ts`, `src/ui/selectModel.ts`, `src/render/rig.ts`.
+
+**Interfaces:** `CustomFighterSpec { id: string; name: string; style: string; visual: FighterVisual }`, where `style` is an existing fighter id supplying moves, combos, passive, and stats, so custom fighters are balanced by construction. `buildCustomDef(spec): FighterDef`, `sanitizeCustomSpec(raw): CustomFighterSpec | null`. `MatchConfig` gains resolved definitions and `MatchState` carries `defs: [FighterDef, FighterDef]`, so the core stays pure with no global registry and state stays serialisable. `SaveData.customFighters`, max `MAX_CUSTOM_FIGHTERS = 6`, version bumped. Names are 1 to 16 characters, trimmed, control characters stripped, and always rendered as text, never as HTML.
+
+Creator flow: reached from character select by a "Create your own" tile. One fighter at a time: name, build, head size, skin tone, hair, facial hair, glasses, outfit colours from a palette, prop from a generic list, fighting style. Live 3D preview. Save, edit, or delete. All options come from fixed lists, with no image upload and no logos or text on clothing. Works with keyboard, mouse, and touch.
+
+- [ ] Write failing tests: build from spec for every style; sanitise rejects bad ids, oversize, wrong types, and unknown options; save round trip and the cap; custom fighter plays a full AI match through `stepMatch` deterministically; a stale style id is dropped safely. Implement. `npm run check`, `npm run build`.
+- [ ] Browser QA: create a fighter, reload, pick it, finish a match, edit it, delete it, try a name containing HTML. Screenshot `docs/screenshots/rev3-creator.png`. Commit `feat: add custom fighter creator`.
+
+## Task 28: Match type menu, arenas, Rally Rumble, Tournament
+
+**Files:** Create `src/core/matchTypes.ts`, `src/core/tournament.ts`, `src/core/rumble.ts`, `src/ui/screens/matchType.ts`, `src/ui/screens/bracket.ts`, `src/render/arenas/*.ts`. Modify `src/app/flow.ts`, `src/render/arena.ts`, `src/core/progression.ts`, `src/ui/copy.ts`.
+
+**Interfaces:** `MatchTypeId = 'classic' | 'rally' | 'lastman' | 'nomans' | 'tlc' | 'tournament'`. `MATCH_TYPES` holds display name, one-line rule, arena id, hotseat availability. Flow: main menu, then match type, then difficulty, then select. Arena ids and themes: `rallyGround` (classic), `packedRally` (rally), `countingHall` (lastman), `monsoonStage` (nomans), `assemblyHall` (tlc), `debateStudio` (tournament). All original, with no real buildings, emblems, flags, or logos. `lastman`, `nomans`, and `tlc` show as coming soon until Task 29.
+
+Rally Rumble: pure sequence state over 1v1 matches: 5 opponents with health carried forward, a small heal between, meters kept. Tournament: pure single-elimination bracket of 8, seeded, 3 rounds, difficulty rises by round, AI-vs-AI results decided by core simulation or by a seeded coin that is documented. Fair across parties. Approval rewards per type, added to the save; hotseat awards none.
+
+- [ ] Write failing tests: bracket seeded and deterministic, always 7 matches, correct winners advance, player elimination ends the run; rumble health carry and win or lose conditions; each match type has an arena; rewards. Implement. `npm run check`, `npm run build`.
+- [ ] Browser QA: play Classic, a Rally Rumble to its end, and a Tournament round, each with its own background. Screenshots to `docs/screenshots/rev3-arena-*.png`. No leaks on arena swap. Commit `feat: add match types, arenas, rumble, and tournament`.
+
+## Task 29: Last Man Standing, No Man Standing, TLC
+
+**Files:** Create `src/core/modes/lastMan.ts`, `src/core/modes/noMans.ts`, `src/core/modes/tlc.ts`, `src/render/itemsView.ts`. Modify `src/core/match.ts`, `src/core/rounds.ts`, `src/core/types.ts`, `src/core/ai/ai.ts`, `src/render/matchView.ts`, `src/ui/hud.ts`.
+
+**Rules:** `MatchState.rules` selects the mode from `createMatch`, and classic behaviour stays byte-identical. Last Man Standing: no timer; at 0 health the fighter falls and a 10-second count runs; repeated presses shorten the rise; rising restores 30%, then 20%, then 10% of max health; a failed count loses; if both are down, the first to rise wins. No Man Standing: one fall, no timer; the safe floor shrinks in steps over 90 s, and outside it a fighter takes 2 health per tick; a double KO is a draw titled "No man standing". TLC: one fall, no timer; items spawn from the seeded RNG at fixed intervals; walking over a chair or ladder picks it up: chair gives +40% damage for 3 hits, ladder gives +40 reach for 3 hits; a table sits on the floor and a fighter knocked into it takes 100 damage and breaks it. Items are in serialisable state. No one-hit KOs, and all slapstick.
+
+- [ ] Write failing tests per mode, including determinism, mirror fairness, AI finishes every mode with no hang (a bounded tick budget for all modes), and classic golden unchanged. Implement. `npm run check`, `npm run build`.
+- [ ] Browser QA: play each to its end with real keys. Enable them in the menu. Commit `feat: add last man standing, no man standing, and TLC`.
+
 # Phase 5: on request only
 
 Tournament, boss, Rally Rumble, online rooms. Not planned here.

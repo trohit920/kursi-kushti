@@ -4,6 +4,39 @@ Status: derived from the owner's brief. The owner skipped the design interview a
 build to start, with a demo at the end of each phase. Items marked "builder's call" were not
 decided by the owner and can be changed.
 
+## Revision 2 (owner direction, 2026-11-06)
+
+This section supersedes anything below that conflicts with it.
+
+- The owner replaced the invented archetypes with parody caricatures of real party leaders, resembling them "not exactly but a little". The 14 fighters are in the table below, and the original 8 are retired.
+- Still forbidden: real names, photos in the game, photoreal likenesses of real people, party logos, election symbols, flags, religious attire or markers, jokes about religion, caste, or region, claims about health, family, or legal cases, and any incitement to real-world violence or hatred. Humour targets public political habits. Party colours are allowed. No party is favoured in stats or copy.
+- Disclaimer, verbatim, replacing the earlier wording: "Parody for fun. Caricatures of public figures. Events are fictional, and no person or party has endorsed this game."
+- Local use for now. A lawyer's read is advised before public release.
+- Combat becomes free 3D movement in the arena. "Realistic" means realistic lighting, shadows, materials, and stage, with caricature proportions kept (builder's call on the no-photoreal limit).
+- Experience goal from the owner: "best play experience with no hanging and buffering".
+
+| Colour | Fighter (id) | Parody of | Look | Passive |
+|---|---|---|---|---|
+| BJP orange | Mitron Mody (`mody`) | Modi | White beard, half-sleeve kurta, jacket | On a Roll |
+| BJP orange | Shaw Saheb (`shaw`) | Amit Shah | Stocky, light kurta, glasses | Home Turf |
+| Congress light blue | Yatra Rahool (`rahool`) | Rahul Gandhi | Short beard, T-shirt | Hostel Hustle, renamed Long Walk |
+| Congress light blue | Khargosh Saheb (`khargosh`) | Kharge | White hair and moustache, white kurta | Thick Skin |
+| SP red and green | Lal Topi Akhil (`akhil`) | Akhilesh Yadav | Red cap, kurta and jacket, tall | Home Turf |
+| AAP sky blue | Muffler Kejri (`kejri`) | Kejriwal | Moustache, thin glasses, muffler | Red Tape, renamed Dharna |
+| CJP brown | Cockroach Convenor (`cockroach`) | Party mascot, no real person | Cockroach costume, lazy posture | Family Seat, renamed Unkillable |
+| RJD green | Tez Bhaiya (`tez`) | Tejashwi Yadav | Tall, athletic, short beard, stole | On a Roll |
+| JD(U) green | Palti Babu (`palti`) | Nitish Kumar | Grey hair, slim, light kurta | Retake, renamed U-Turn |
+| BSP blue | Maya Behen (`maya`) | Mayawati | Bobbed hair, spectacles, salwar-kameez | Retake, renamed Command |
+| TDP yellow | Cyber Babu (`cyber`) | Naidu | Glasses, white shirt, laptop | Firewall Patch |
+| Shiv Sena orange | Auto Bhau (`autobhau`) | Shinde | Short beard, stocky | Thick Skin |
+| Sena (UBT) dark orange | Camera Saheb (`camera`) | Uddhav Thackeray | Grey hair, glasses, camera | Red Tape, renamed Flash |
+| DMK black and red | Scarf Anna (`anna`) | Stalin | Grey moustache, glasses, white shirt, black-red scarf | Home Turf |
+
+## Revision 3 (owner direction, 2026-11-06)
+
+- The player chooses a match type, and the background changes with it: Rally Rumble, Last Man Standing, No Man Standing, TLC, and Tournament, plus Classic best of 3 (builder's call to keep it). Rules and arenas are in plan Tasks 28 and 29. Rally Rumble is sequential 1v1, not 4 on stage.
+- Players can create their own fighter, one at a time, from fixed option lists, with a fighting style copied from an existing fighter. No photo upload.
+
 ## Intent
 
 A real, playable browser game: a comedic arena brawler satirising the tropes of Indian politics
