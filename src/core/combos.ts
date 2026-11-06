@@ -35,11 +35,16 @@ export function openChainWindow(fighter: FighterState): void {
   fighter.chainTicksLeft = CHAIN_WINDOW_TICKS;
 }
 
-/** Zeroes each fighter's combo count once the opponent is no longer in hitstun. */
+/** True while the fighter is helpless from a hit: hitstun or a broken guard. */
+function isStunned(fighter: FighterState): boolean {
+  return fighter.action === 'hitstun' || fighter.action === 'guardBroken';
+}
+
+/** Zeroes each fighter's combo count once the opponent is no longer stunned. */
 export function resetStaleCombos(fighters: [FighterState, FighterState]): void {
   const [first, second] = fighters;
-  if (second.action !== 'hitstun') first.comboHits = 0;
-  if (first.action !== 'hitstun') second.comboHits = 0;
+  if (!isStunned(second)) first.comboHits = 0;
+  if (!isStunned(first)) second.comboHits = 0;
 }
 
 /** Counts the idle window down while the fighter is not attacking; clears the chain at zero. */

@@ -119,6 +119,17 @@ export interface FighterState {
   bufferedButton: AttackButton | null;
   /** Hits landed on the opponent since they were last free of hitstun. */
   comboHits: number;
+  /** Ticks parry has been held since the press that began the block, capped just past the perfect-block timing. */
+  parryHeldTicks: number;
+  /** True while a hit landing now would be a perfect block (the press is within the window). */
+  perfectWindow: boolean;
+}
+
+/** One resolved hit, computed before any state changes are applied. */
+export interface Hit {
+  attacker: 0 | 1;
+  defender: 0 | 1;
+  move: MoveDef;
 }
 
 /** Colours of a fighter's model, as 0xRRGGBB numbers. */
@@ -184,7 +195,19 @@ export type GameEvent =
       x: number;
       y: number;
       blocked: boolean;
-    };
+    }
+  | {
+      type: 'block';
+      attacker: 0 | 1;
+      defender: 0 | 1;
+      moveId: string;
+      /** Chip damage dealt through the block. */
+      damage: number;
+      x: number;
+      y: number;
+    }
+  | { type: 'perfectBlock'; defender: 0 | 1 }
+  | { type: 'guardBreak'; defender: 0 | 1 };
 
 /** High-level stage of a match. */
 export type MatchPhase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';

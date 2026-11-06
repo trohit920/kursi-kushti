@@ -180,6 +180,20 @@ const BLOCK: JointAngles = {
   rightKnee: 0.5,
 };
 
+const BLOCK_IMPACT: JointAngles = {
+  ...BLOCK,
+  bodyPitch: -0.04,
+  spineBend: 0.05,
+  headPitch: 0.4,
+  headRoll: 0.12,
+  leftShoulder: 1.4,
+  rightShoulder: 1.4,
+  leftElbow: 2.1,
+  rightElbow: 2.1,
+  leftHip: 0.62,
+  leftKnee: 1.0,
+};
+
 const GUARD_BROKEN: JointAngles = {
   ...GUARD,
   bodyPitch: 0.3,
@@ -339,8 +353,9 @@ export function poseFor(fighter: FighterState, tick: number): JointAngles {
     case 'hitstun':
       return hitPose(fighter, tick);
     case 'block':
-    case 'blockstun':
       return BLOCK;
+    case 'blockstun':
+      return BLOCK_IMPACT;
     case 'guardBroken':
       return guardBrokenPose(tick);
     case 'ko':

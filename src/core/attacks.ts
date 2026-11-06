@@ -11,38 +11,39 @@ import {
   CHAIN_LUNGE_KNOCKBACK,
   FIGHTER_HALF_WIDTH,
   FIGHTER_HEIGHT,
+  HITBOX_BOTTOM,
+  HITBOX_TOP,
+  MIDPOINT_DIVISOR,
 } from './constants';
 import { getFighterDef } from './data/fighters';
 import { getMove } from './data/moves';
+import {
+  applyBlock,
+  applyGuardBreak,
+  applyPerfectBlock,
+  type DefenseOutcome,
+  resolveDefense,
+} from './guard';
 import { gainSuper } from './meters';
-import type { AttackButton, FighterState, InputFrame, MatchState, MoveDef } from './types';
+import type { AttackButton, FighterState, Hit, InputFrame, MatchState, MoveDef } from './types';
 
-/** Lowest point of an attack hitbox above the attacker's feet, in world units. */
-const HITBOX_BOTTOM = 60;
-/** Highest point of an attack hitbox above the attacker's feet, in world units. */
-const HITBOX_TOP = 160;
-/** Divisor used to find the vertical middle of the hitbox. */
-const MIDPOINT_DIVISOR = 2;
 /** Knockback lost per tick, in world units per tick. */
 const KNOCKBACK_DECAY = 1;
 const MIN_X = FIGHTER_HALF_WIDTH;
 const MAX_X = ARENA_WIDTH - FIGHTER_HALF_WIDTH;
-
-/** One resolved hit, computed before any state changes are applied. */
-export interface Hit {
-  attacker: 0 | 1;
-  defender: 0 | 1;
-  move: MoveDef;
-}
 
 /** True when the fighter is free to walk, jump or start an attack. */
 export function canAct(fighter: FighterState): boolean {
   return fighter.action === 'idle' || fighter.action === 'walk' || fighter.action === 'jump';
 }
 
-/** Counts down hitstun and blockstun and frees the fighter when the timer runs out. */
+/** Counts down hitstun, blockstun and guard break and frees the fighter when the timer runs out. */
 export function tickActionTimers(fighter: FighterState): void {
-  if (fighter.action !== 'hitstun' && fighter.action !== 'blockstun') return;
+  const timed =
+    fighter.action === 'hitstun' ||
+    fighter.action === 'blockstun' ||
+    fighter.action === 'guardBroken';
+  if (!timed) return;
   fighter.actionTicks -= 1;
   if (fighter.actionTicks <= 0) {
     fighter.actionTicks = 0;
@@ -152,8 +153,20 @@ export function findHits(fighters: [FighterState, FighterState]): Hit[] {
   return hits;
 }
 
-/** Applies one hit: damage floored at zero, hitstun, knockback, loss of the defender's attack. */
-function applyHit(state: MatchState, hit: Hit): void {
+/**
+ * Applies one hit by how the defender received it. A plain hit or a guard break deals full damage,
+ * hitstun and knockback and drops the defender's attack; a guard break then swaps the stun for
+ * the guard-broken state.
+ */
+function applyHit(state: MatchState, hit: Hit, outcome: DefenseOutcome): void {
+  if (outcome === 'block') {
+    applyBlock(state, hit);
+    return;
+  }
+  if (outcome === 'perfect') {
+    applyPerfectBlock(state, hit);
+    return;
+  }
   const defender = state.fighters[hit.defender];
   const attacker = state.fighters[hit.attacker];
   const { move } = hit;
@@ -177,11 +190,19 @@ function applyHit(state: MatchState, hit: Hit): void {
     y: attacker.y + Math.trunc((HITBOX_BOTTOM + HITBOX_TOP) / MIDPOINT_DIVISOR),
     blocked: false,
   });
+  if (outcome === 'guardBreak') applyGuardBreak(state, hit);
 }
 
-/** Resolves all hits of the tick; every hit is decided before any is applied. */
+/** Resolves all hits of the tick; every hit and its defense outcome is decided before any is applied. */
 export function resolveHits(state: MatchState): void {
   const hits = findHits(state.fighters);
+  const outcomes = hits.map((hit) =>
+    resolveDefense(
+      hit.move,
+      state.fighters[hit.defender],
+      getFighterDef(state.fighters[hit.defender].id),
+    ),
+  );
   for (const hit of hits) {
     const attack = state.fighters[hit.attacker].attack;
     if (attack !== null) {
@@ -190,5 +211,7 @@ export function resolveHits(state: MatchState): void {
       openChainWindow(state.fighters[hit.attacker]);
     }
   }
-  for (const hit of hits) applyHit(state, hit);
+  hits.forEach((hit, index) => {
+    applyHit(state, hit, outcomes[index] ?? 'hit');
+  });
 }

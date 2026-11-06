@@ -14,6 +14,7 @@ import {
 } from './attacks';
 import { resetStaleCombos, tickChainWindow } from './combos';
 import { ROUND_TICKS, START_X } from './constants';
+import { updateParry } from './guard';
 import { rechargedSpecial } from './meters';
 import {
   applyJumpInput,
@@ -79,6 +80,7 @@ function stepFighter(fighter: FighterState, input: InputFrame): void {
   tickActionTimers(fighter);
   tickChainWindow(fighter);
   advanceAttack(fighter);
+  updateParry(fighter, input);
   if (canAct(fighter)) {
     applyWalkInput(fighter, input);
     applyJumpInput(fighter, input);

@@ -94,6 +94,15 @@ describe('poseFor', () => {
     expect(poseFor(fighterIn('ko'), TICK).bodyPitch).toBeLessThan(-1.4);
   });
 
+  it('gives block, blockstun and guard broken three distinct poses', () => {
+    const block = poseFor(fighterIn('block'), TICK);
+    const blockstun = poseFor(fighterIn('blockstun', { actionTicks: 8 }), TICK);
+    const broken = poseFor(fighterIn('guardBroken', { actionTicks: 40 }), TICK);
+    expect(blockstun).not.toEqual(block);
+    expect(broken).not.toEqual(block);
+    expect(broken).not.toEqual(blockstun);
+  });
+
   it.each(EVERY_FIGHTER)('is finite for %s', (_label, fighter) => {
     expect(Object.values(poseFor(fighter, TICK)).every(Number.isFinite)).toBe(true);
   });

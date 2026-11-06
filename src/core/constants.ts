@@ -71,3 +71,33 @@ export const CHAIN_LUNGE_KNOCKBACK = 13;
 
 /** Damage taken is divided by this to get the super meter it fills. */
 export const SUPER_GAIN_DIVISOR_TAKEN = 2;
+
+/** Lowest point of an attack hitbox above the attacker feet, in world units. */
+export const HITBOX_BOTTOM = 60;
+
+/** Highest point of an attack hitbox above the attacker feet, in world units. */
+export const HITBOX_TOP = 160;
+
+/** Divisor used to find the vertical middle of the hitbox. */
+export const MIDPOINT_DIVISOR = 2;
+
+/** Damage dealt through a normal block is the move damage divided by this (chip damage). */
+export const CHIP_DIVISOR = 4;
+
+/**
+ * A parry pressed at most this many ticks before a hit lands is a perfect block. The press tick
+ * itself is tick 0, so a press 8 ticks before impact is perfect and 9 ticks before is a normal block.
+ */
+export const PERFECT_BLOCK_WINDOW_TICKS = 8;
+
+/** Hitstun, in ticks, of an attacker whose hit was perfectly blocked. */
+export const PERFECT_STUN_TICKS = 30;
+
+/** Super meter a defender gains for a perfect block. */
+export const PERFECT_SUPER_BONUS = 100;
+
+/** Ticks a defender stays guard broken after a guard-break hit lands on a block. */
+export const GUARD_BROKEN_TICKS = 40;
+
+/** A blocked hit pushes the defender back by the move knockback divided by this. */
+export const BLOCK_KNOCKBACK_DIVISOR = 2;

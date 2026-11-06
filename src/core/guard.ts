@@ -1,0 +1,133 @@
+/**
+ * Defensive rules: holding parry to block, the perfect-block timing window, and how a hit lands on
+ * a guard (chip damage, perfect block, guard break). Functions mutate the fighter or match they are
+ * given, which the step function has already copied.
+ */
+
+import { clearChain } from './combos';
+import {
+  BLOCK_KNOCKBACK_DIVISOR,
+  CHIP_DIVISOR,
+  GUARD_BROKEN_TICKS,
+  HITBOX_BOTTOM,
+  HITBOX_TOP,
+  MIDPOINT_DIVISOR,
+  PERFECT_BLOCK_WINDOW_TICKS,
+  PERFECT_STUN_TICKS,
+  PERFECT_SUPER_BONUS,
+  SUPER_MAX,
+} from './constants';
+import { gainSuper } from './meters';
+import type { FighterDef, FighterState, Hit, InputFrame, MatchState, MoveDef } from './types';
+
+/** How an incoming hit is received by its defender. */
+export type DefenseOutcome = 'hit' | 'block' | 'perfect' | 'guardBreak';
+
+/** parryHeldTicks stops counting one past the perfect window; nothing needs a longer hold. */
+const PARRY_HELD_CAP = PERFECT_BLOCK_WINDOW_TICKS + 1;
+
+/** True while the defender is guarding: holding block or recovering from a blocked hit. */
+function isGuarding(fighter: FighterState): boolean {
+  return fighter.action === 'block' || fighter.action === 'blockstun';
+}
+
+/** True when the fighter could start a block now: standing on the ground and free to act. */
+function canStartBlock(fighter: FighterState): boolean {
+  return fighter.grounded && (fighter.action === 'idle' || fighter.action === 'walk');
+}
+
+/** Drops the block: parry timing resets and a held block returns to idle. */
+function releaseParry(fighter: FighterState): void {
+  fighter.parryHeldTicks = 0;
+  fighter.perfectWindow = false;
+  if (fighter.action === 'block') {
+    fighter.action = 'idle';
+    fighter.actionTicks = 0;
+  }
+}
+
+/**
+ * Starts, holds or releases the block from this tick's parry input. A block starts only from a
+ * fresh press while free on the ground (or by carrying on a held block after blockstun), is held
+ * for as long as parry stays down, and never starts in the air, in an attack or in any stun.
+ * The press tick is tick 0 of the perfect-block timing.
+ */
+export function updateParry(fighter: FighterState, input: InputFrame): void {
+  if (!input.parry) {
+    releaseParry(fighter);
+    return;
+  }
+  const freshPress = !fighter.previousInput.parry;
+  const carriedOn = fighter.parryHeldTicks > 0 && !freshPress;
+  if (isGuarding(fighter) || (canStartBlock(fighter) && (freshPress || carriedOn))) {
+    fighter.parryHeldTicks = freshPress ? 0 : Math.min(PARRY_HELD_CAP, fighter.parryHeldTicks + 1);
+    fighter.perfectWindow = fighter.parryHeldTicks <= PERFECT_BLOCK_WINDOW_TICKS;
+    if (fighter.action !== 'blockstun') {
+      fighter.action = 'block';
+      fighter.actionTicks = 0;
+    }
+    fighter.velocityX = 0;
+    return;
+  }
+  fighter.parryHeldTicks = 0;
+  fighter.perfectWindow = false;
+}
+
+/**
+ * Decides how a hit lands: a perfect block beats everything, a guard-break move breaks any other
+ * guard, a plain move is blocked, and an unguarded defender is simply hit. Facing is not checked.
+ * The defender's static definition is accepted so passive abilities can adjust this later.
+ */
+export function resolveDefense(
+  attackMove: MoveDef,
+  defender: FighterState,
+  _def: FighterDef,
+): DefenseOutcome {
+  if (!isGuarding(defender)) return 'hit';
+  if (defender.action === 'block' && defender.perfectWindow) return 'perfect';
+  return attackMove.guardBreak ? 'guardBreak' : 'block';
+}
+
+/** Applies a normal block: chip damage, shared super gain, blockstun and halved knockback. */
+export function applyBlock(state: MatchState, hit: Hit): void {
+  const attacker = state.fighters[hit.attacker];
+  const defender = state.fighters[hit.defender];
+  const chip = Math.min(defender.health, Math.trunc(hit.move.damage / CHIP_DIVISOR));
+  defender.health -= chip;
+  attacker.super = gainSuper(attacker, chip, 0);
+  defender.super = gainSuper(defender, 0, chip);
+  defender.action = 'blockstun';
+  defender.actionTicks = hit.move.blockstun;
+  defender.knockbackX = attacker.facing * Math.trunc(hit.move.knockback / BLOCK_KNOCKBACK_DIVISOR);
+  state.events.push({
+    type: 'block',
+    attacker: hit.attacker,
+    defender: hit.defender,
+    moveId: hit.move.id,
+    damage: chip,
+    x: defender.x,
+    y: attacker.y + Math.trunc((HITBOX_BOTTOM + HITBOX_TOP) / MIDPOINT_DIVISOR),
+  });
+}
+
+/** Applies a perfect block: no damage, the attacker is stunned and loses the chain, defender gains super. */
+export function applyPerfectBlock(state: MatchState, hit: Hit): void {
+  const attacker = state.fighters[hit.attacker];
+  const defender = state.fighters[hit.defender];
+  attacker.attack = null;
+  attacker.action = 'hitstun';
+  attacker.actionTicks = PERFECT_STUN_TICKS;
+  clearChain(attacker);
+  defender.super = Math.min(SUPER_MAX, defender.super + PERFECT_SUPER_BONUS);
+  state.events.push({ type: 'perfectBlock', defender: hit.defender });
+}
+
+/** Puts the defender of an already-applied full-damage hit into the guard-broken state. */
+export function applyGuardBreak(state: MatchState, hit: Hit): void {
+  const defender = state.fighters[hit.defender];
+  defender.action = 'guardBroken';
+  defender.actionTicks = GUARD_BROKEN_TICKS;
+  defender.parryHeldTicks = 0;
+  defender.perfectWindow = false;
+  state.events.push({ type: 'guardBreak', defender: hit.defender });
+}
