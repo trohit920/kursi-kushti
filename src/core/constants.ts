@@ -32,10 +32,10 @@ export const HIT_HALF_DEPTH = 35;
 
 /**
  * Lateral half-size of a special's floor box, in world units. With the 40 unit hurtbox radius a
- * defender must reach 115 units from the centre line, which a normal walker can do from a short way
- * into the startup (see the dodge window tests).
+ * defender must reach 95 units from the centre line, which a speed 6 walker does in 16 steps, so a
+ * 12 tick human reaction still escapes a startup 30 special (ruling R40; see the dodge window tests).
  */
-export const SPECIAL_ZONE_HALF_DEPTH = 75;
+export const SPECIAL_ZONE_HALF_DEPTH = 55;
 
 /** Lateral half-size of a super's floor box, in world units: wide, so only an early sidestep escapes it. */
 export const SUPER_ZONE_HALF_DEPTH = 140;

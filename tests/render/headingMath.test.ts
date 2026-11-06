@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { FIGHTER_HALF_WIDTH } from '../../src/core/constants';
 import {
   bodyYaw,
+  FEET_RING_COLORS,
+  FEET_RING_RADIUS,
   headingOf,
   interpolatePosition,
   lerpAngle,
   worldToSceneZ,
 } from '../../src/render/viewMath';
+
+describe('feet rings', () => {
+  it('have the true radius of the core hurtbox, at scene scale', () => {
+    expect(FEET_RING_RADIUS * 100).toBeCloseTo(FIGHTER_HALF_WIDTH);
+  });
+
+  it('tell the players apart with a colour each', () => {
+    expect(FEET_RING_COLORS[0]).not.toBe(FEET_RING_COLORS[1]);
+  });
+});
 
 describe('worldToSceneZ', () => {
   it('centres the depth on 0 at 100 world units per scene unit, with low z far away', () => {

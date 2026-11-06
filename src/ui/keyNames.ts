@@ -29,6 +29,7 @@ const SPECIAL_KEY_NAMES: Readonly<Record<string, string>> = {
   ShiftLeft: 'Left Shift',
   ShiftRight: 'Right Shift',
   Escape: 'Esc',
+  NumpadEnter: 'Numpad Enter',
 };
 
 /** Actions listed one per row, after the combined Move row. */

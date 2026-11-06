@@ -13,6 +13,7 @@ import type { Telegraph } from '../core/types';
 import {
   CAMERA_FOV_DEGREES,
   lerp,
+  smoothingFactor,
   WORLD_UNITS_PER_SCENE_UNIT,
   worldToSceneX,
   worldToSceneZ,
@@ -30,6 +31,15 @@ export const CAMERA_MAX_YAW = 0.14;
 export const CAMERA_RATE = 0.09;
 /** The gentler follow used under reduced motion. */
 export const CAMERA_REDUCED_RATE = 0.04;
+/**
+ * While a zone is live the camera closes on a framing that includes it this much faster, so it is in
+ * view by the zone's first active tick (the shortest startup is well over 20 ticks).
+ */
+export const CAMERA_ZONE_RATE = 0.2;
+export const CAMERA_REDUCED_ZONE_RATE = 0.14;
+/** Most any one pose coordinate moves per tick while a zone is live, in scene units: never a cut. */
+export const CAMERA_ZONE_MAX_STEP = 0.42;
+export const CAMERA_REDUCED_ZONE_MAX_STEP = 0.3;
 /** Height of the tallest fighter's head above its feet, in scene units. */
 export const FIGHTER_TOP = 2.5;
 
@@ -59,15 +69,21 @@ const HUD_BAND_PX = 118;
 const HUD_BAND_MAX_SHARE = 0.31;
 const BOTTOM_MARGIN = 0.03;
 const SIDE_MARGIN = 0.04;
-/** On-screen key sizes, as in styles.css: clamp(48px, min(6.5vw, 11vh), 64px) with a small gap. */
+/** On-screen key sizes; a test ties these to SCREEN_KEY_CSS and so to styles.css. */
 const KEY_MIN_PX = 48;
 const KEY_MAX_PX = 64;
-const KEY_WIDTH_SHARE = 0.065;
-const KEY_HEIGHT_SHARE = 0.11;
+const KEY_WIDTH_PERCENT = 6.5;
+const KEY_HEIGHT_PERCENT = 11;
 const KEY_GAP_MIN_PX = 4;
 const KEY_GAP_MAX_PX = 8;
-const KEY_GAP_WIDTH_SHARE = 0.007;
+const KEY_GAP_WIDTH_PERCENT = 0.7;
 const KEYS_ACROSS = 3;
+const PERCENT = 100;
+/** The clamps styles.css must use for the keys, built from the numbers framing relies on. */
+export const SCREEN_KEY_CSS = {
+  size: `clamp(${KEY_MIN_PX}px, min(${KEY_WIDTH_PERCENT}vw, ${KEY_HEIGHT_PERCENT}vh), ${KEY_MAX_PX}px)`,
+  gap: `clamp(${KEY_GAP_MIN_PX}px, ${KEY_GAP_WIDTH_PERCENT}vw, ${KEY_GAP_MAX_PX}px)`,
+} as const;
 /** Below this aspect the keys sit under the fight instead of either side of it. */
 const LANDSCAPE_ASPECT = 1.2;
 /** Space under a portrait fight for the keys, which also leaves the pill of Parry above them. */
@@ -336,6 +352,49 @@ export function followPose(pose: CameraPose, target: CameraPose, amount: number)
   pose.back = lerp(pose.back, target.back, amount);
 }
 
+/** What decides how fast the camera moves this frame. */
+export interface CameraStepMode {
+  /** True while any zone is on the floor, warning or live. */
+  zonesLive: boolean;
+  reduced: boolean;
+}
+
+/** One coordinate's move toward a target by a share, no further than a limit. */
+function cappedStep(from: number, to: number, amount: number, limit: number): number {
+  const step = (to - from) * amount;
+  return from + Math.min(limit, Math.max(-limit, step));
+}
+
+/**
+ * Moves the camera one frame. Zones arrive only through the target, at their own faster capped rate,
+ * so a zone starting is a quick pull back and never a cut. `held` is what must never leave the frame:
+ * the fighters, plus any zone already at its active tick.
+ */
+export function stepCamera(
+  pose: CameraPose,
+  target: CameraPose,
+  held: FrameSubjects,
+  aspect: number,
+  safe: SafeFrame,
+  elapsedTicks: number,
+  mode: CameraStepMode,
+): void {
+  if (mode.zonesLive) {
+    const rate = mode.reduced ? CAMERA_REDUCED_ZONE_RATE : CAMERA_ZONE_RATE;
+    const perTick = mode.reduced ? CAMERA_REDUCED_ZONE_MAX_STEP : CAMERA_ZONE_MAX_STEP;
+    const amount = smoothingFactor(rate, elapsedTicks);
+    const limit = perTick * Math.max(0, elapsedTicks);
+    pose.yaw = lerp(pose.yaw, target.yaw, amount);
+    pose.side = cappedStep(pose.side, target.side, amount, limit);
+    pose.rise = cappedStep(pose.rise, target.rise, amount, limit);
+    pose.back = cappedStep(pose.back, target.back, amount, limit);
+  } else {
+    const rate = mode.reduced ? CAMERA_REDUCED_RATE : CAMERA_RATE;
+    followPose(pose, target, smoothingFactor(rate, elapsedTicks));
+  }
+  holdInFrame(pose, held, aspect, safe);
+}
+
 /** Moves a lagging pose only as far as needed to keep every subject in the safe frame. */
 export function holdInFrame(
   pose: CameraPose,
@@ -416,7 +475,7 @@ export function cameraPitch(): number {
 /** Width in pixels of one on-screen key, as styles.css works it out. */
 function keySizePx(width: number, height: number): number {
   return clamp(
-    Math.min(KEY_WIDTH_SHARE * width, KEY_HEIGHT_SHARE * height),
+    Math.min((KEY_WIDTH_PERCENT * width) / PERCENT, (KEY_HEIGHT_PERCENT * height) / PERCENT),
     KEY_MIN_PX,
     KEY_MAX_PX,
   );
@@ -428,7 +487,7 @@ export function safeFrameFor(width: number, height: number, hasScreenKeys: boole
   const safe: SafeFrame = { top, bottom: BOTTOM_MARGIN, left: SIDE_MARGIN, right: SIDE_MARGIN };
   if (!hasScreenKeys) return safe;
   const key = keySizePx(width, height);
-  const gap = clamp(KEY_GAP_WIDTH_SHARE * width, KEY_GAP_MIN_PX, KEY_GAP_MAX_PX);
+  const gap = clamp((KEY_GAP_WIDTH_PERCENT * width) / PERCENT, KEY_GAP_MIN_PX, KEY_GAP_MAX_PX);
   if (width / height < LANDSCAPE_ASPECT) {
     return { ...safe, bottom: (PORTRAIT_KEY_ROWS * (key + gap)) / height };
   }

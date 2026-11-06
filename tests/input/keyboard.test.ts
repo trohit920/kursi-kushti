@@ -4,6 +4,7 @@ import {
   applyKeyEvent,
   clearHeld,
   framesFromHeld,
+  isGameKey,
   KEY_LAYOUTS,
   KeyboardInput,
 } from '../../src/input/keyboard';
@@ -27,6 +28,7 @@ const PLAYER_TWO_KEYS: ReadonlyArray<[string, keyof InputFrame]> = [
   ['ArrowUp', 'up'],
   ['ArrowDown', 'down'],
   ['Enter', 'jump'],
+  ['NumpadEnter', 'jump'],
   ['Comma', 'punch'],
   ['Period', 'kick'],
   ['Slash', 'special'],
@@ -74,6 +76,11 @@ describe('KEY_LAYOUTS', () => {
 
   it('binds no Ctrl, Alt or Meta key: Ctrl held with the other player on W closes the tab', () => {
     for (const code of codes) expect(code).not.toMatch(/^(Control|Alt|Meta|OS)/);
+  });
+
+  it('knows the keys of both players, and no others', () => {
+    for (const code of codes) expect(isGameKey(code)).toBe(true);
+    for (const code of ['Tab', 'F5', 'Escape', 'KeyZ']) expect(isGameKey(code)).toBe(false);
   });
 
   it('reports a diagonal as two directions', () => {

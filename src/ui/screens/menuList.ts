@@ -1,10 +1,11 @@
 /**
  * A keyboard-first list of real buttons. Arrow keys or WASD move focus and wrap, J or Enter or Space
  * activate, and a mouse hover moves focus too, so there is only ever one highlight. An optional arm
- * delay keeps the buttons inert for a moment, so keys still being mashed cannot press them.
+ * delay keeps the buttons inert until the game keys have gone quiet, so a mash cannot press them.
  */
 
-import { rematchArmed } from '../rematchGuard';
+import { isGameKey } from '../../input/keyboard';
+import { quietSinceAfterKey, rematchArmed } from '../rematchGuard';
 
 /** One entry of the list. */
 export interface MenuItem {
@@ -27,7 +28,7 @@ export class MenuList {
   readonly node = document.createElement('div');
   private readonly buttons: HTMLButtonElement[];
   private readonly armDelayMs: number;
-  private shownAtMs: number | null = null;
+  private quietSinceMs: number | null = null;
   private armTimer: number | null = null;
 
   constructor(items: readonly MenuItem[], className: string, armDelayMs = 0) {
@@ -43,16 +44,14 @@ export class MenuList {
       this.buttons[0]?.focus();
       return;
     }
-    this.shownAtMs = performance.now();
+    this.quietSinceMs = performance.now();
     for (const button of this.buttons) button.disabled = true;
-    this.armTimer = window.setTimeout(() => {
-      for (const button of this.buttons) button.disabled = false;
-      this.buttons[0]?.focus();
-    }, this.armDelayMs);
+    this.startArmTimer();
   }
 
   /** Moves focus or activates; returns true when the key was used. */
   onKey(event: KeyboardEvent): boolean {
+    if (this.armTimer !== null && isGameKey(event.code) && !event.repeat) this.noteMash();
     if (NEXT_KEYS.has(event.code)) return this.moveFocus(event, 1);
     if (PREVIOUS_KEYS.has(event.code)) return this.moveFocus(event, -1);
     if (event.code !== ACTIVATE_KEY || event.repeat) return false;
@@ -65,6 +64,23 @@ export class MenuList {
   dispose(): void {
     if (this.armTimer !== null) window.clearTimeout(this.armTimer);
     this.armTimer = null;
+  }
+
+  /** Arms the buttons once the delay has passed with no timer restart. */
+  private startArmTimer(): void {
+    this.armTimer = window.setTimeout(() => {
+      this.armTimer = null;
+      for (const button of this.buttons) button.disabled = false;
+      this.buttons[0]?.focus();
+    }, this.armDelayMs);
+  }
+
+  /** A game key pressed while arming: the quiet window starts again from now. */
+  private noteMash(): void {
+    const now = performance.now();
+    this.quietSinceMs = quietSinceAfterKey(this.quietSinceMs, now);
+    if (this.armTimer !== null) window.clearTimeout(this.armTimer);
+    this.startArmTimer();
   }
 
   /** Builds one wired button. */
@@ -91,7 +107,7 @@ export class MenuList {
     }
     if (item.onFocus !== undefined) button.addEventListener('focus', item.onFocus);
     button.addEventListener('click', () => {
-      if (this.armDelayMs > 0 && !rematchArmed(this.shownAtMs, performance.now())) return;
+      if (this.armDelayMs > 0 && !rematchArmed(this.quietSinceMs, performance.now())) return;
       item.onSelect();
     });
     button.addEventListener('mouseenter', () => button.focus());

@@ -258,8 +258,8 @@ describe('zones as oriented boxes', () => {
     expect(next.telegraphs[0]).toMatchObject({ x0: 540, x1: 840 });
     const angled = stepMatch(fightAt([500, 100], [800, 500]), [SPECIAL, NO_INPUT]);
     const telegraph = angled.telegraphs[0];
-    expect(telegraph?.x0).toBe(500 + 24 - 60);
-    expect(telegraph?.x1).toBe(500 + 204 + 60);
+    expect(telegraph?.x0).toBe(500 + 24 - 44);
+    expect(telegraph?.x1).toBe(500 + 204 + 44);
   });
 
   it('is equally fair at a wall: same relative placement, same outcome, on both axes', () => {

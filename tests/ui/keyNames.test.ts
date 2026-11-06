@@ -14,6 +14,7 @@ describe('keyName', () => {
     ['ShiftLeft', 'Left Shift'],
     ['ShiftRight', 'Right Shift'],
     ['Space', 'Space'],
+    ['NumpadEnter', 'Numpad Enter'],
   ])('names %s as %s', (code, name) => {
     expect(keyName(code)).toBe(name);
   });
@@ -39,7 +40,7 @@ describe('controlsRows', () => {
   it('reads the player 2 layout from its real bindings', () => {
     const rows = controlsRows(KEY_LAYOUTS[1]);
     expect(rows[0]?.keys).toBe('Up arrow / Left arrow / Down arrow / Right arrow');
-    expect(rows[1]?.keys).toBe('Enter');
+    expect(rows[1]?.keys).toBe('Enter / Numpad Enter');
     expect(rows[2]?.keys).toBe(',');
     expect(rows[6]?.keys).toBe('Right Shift');
   });

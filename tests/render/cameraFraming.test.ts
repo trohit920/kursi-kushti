@@ -1,13 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ARENA_DEPTH, ARENA_WIDTH, JUMP_VELOCITY } from '../../src/core/constants';
-import type { Telegraph } from '../../src/core/types';
+import { ARENA_DEPTH, ARENA_WIDTH, JUMP_VELOCITY, SUPER_MAX } from '../../src/core/constants';
+import { getMove } from '../../src/core/data/moves';
+import { createMatch, stepMatch } from '../../src/core/match';
+import { type InputFrame, type MatchState, NO_INPUT, type Telegraph } from '../../src/core/types';
 import {
   CAMERA_MAX_BACK,
   CAMERA_MAX_YAW,
   CAMERA_MIN_BACK,
   CAMERA_RATE,
   CAMERA_REDUCED_RATE,
+  CAMERA_REDUCED_ZONE_MAX_STEP,
   CAMERA_TILT_DEGREES,
+  CAMERA_ZONE_MAX_STEP,
   type CameraPose,
   FIGHTER_TOP,
   FrameSubjects,
@@ -16,11 +21,15 @@ import {
   holdInFrame,
   projectPoint,
   type SafeFrame,
+  SCREEN_KEY_CSS,
   safeFrameFor,
+  stepCamera,
   viewRay,
+  zoneOnFloor,
 } from '../../src/render/cameraFraming';
 import { smoothingFactor, worldToSceneX, worldToSceneZ } from '../../src/render/viewMath';
 
+const STYLES = readFileSync('src/ui/styles.css', 'utf8');
 const ASPECTS: readonly number[] = [0.46, 1, 4 / 3, 16 / 9, 844 / 390, 2.33, 3];
 const SAFE: SafeFrame = { top: 0.16, bottom: 0.03, left: 0.05, right: 0.05 };
 const GRID_X: readonly number[] = [0, 400, 800, 1200, ARENA_WIDTH];
@@ -251,6 +260,127 @@ describe('holdInFrame', () => {
     expect(held.back).toBeCloseTo(pose.back, 9);
     expect(held.side).toBeCloseTo(pose.side, 9);
     expect(held.rise).toBeCloseTo(pose.rise, 9);
+  });
+});
+
+describe('a zone starting during a fight', () => {
+  /** The three replays where the camera cut hardest: attacker first, in world units. */
+  const REPLAYS: ReadonlyArray<readonly [string, string, Spot, Spot]> = [
+    ['akhil', 'mody', [1461, 520], [1389, 327]],
+    ['mody', 'cyber', [310, 498], [340, 344]],
+    ['ribbon', 'mody', [243, 426], [348, 217]],
+    ['akhil', 'mody', [1389, 327], [1461, 520]],
+    ['mody', 'cyber', [340, 344], [310, 498]],
+    ['ribbon', 'mody', [348, 217], [243, 426]],
+  ];
+  const VIEWS: ReadonlyArray<readonly [number, number]> = [
+    [1280, 720],
+    [844, 390],
+  ];
+  const PRESS: InputFrame = { ...NO_INPUT, super: true };
+
+  /** Runs a super from its press to its first active tick, returning the biggest step. */
+  function replay(
+    [attacker, defender, first, second]: (typeof REPLAYS)[number],
+    [width, height]: (typeof VIEWS)[number],
+    reduced: boolean,
+  ): { largest: number; pose: CameraPose; state: MatchState; safe: SafeFrame; aspect: number } {
+    let state = createMatch({ fighterIds: [attacker, defender], seed: 7 });
+    while (state.phase !== 'fight') state = stepMatch(state, [NO_INPUT, NO_INPUT]);
+    state.fighters[0].x = first[0];
+    state.fighters[0].z = first[1];
+    state.fighters[1].x = second[0];
+    state.fighters[1].z = second[1];
+    state.fighters[0].super = SUPER_MAX;
+    const aspect = width / height;
+    const safe = safeFrameFor(width, height, true);
+    const wanted = new FrameSubjects();
+    const held = new FrameSubjects();
+    const load = (current: MatchState): void => {
+      wanted.clear();
+      held.clear();
+      for (const fighter of current.fighters) {
+        wanted.addFighter(worldToSceneX(fighter.x), worldToSceneZ(fighter.z));
+        held.addFighter(worldToSceneX(fighter.x), worldToSceneZ(fighter.z));
+      }
+      for (const telegraph of current.telegraphs) {
+        wanted.addZone(telegraph);
+        if (current.tick >= telegraph.activeTick) held.addZone(telegraph);
+      }
+    };
+    load(state);
+    const pose = frameCamera(wanted, aspect, safe);
+    let largest = 0;
+    let pressed = false;
+    for (let i = 0; i < 200; i++) {
+      state = stepMatch(state, [pressed ? NO_INPUT : PRESS, NO_INPUT]);
+      pressed = true;
+      load(state);
+      const before = { ...pose };
+      stepCamera(pose, frameCamera(wanted, aspect, safe), held, aspect, safe, 1, {
+        zonesLive: state.telegraphs.length > 0,
+        reduced,
+      });
+      for (const key of ['side', 'rise', 'back'] as const) {
+        largest = Math.max(largest, Math.abs(pose[key] - before[key]));
+      }
+      const zone = state.telegraphs[0];
+      if (zone !== undefined && state.tick >= zone.activeTick) break;
+    }
+    return { largest, pose, state, safe, aspect };
+  }
+
+  it.each(
+    REPLAYS.flatMap((replayCase) =>
+      VIEWS.flatMap((view) =>
+        [false, true].map(
+          (reduced) =>
+            [replayCase[0], replayCase[2][0], view[1], reduced, replayCase, view] as const,
+        ),
+      ),
+    ),
+  )(
+    '%s from x %i at height %i, reduced %s: no cut, and framed by the active tick',
+    (_a, _x, _h, reduced, replayCase, view) => {
+      const { largest, pose, state, safe, aspect } = replay(replayCase, view, reduced);
+      const limit = reduced ? CAMERA_REDUCED_ZONE_MAX_STEP : CAMERA_ZONE_MAX_STEP;
+      expect(largest).toBeLessThanOrEqual(limit + EPSILON);
+      const zone = state.telegraphs[0];
+      if (zone === undefined) throw new RangeError('the super made no zone');
+      expect(getMove(zone.moveId).kind).toBe('super');
+      expect(state.tick).toBe(zone.activeTick);
+      for (const [x, z] of zoneOnFloor(zone)) {
+        const seen = projectPoint(pose, worldToSceneX(x), 0, worldToSceneZ(z), aspect);
+        expect(seen.x).toBeGreaterThanOrEqual(-1 + 2 * safe.left - EPSILON);
+        expect(seen.x).toBeLessThanOrEqual(1 - 2 * safe.right + EPSILON);
+        expect(seen.y).toBeGreaterThanOrEqual(-1 + 2 * safe.bottom - EPSILON);
+        expect(seen.y).toBeLessThanOrEqual(1 - 2 * safe.top + EPSILON);
+      }
+    },
+  );
+
+  it('caps a step by the ticks it covers, and is gentler under reduced motion', () => {
+    expect(CAMERA_REDUCED_ZONE_MAX_STEP).toBeLessThan(CAMERA_ZONE_MAX_STEP);
+    const subjects = subjectsOf([800, 450], [900, 450]);
+    const pose: CameraPose = { yaw: 0, side: 0, rise: 0, back: CAMERA_MAX_BACK };
+    const target: CameraPose = { yaw: 0, side: 0, rise: 0, back: CAMERA_MIN_BACK };
+    stepCamera(pose, target, subjects, 16 / 9, SAFE, 2, { zonesLive: true, reduced: false });
+    expect(CAMERA_MAX_BACK - pose.back).toBeCloseTo(2 * CAMERA_ZONE_MAX_STEP);
+  });
+
+  it('eases at the normal rate when no zone is live', () => {
+    const subjects = subjectsOf([800, 450], [900, 450]);
+    const pose: CameraPose = { yaw: 0, side: 0, rise: 0, back: 30 };
+    const target: CameraPose = { yaw: 0, side: 0, rise: 0, back: 20 };
+    stepCamera(pose, target, subjects, 16 / 9, SAFE, 1, { zonesLive: false, reduced: false });
+    expect(pose.back).toBeCloseTo(30 - 10 * CAMERA_RATE);
+  });
+});
+
+describe('the on-screen key sizes', () => {
+  it('match the clamps in styles.css, which is what really sizes the keys', () => {
+    expect(STYLES).toContain(`--screen-key-size: ${SCREEN_KEY_CSS.size};`);
+    expect(STYLES).toContain(`--screen-key-gap: ${SCREEN_KEY_CSS.gap};`);
   });
 });
 

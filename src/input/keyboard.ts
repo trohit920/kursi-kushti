@@ -34,7 +34,7 @@ export const KEY_LAYOUTS: readonly [KeyLayout, KeyLayout] = [
     right: ['ArrowRight'],
     up: ['ArrowUp'],
     down: ['ArrowDown'],
-    jump: ['Enter'],
+    jump: ['Enter', 'NumpadEnter'],
     punch: ['Comma'],
     kick: ['Period'],
     special: ['Slash'],
@@ -46,6 +46,11 @@ export const KEY_LAYOUTS: readonly [KeyLayout, KeyLayout] = [
 const GAME_KEYS: ReadonlySet<string> = new Set(
   KEY_LAYOUTS.flatMap((layout) => BUTTONS.flatMap((button) => layout[button])),
 );
+
+/** True for a key that is bound to some action of either player. */
+export function isGameKey(code: string): boolean {
+  return GAME_KEYS.has(code);
+}
 
 /** Returns the held set after a key goes down or up; the input set is left untouched. */
 export function applyKeyEvent(

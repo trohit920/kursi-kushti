@@ -266,10 +266,10 @@ describe('recorded 3D AI matches', () => {
       `"winner 0 tick 5775 wins 2 0 | health 290 0 | x 1238 1009 | z 623 523"`,
     );
     expect(aiMatch(['anna', 'tez'], SEED + 1)).toMatchInlineSnapshot(
-      `"winner 0 tick 8953 wins 2 1 | health 760 0 | x 1013 684 | z 640 831"`,
+      `"winner 1 tick 8489 wins 1 2 | health 0 244 | x 422 322 | z 40 100"`,
     );
     expect(aiMatch(['rahool', 'palti'], SEED + 2)).toMatchInlineSnapshot(
-      `"winner 0 tick 4129 wins 2 0 | health 1688 0 | x 932 1050 | z 736 778"`,
+      `"winner 0 tick 4339 wins 2 0 | health 1608 0 | x 1240 1456 | z 658 527"`,
     );
   });
 });

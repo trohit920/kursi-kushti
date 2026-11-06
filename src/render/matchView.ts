@@ -18,19 +18,16 @@ import {
 } from './animations';
 import { type Arena, createArena } from './arena';
 import {
-  CAMERA_RATE,
-  CAMERA_REDUCED_RATE,
   type CameraPose,
   cameraPitch,
   cameraPosition,
   FrameSubjects,
-  followPose,
   frameCamera,
-  holdInFrame,
   projectPoint,
   type SafeFrame,
   type SeenPoint,
   safeFrameFor,
+  stepCamera,
 } from './cameraFraming';
 import { Fx, type ShakeOffset } from './fx';
 import { fighterAtRest } from './poses';
@@ -40,6 +37,8 @@ import { disposeTree } from './toon';
 import {
   bodyYaw,
   CAMERA_FOV_DEGREES,
+  FEET_RING_COLORS,
+  FEET_RING_RADIUS,
   headingOf,
   interpolatePosition,
   lerp,
@@ -76,6 +75,13 @@ const SHADOW_MIN_SCALE = 0.6;
 const SHADOW_MIN_OPACITY_SHARE = 0.72;
 /** Draw order after the zones, so a shadow always shows on top of a warning. */
 const SHADOW_RENDER_ORDER = 5;
+
+const RING_THICKNESS = 0.06;
+const RING_SEGMENTS = 40;
+/** Just above the shadow. */
+const RING_Y = 0.08;
+const RING_OPACITY = 0.95;
+const RING_RENDER_ORDER = 6;
 const SHADOW_COLOR_STOPS: ReadonlyArray<[number, string]> = [
   [0, 'rgba(23,18,31,1)'],
   [0.55, 'rgba(23,18,31,0.75)'],
@@ -118,6 +124,8 @@ interface FighterSlot {
   rig: FighterRig;
   shadow: THREE.Mesh;
   shadowMaterial: THREE.MeshBasicMaterial;
+  /** Coloured ring on the floor at the true edge of the fighter's body. */
+  feetRing: THREE.Mesh;
   frame: AnimationFrame | null;
   /** Ticks since a hit last landed, a KO began and a win began; null when none is running. */
   ages: AnimationContext;
@@ -145,8 +153,29 @@ function createShadowTexture(): THREE.Texture {
   return new THREE.CanvasTexture(canvas);
 }
 
-/** Builds the rig and shadow of one fighter and adds them to the scene. */
-function createSlot(scene: THREE.Scene, visual: FighterVisual): FighterSlot {
+/**
+ * Builds the flat ring round a fighter's feet in that player's colour. It draws over bodies, as its
+ * job is to show where the fighter behind stands when the one in front hides them.
+ */
+function createFeetRing(color: number): THREE.Mesh {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(FEET_RING_RADIUS - RING_THICKNESS, FEET_RING_RADIUS, RING_SEGMENTS),
+    new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: RING_OPACITY,
+      depthWrite: false,
+      depthTest: false,
+    }),
+  );
+  ring.rotation.x = -Math.PI * HALF;
+  ring.position.y = RING_Y;
+  ring.renderOrder = RING_RENDER_ORDER;
+  return ring;
+}
+
+/** Builds the rig, shadow and feet ring of one fighter and adds them to the scene. */
+function createSlot(scene: THREE.Scene, visual: FighterVisual, ringColor: number): FighterSlot {
   const rig = createRig(visual);
   const shadowMaterial = new THREE.MeshBasicMaterial({
     map: createShadowTexture(),
@@ -161,11 +190,13 @@ function createSlot(scene: THREE.Scene, visual: FighterVisual): FighterSlot {
   shadow.rotation.x = -Math.PI * HALF;
   shadow.position.y = SHADOW_Y;
   shadow.renderOrder = SHADOW_RENDER_ORDER;
-  scene.add(rig.root, shadow);
+  const feetRing = createFeetRing(ringColor);
+  scene.add(rig.root, shadow, feetRing);
   return {
     rig,
     shadow,
     shadowMaterial,
+    feetRing,
     frame: null,
     ages: { impactAge: null, koAge: null, winAge: null },
     worldX: 0,
@@ -187,7 +218,9 @@ export class MatchView {
   private current: MatchState | null = null;
   private renderTime = 0;
   private pose: CameraPose | null = null;
-  private readonly subjects = new FrameSubjects();
+  /** Everything the camera aims to show, and the part of it that must never leave the frame. */
+  private readonly wanted = new FrameSubjects();
+  private readonly held = new FrameSubjects();
   private readonly hasScreenKeys: boolean;
   private safe: SafeFrame = safeFrameFor(1, 1, false);
   private readonly fx: Fx;
@@ -209,7 +242,10 @@ export class MatchView {
     this.arena = createArena(arenaId);
     this.scene.background = this.arena.background;
     this.scene.add(this.arena.group);
-    this.slots = [createSlot(this.scene, visuals[0]), createSlot(this.scene, visuals[1])];
+    this.slots = [
+      createSlot(this.scene, visuals[0], FEET_RING_COLORS[0]),
+      createSlot(this.scene, visuals[1], FEET_RING_COLORS[1]),
+    ];
     const reduceMotion = (): boolean => this.reducedMotion.matches;
     this.fx = new Fx(this.scene, {
       fighterPoint: (side) => ({ x: this.slots[side].worldX, z: this.slots[side].worldZ }),
@@ -270,6 +306,7 @@ export class MatchView {
     for (const slot of this.slots) {
       slot.rig.dispose();
       disposeTree(slot.shadow);
+      disposeTree(slot.feetRing);
     }
     this.fx.dispose();
     this.telegraphs.dispose();
@@ -356,6 +393,8 @@ export class MatchView {
     const scale = lerp(1, SHADOW_MIN_SCALE, lift);
     slot.shadow.position.x = sceneX;
     slot.shadow.position.z = sceneZ;
+    slot.feetRing.position.x = sceneX;
+    slot.feetRing.position.z = sceneZ;
     slot.shadow.scale.set(scale, scale, 1);
     slot.shadowMaterial.opacity = SHADOW_OPACITY * lerp(1, SHADOW_MIN_OPACITY_SHARE, lift);
   }
@@ -392,20 +431,28 @@ export class MatchView {
 
   /** Eases the camera toward the framing of the fighters and live zones, then holds them in it. */
   private syncCamera(state: MatchState, elapsedTicks: number): void {
-    const { subjects } = this;
-    subjects.clear();
+    const { wanted, held } = this;
+    wanted.clear();
+    held.clear();
     for (const slot of this.slots) {
-      subjects.addFighter(worldToSceneX(slot.worldX), worldToSceneZ(slot.worldZ));
+      const sceneX = worldToSceneX(slot.worldX);
+      const sceneZ = worldToSceneZ(slot.worldZ);
+      wanted.addFighter(sceneX, sceneZ);
+      held.addFighter(sceneX, sceneZ);
     }
-    for (const telegraph of state.telegraphs) subjects.addZone(telegraph);
+    for (const telegraph of state.telegraphs) {
+      wanted.addZone(telegraph);
+      if (state.tick >= telegraph.activeTick) held.addZone(telegraph);
+    }
     const { aspect } = this.camera;
-    const target = frameCamera(subjects, aspect, this.safe);
+    const target = frameCamera(wanted, aspect, this.safe);
     if (this.pose === null) {
       this.pose = target;
     } else {
-      const rate = this.reducedMotion.matches ? CAMERA_REDUCED_RATE : CAMERA_RATE;
-      followPose(this.pose, target, smoothingFactor(rate, elapsedTicks));
-      holdInFrame(this.pose, subjects, aspect, this.safe);
+      stepCamera(this.pose, target, held, aspect, this.safe, elapsedTicks, {
+        zonesLive: state.telegraphs.length > 0,
+        reduced: this.reducedMotion.matches,
+      });
     }
     const position = cameraPosition(this.pose);
     const shake = this.fx.shakeOffset();

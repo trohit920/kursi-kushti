@@ -4,10 +4,15 @@
  * be tested. Camera framing lives in cameraFraming.ts.
  */
 
-import { ARENA_DEPTH, ARENA_WIDTH } from '../core/constants';
+import { ARENA_DEPTH, ARENA_WIDTH, FIGHTER_HALF_WIDTH } from '../core/constants';
 
 /** World units per Three.js scene unit. */
 export const WORLD_UNITS_PER_SCENE_UNIT = 100;
+
+/** Outer radius of a fighter's feet ring: the true edge of the core's hurtbox, in scene units. */
+export const FEET_RING_RADIUS = FIGHTER_HALF_WIDTH / WORLD_UNITS_PER_SCENE_UNIT;
+/** Feet ring colours: player 1 teal and player 2 magenta, as their health bars. */
+export const FEET_RING_COLORS: readonly [number, number] = [0x19d8c8, 0xf0339a];
 
 /** Vertical field of view of the camera, in degrees. */
 export const CAMERA_FOV_DEGREES = 36;
