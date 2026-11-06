@@ -12,6 +12,7 @@ import {
   ROUNDS_TO_WIN,
   START_X,
 } from './constants';
+import { integrate } from './physics';
 import { type FighterState, type MatchState, NO_INPUT } from './types';
 
 /** Index of a fighter in the match. */
@@ -130,8 +131,16 @@ function startNextRound(state: MatchState): void {
   resetFighters(state);
 }
 
+/** Keeps gravity running on KO'd fighters still in the air; everyone else stays frozen. */
+function settleKnockedOut(state: MatchState): void {
+  for (const fighter of state.fighters) {
+    if (fighter.action === 'ko' && !fighter.grounded) integrate(fighter);
+  }
+}
+
 /** Counts the round-end pause down, then ends the match or starts the next round. */
 export function advanceRoundEnd(state: MatchState): void {
+  settleKnockedOut(state);
   state.phaseTicks += 1;
   if (state.phaseTicks < ROUND_END_TICKS) return;
   if (isMatchOver(state)) endMatch(state);

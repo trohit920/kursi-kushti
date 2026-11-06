@@ -17,6 +17,7 @@ const IDLE: [InputFrame, InputFrame] = [NO_INPUT, NO_INPUT];
 const ARBITRARY_TICKS = 5;
 const HIGHER_HEALTH = 600;
 const LOWER_HEALTH = 300;
+const AIRBORNE_Y = 150;
 
 const fresh = () => createMatch({ fighterIds: ['a', 'b'], seed: SEED });
 const fighting = () => skipIntro(fresh());
@@ -169,6 +170,48 @@ describe('purity across phases', () => {
       expect(next).toEqual(JSON.parse(JSON.stringify(next)));
       expect(next.tick).toBe(frozen.tick + 1);
     }
+  });
+});
+
+describe('airborne KO', () => {
+  /** Ends a round with fighter 1 KO'd in mid-air. */
+  function koInMidAir(): MatchState {
+    const start = fighting();
+    start.fighters[1].health = 0;
+    start.fighters[1].y = AIRBORNE_Y;
+    start.fighters[1].velocityY = 0;
+    start.fighters[1].grounded = false;
+    return stepMatch(start, IDLE);
+  }
+
+  it('keeps gravity running on the KOd fighter until it lands in round end', () => {
+    const ended = koInMidAir();
+    expect(ended.phase).toBe('roundEnd');
+    const falling = run(ended, IDLE, ARBITRARY_TICKS);
+    expect(falling.fighters[1].y).toBeLessThan(ended.fighters[1].y);
+    const landed = run(ended, IDLE, ROUND_END_TICKS - 1);
+    expect(landed.phase).toBe('roundEnd');
+    expect(landed.fighters[1].y).toBe(0);
+    expect(landed.fighters[1].grounded).toBe(true);
+    expect(landed.fighters[1].velocityY).toBe(0);
+    expect(landed.fighters[1].action).toBe('ko');
+  });
+
+  it('does not move the KOd fighter sideways while it falls', () => {
+    const ended = koInMidAir();
+    const landed = run(ended, IDLE, ROUND_END_TICKS - 1);
+    expect(landed.fighters[1].x).toBe(ended.fighters[1].x);
+  });
+
+  it('leaves the fighter still standing frozen', () => {
+    const ended = koInMidAir();
+    const later = run(ended, IDLE, ARBITRARY_TICKS);
+    expect(later.fighters[0]).toEqual(ended.fighters[0]);
+  });
+
+  it('does not mutate its input while falling', () => {
+    const frozen = deepFreeze(koInMidAir());
+    expect(stepMatch(frozen, IDLE).fighters[1].y).toBeLessThan(frozen.fighters[1].y);
   });
 });
 

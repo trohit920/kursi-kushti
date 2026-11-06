@@ -89,6 +89,37 @@ export interface FighterState {
   previousInput: InputFrame;
 }
 
+/** Colours of a fighter's model, as 0xRRGGBB numbers. */
+export interface FighterPalette {
+  skin: number;
+  hair: number;
+  /** Sleeves and shirt front. */
+  shirt: number;
+  /** Waistcoat over the torso. */
+  vest: number;
+  trousers: number;
+  shoes: number;
+}
+
+/** Plain-data look of a fighter's model; the render layer reads it, the core never renders it. */
+export interface FighterVisual {
+  /** Torso width in world units. */
+  torsoWidth: number;
+  /** Torso height in world units. */
+  torsoHeight: number;
+  /** Shoulder to fist length in world units. */
+  armLength: number;
+  /** Hip to ankle length in world units. */
+  legLength: number;
+  /** Limb thickness in world units. */
+  limbRadius: number;
+  /** Head size relative to the base head, in percent. */
+  headScalePct: number;
+  palette: FighterPalette;
+  moustache: boolean;
+  spectacles: boolean;
+}
+
 /** Something that happened during a step, for audio and visual feedback; later tasks add members. */
 export type GameEvent =
   | { type: 'roundStart' }
