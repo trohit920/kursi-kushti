@@ -1,32 +1,37 @@
 /**
- * The comic props of specials and supers: megaphone, floating charts, flying files, giant ribbon
- * scissors, clapperboard and notice board. Hand-held props extend from the fist along
- * the forearm (local -y), so the arm aims them. All are blank, with no words, symbols or flags.
+ * The comic props of specials and supers that need their own motion or sit on the body: megaphone,
+ * floating charts, flying files, the bug swarm, giant ribbon scissors and the couch, plus the lookup of
+ * every prop; plainer hand props are in handProps.ts. All are blank, with no words, symbols or flags.
  */
 
 import * as THREE from 'three';
 import type { MoveProp } from '../core/types';
 import type { CostumeAnchors } from './costumes';
+import {
+  type BuiltMoveProp,
+  buildBench,
+  buildBigCamera,
+  buildChair,
+  buildCricketBat,
+  buildGavel,
+  buildLectern,
+  buildLongScarf,
+  buildPhotoBook,
+  buildPressMic,
+  buildRoadSign,
+  buildToyVan,
+  buildWalkingStick,
+  buildWhiteboard,
+} from './handProps';
 import { boxOf, capsuleOf, PartBuilder, type RigMaterials, sphereOf, taperOf } from './rigParts';
 
 const HALF = 0.5;
 const CIRCLE_SEGMENTS = 16;
 
-/** One built prop: its group, and what moves with the progress of the attack. */
-export interface BuiltMoveProp {
-  group: THREE.Object3D;
-  update?(progress: number): void;
-}
-
 const STEEL = 0xc9cdd6;
 const DARK = 0x2a2c3a;
 const RIBBON = 0xd6287f;
 const BRASS = 0xc99a3c;
-const BOARD_WOOD = 0x8a5a33;
-const BOARD_FACE = 0xe2d5b4;
-const PIN_RED = 0xc23a4a;
-const PIN_BLUE = 0x3a6ac2;
-const NOTE_PAPER = 0xbfb08a;
 
 const MEGAPHONE_LENGTH = 0.86;
 const MEGAPHONE_MOUTH = 0.34;
@@ -113,9 +118,15 @@ function buildCharts(materials: RigMaterials): BuiltMoveProp {
   };
 }
 
-const FLYING_FILE_COUNT = 14;
-const FLYING_FILE_SIZE: readonly [number, number, number] = [0.36, 0.05, 0.26];
-const FLYING_FILE_COLOR = 0xd9bf8a;
+/** How one kind of small flyer looks: pledge papers or comic bugs. */
+interface FlyerLook {
+  count: number;
+  size: readonly [number, number, number];
+  color: number;
+}
+
+const FLYING_FILES: FlyerLook = { count: 14, size: [0.36, 0.05, 0.26], color: 0xd9bf8a };
+const BUG_FLYERS: FlyerLook = { count: 22, size: [0.17, 0.09, 0.27], color: 0x3f2412 };
 const FLY_START_Y = 1.2;
 const FLY_REACH = 4.2;
 const FLY_RISE = 1.7;
@@ -127,21 +138,21 @@ const FLY_SPREAD = 0.42;
 const FLY_SPIN = 7;
 const FLY_SEEDS_PRIME = 2.399;
 
-/** Builds the fan of folders that fly out ahead of the fighter, one instanced draw call. */
-function buildFlyingFiles(): BuiltMoveProp {
-  const [width, height, depth] = FLYING_FILE_SIZE;
-  const color = new THREE.Color(FLYING_FILE_COLOR);
+/** Builds a fan of small things that fly out ahead of the fighter, one instanced draw call. */
+function buildFlyers(look: FlyerLook): BuiltMoveProp {
+  const [width, height, depth] = look.size;
+  const color = new THREE.Color(look.color);
   const mesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(width, height, depth),
     new THREE.MeshBasicMaterial({ color }),
-    FLYING_FILE_COUNT,
+    look.count,
   );
   mesh.frustumCulled = false;
   const dummy = new THREE.Object3D();
   return {
     group: mesh,
     update: (progress) => {
-      for (let i = 0; i < FLYING_FILE_COUNT; i++) {
+      for (let i = 0; i < look.count; i++) {
         const age = (progress - FLY_START_PROGRESS - i * FLY_STAGGER) / FLY_DURATION;
         const flight = Math.max(0, Math.min(1, age));
         const scatter = i * FLY_SEEDS_PRIME;
@@ -177,7 +188,7 @@ const RIBBON_THICK = 0.015;
 const RIBBON_TILT = 0.5;
 
 /** Builds a pair of ceremonial ribbon-cutting scissors, far too big, trailing a bit of ribbon. */
-function buildScissors(materials: RigMaterials): THREE.Group {
+export function buildScissors(materials: RigMaterials): THREE.Group {
   const part = new PartBuilder();
   for (const side of [1, -1]) {
     part.outlined(
@@ -210,136 +221,49 @@ function buildScissors(materials: RigMaterials): THREE.Group {
   return part.build(materials);
 }
 
-const CLAP_WIDTH = 1;
-const CLAP_HEIGHT = 0.72;
-const CLAP_THICK = 0.06;
-const CLAP_STICK_HEIGHT = 0.16;
-const CLAP_STICK_OPEN = 0.3;
-const CLAP_STRIPES = 5;
-const CLAP_STRIPE_WIDTH = 0.72;
-const CLAP_STRIPE_HEIGHT = 0.92;
-const CLAP_STRIPE_PROUD = 1.3;
-const CLAP_FIELD_PROUD = 1.2;
-const CLAP_OPEN_STICK_LIFT = 1.75;
-const CLAP_BODY_COLOR = 0x2c2c38;
-const CLAP_LIGHT_COLOR = 0xd8d4c8;
-const CLAP_FIELD_COLOR = 0x8d8da0;
-/** Blank fields on the slate: x, y from the slate's centre, width and height, in scene units. */
-const CLAP_FIELDS: ReadonlyArray<readonly [number, number, number, number]> = [
-  [-0.22, 0.12, 0.42, 0.16],
-  [0.26, 0.12, 0.3, 0.16],
-  [0, -0.14, 0.86, 0.16],
-];
-const CLAP_SLATE_Y = -0.56;
+const COUCH_COLOR = 0x8a6a3c;
+const COUCH_CUSHION_COLOR = 0xb08d58;
+const COUCH_WIDTH = 2.1;
+const COUCH_BACK_HEIGHT = 1.05;
+const COUCH_THICK = 0.3;
+const COUCH_SEAT_HEIGHT = 0.42;
+const COUCH_SEAT_DEPTH = 0.74;
+const COUCH_ARM_WIDTH = 0.26;
+const COUCH_ARM_HEIGHT = 0.68;
+const COUCH_BEHIND = -0.72;
+const COUCH_CUSHIONS = 3;
+const COUCH_CUSHION_GAP = 0.05;
+const COUCH_CUSHION_HEIGHT = 0.14;
 
-/** Adds the diagonal stripes of one clapper stick. */
-function addClapStripes(part: PartBuilder, y: number, rotation: number): void {
-  const width = CLAP_WIDTH / CLAP_STRIPES;
-  for (let i = 0; i < CLAP_STRIPES; i += 2) {
-    const offset = (i + HALF) * width - CLAP_WIDTH * HALF;
-    part.unlit(
-      new THREE.BoxGeometry(
-        width * CLAP_STRIPE_WIDTH,
-        CLAP_STICK_HEIGHT * CLAP_STRIPE_HEIGHT,
-        CLAP_THICK * CLAP_STRIPE_PROUD,
-      ),
-      CLAP_LIGHT_COLOR,
-      { position: [offset, y - offset * Math.sin(rotation), 0], rotation: [0, 0, -rotation] },
-    );
-  }
-}
-
-/** Builds a giant film clapperboard, sticks at the far end; its slate is blank, with no writing. */
-function buildClapperboard(materials: RigMaterials): THREE.Group {
+/** Builds a plain couch that appears behind the fighter, with empty cushions. */
+function buildCouch(materials: RigMaterials): THREE.Group {
   const part = new PartBuilder();
-  part.outlined(boxOf(CLAP_WIDTH, CLAP_HEIGHT, CLAP_THICK), CLAP_BODY_COLOR, {
-    position: [0, CLAP_SLATE_Y, 0],
+  part.outlined(boxOf(COUCH_WIDTH, COUCH_BACK_HEIGHT, COUCH_THICK), COUCH_COLOR, {
+    position: [0, COUCH_BACK_HEIGHT * HALF, COUCH_BEHIND],
   });
-  for (const [x, y, width, height] of CLAP_FIELDS) {
-    part.unlit(
-      new THREE.BoxGeometry(width, height, CLAP_THICK * CLAP_FIELD_PROUD),
-      CLAP_FIELD_COLOR,
+  const seatZ = COUCH_BEHIND + COUCH_SEAT_DEPTH * HALF;
+  part.outlined(boxOf(COUCH_WIDTH, COUCH_SEAT_HEIGHT, COUCH_SEAT_DEPTH), COUCH_COLOR, {
+    position: [0, COUCH_SEAT_HEIGHT * HALF, seatZ],
+  });
+  for (const side of [1, -1]) {
+    part.outlined(boxOf(COUCH_ARM_WIDTH, COUCH_ARM_HEIGHT, COUCH_SEAT_DEPTH), COUCH_COLOR, {
+      position: [side * (COUCH_WIDTH - COUCH_ARM_WIDTH) * HALF, COUCH_ARM_HEIGHT * HALF, seatZ],
+    });
+  }
+  const span = COUCH_WIDTH - COUCH_ARM_WIDTH * 2;
+  const cushion = span / COUCH_CUSHIONS;
+  for (let i = 0; i < COUCH_CUSHIONS; i++) {
+    part.lit(
+      new THREE.BoxGeometry(cushion - COUCH_CUSHION_GAP, COUCH_CUSHION_HEIGHT, COUCH_SEAT_DEPTH),
+      COUCH_CUSHION_COLOR,
       {
-        position: [x, CLAP_SLATE_Y + y, 0],
+        position: [
+          -span * HALF + cushion * (i + HALF),
+          COUCH_SEAT_HEIGHT + COUCH_CUSHION_HEIGHT * HALF,
+          seatZ,
+        ],
       },
     );
-  }
-  const far = CLAP_SLATE_Y - CLAP_HEIGHT * HALF;
-  const fixedY = far - CLAP_STICK_HEIGHT * HALF;
-  part.outlined(boxOf(CLAP_WIDTH, CLAP_STICK_HEIGHT, CLAP_THICK), CLAP_BODY_COLOR, {
-    position: [0, fixedY, 0],
-  });
-  addClapStripes(part, fixedY, 0);
-  const openY = far - CLAP_STICK_HEIGHT * CLAP_OPEN_STICK_LIFT;
-  part.outlined(boxOf(CLAP_WIDTH, CLAP_STICK_HEIGHT, CLAP_THICK), CLAP_BODY_COLOR, {
-    position: [0, openY, 0],
-    rotation: [0, 0, -CLAP_STICK_OPEN],
-  });
-  addClapStripes(part, openY, CLAP_STICK_OPEN);
-  return part.build(materials);
-}
-
-const BOARD_WIDTH = 1.25;
-const BOARD_HEIGHT = 0.86;
-const BOARD_THICK = 0.08;
-const BOARD_POLE_RADIUS = 0.05;
-const BOARD_POLE_LENGTH = 0.46;
-const BOARD_Y = -0.75;
-const NOTE_SPOTS: ReadonlyArray<readonly [number, number, number, number]> = [
-  [-0.32, 0.14, 0.34, 0.26],
-  [0.28, 0.18, 0.3, 0.3],
-  [-0.14, -0.2, 0.4, 0.22],
-  [0.36, -0.18, 0.24, 0.2],
-];
-const NOTE_PIN_RADIUS = 0.03;
-const NOTE_PIN_SEGMENTS = 6;
-const NOTE_PIN_RISE = 0.38;
-const NOTE_PIN_PROUD = 0.018;
-const NOTE_PROUD = 0.008;
-const BOARD_SKIN = 0.01;
-const BOARD_FACE_GAP = 0.004;
-const BOARD_FACE_SHARE = 0.86;
-
-/** Adds one blank pinned paper to a face of a notice board. */
-function addNote(
-  part: PartBuilder,
-  note: readonly [number, number, number, number],
-  z: number,
-  face: number,
-  pin: number,
-): void {
-  const [x, y, width, height] = note;
-  part.lit(new THREE.BoxGeometry(width, height, BOARD_SKIN), NOTE_PAPER, {
-    position: [x, BOARD_Y + y, z + face * NOTE_PROUD],
-  });
-  part.unlit(new THREE.SphereGeometry(NOTE_PIN_RADIUS, NOTE_PIN_SEGMENTS, NOTE_PIN_SEGMENTS), pin, {
-    position: [x, BOARD_Y + y + height * NOTE_PIN_RISE, z + face * NOTE_PIN_PROUD],
-  });
-}
-
-/** Builds a college notice board on a pole, used as a hammer; the pinned papers are blank. */
-function buildNoticeBoard(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(capsuleOf(BOARD_POLE_RADIUS, BOARD_POLE_LENGTH), BOARD_WOOD, {
-    position: [0, -BOARD_POLE_LENGTH * HALF, 0],
-  });
-  part.outlined(boxOf(BOARD_WIDTH, BOARD_HEIGHT, BOARD_THICK), BOARD_WOOD, {
-    position: [0, BOARD_Y, 0],
-  });
-  for (const face of [1, -1]) {
-    const z = face * (BOARD_THICK * HALF + BOARD_FACE_GAP);
-    part.lit(
-      new THREE.BoxGeometry(
-        BOARD_WIDTH * BOARD_FACE_SHARE,
-        BOARD_HEIGHT * BOARD_FACE_SHARE,
-        BOARD_SKIN,
-      ),
-      BOARD_FACE,
-      { position: [0, BOARD_Y, z] },
-    );
-    NOTE_SPOTS.forEach((note, index) => {
-      addNote(part, note, z, face, index % 2 === 0 ? PIN_RED : PIN_BLUE);
-    });
   }
   return part.build(materials);
 }
@@ -350,26 +274,53 @@ export function buildMoveProp(
   anchors: CostumeAnchors,
   materials: RigMaterials,
 ): BuiltMoveProp {
-  const inHand = (group: THREE.Group): BuiltMoveProp => {
-    anchors.rightHand.add(group);
-    return { group };
+  const inHand = (built: BuiltMoveProp): BuiltMoveProp => {
+    anchors.rightHand.add(built.group);
+    return built;
   };
+  const held = (group: THREE.Group): BuiltMoveProp => inHand({ group });
   const onBody = (built: BuiltMoveProp): BuiltMoveProp => {
     anchors.root.add(built.group);
     return built;
   };
   switch (prop) {
     case 'megaphone':
-      return inHand(buildMegaphone(materials));
+      return held(buildMegaphone(materials));
     case 'floatingCharts':
       return onBody(buildCharts(materials));
     case 'flyingFiles':
-      return onBody(buildFlyingFiles());
+      return onBody(buildFlyers(FLYING_FILES));
+    case 'bugSwarm':
+      return onBody(buildFlyers(BUG_FLYERS));
     case 'giantScissors':
-      return inHand(buildScissors(materials));
-    case 'clapperboard':
-      return inHand(buildClapperboard(materials));
-    case 'noticeBoard':
-      return inHand(buildNoticeBoard(materials));
+      return held(buildScissors(materials));
+    case 'couch':
+      return onBody({ group: buildCouch(materials) });
+    case 'walkingStick':
+      return held(buildWalkingStick(materials));
+    case 'roadSign':
+      return held(buildRoadSign(materials));
+    case 'whiteboard':
+      return held(buildWhiteboard(materials));
+    case 'toyVan':
+      return held(buildToyVan(materials));
+    case 'gavel':
+      return held(buildGavel(materials));
+    case 'bench':
+      return held(buildBench(materials));
+    case 'chair':
+      return held(buildChair(materials));
+    case 'pressMic':
+      return held(buildPressMic(materials));
+    case 'lectern':
+      return held(buildLectern(materials));
+    case 'cricketBat':
+      return held(buildCricketBat(materials));
+    case 'bigCamera':
+      return inHand(buildBigCamera(materials));
+    case 'photoBook':
+      return held(buildPhotoBook(materials));
+    case 'longScarf':
+      return inHand(buildLongScarf(materials));
   }
 }

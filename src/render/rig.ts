@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import type { FighterVisual } from '../core/types';
 import type { AnimationFrame } from './animations';
 import { addLaptop, addTorsoWear, bodySizeOf, buildCostume, type Costume } from './costumes';
+import { addHem } from './garments';
 import { type JointAngles, pelvisHeight } from './poses';
 import { buildHead } from './rigHead';
 import {
@@ -35,12 +36,19 @@ const PERCENT = 100;
 const NECK_OVERLAP = 0.07;
 const NECK_RADIUS_SHARE = 0.34;
 const TORSO_DEPTH_SCALE = 0.82;
+/** A torso wider than tall is flattened to stay under the chin, with this much extra height kept. */
+const WIDE_TORSO_ROUNDING = 0.12;
 const HIP_SPREAD_SHARE = 0.27;
 const SHOULDER_DROP = 0.1;
 const FIST_RADIUS_SCALE = 1.5;
 const BAGGY_FIST_SCALE = 1.25;
 const BAGGY_SLEEVE_SCALE = 1.9;
 const BAGGY_SLEEVE_REACH = 1.08;
+/** A half sleeve is cut wide over the upper arm, and the bare forearm shows below it. */
+const HALF_SLEEVE_SCALE = 1.28;
+/** A salwar stays loose down the thigh and narrows a little to the ankle. */
+const BAGGY_THIGH_SCALE = 1.6;
+const BAGGY_SHIN_SCALE = 1.34;
 /** How far out a too-big blazer's shoulder seam sits, as a share of the torso's half width. */
 const BAGGY_SHOULDER_SPREAD = 1.75;
 const DELTOID_SCALE = 1.42;
@@ -97,18 +105,41 @@ interface ArmJoints {
   hand: THREE.Group;
 }
 
-/** Radius and colour of an arm's cover, from the style of sleeve. */
-function sleeveOf(visual: FighterVisual): { radius: number; color: number; reach: number } {
+/** Radii and colours of an arm's cover, from the style of sleeve. */
+interface SleeveCut {
+  radius: number;
+  color: number;
+  reach: number;
+  foreRadius: number;
+  foreColor: number;
+}
+
+/** Works out how an arm is covered, from the style of sleeve. */
+function sleeveOf(visual: FighterVisual): SleeveCut {
   const radius = visual.limbRadius / UNITS;
-  if (visual.sleeves === 'none') return { radius, color: visual.palette.skin, reach: 1 };
-  if (visual.sleeves === 'baggy') {
-    return {
-      radius: radius * BAGGY_SLEEVE_SCALE,
-      color: visual.palette.vest,
-      reach: BAGGY_SLEEVE_REACH,
-    };
+  const { skin, shirt, vest } = visual.palette;
+  switch (visual.sleeves) {
+    case 'none':
+      return { radius, color: skin, reach: 1, foreRadius: radius, foreColor: skin };
+    case 'half':
+      return {
+        radius: radius * HALF_SLEEVE_SCALE,
+        color: shirt,
+        reach: 1,
+        foreRadius: radius,
+        foreColor: skin,
+      };
+    case 'baggy':
+      return {
+        radius: radius * BAGGY_SLEEVE_SCALE,
+        color: vest,
+        reach: BAGGY_SLEEVE_REACH,
+        foreRadius: radius * BAGGY_SLEEVE_SCALE,
+        foreColor: vest,
+      };
+    case 'fitted':
+      return { radius, color: shirt, reach: 1, foreRadius: radius, foreColor: shirt };
   }
-  return { radius, color: visual.palette.shirt, reach: 1 };
 }
 
 /** Builds an arm hanging from the shoulder, with a big fist on the end. */
@@ -135,7 +166,7 @@ function buildArm(
   shoulder.add(elbow);
   const fistScale = visual.sleeves === 'baggy' ? BAGGY_FIST_SCALE : FIST_RADIUS_SCALE;
   const forePart = new PartBuilder()
-    .outlined(capsuleOf(sleeve.radius, fore * sleeve.reach), sleeve.color, {
+    .outlined(capsuleOf(sleeve.foreRadius, fore * sleeve.reach), sleeve.foreColor, {
       position: [0, -fore * sleeve.reach * HALF, 0],
     })
     .outlined(sphereOf(limb * fistScale), visual.palette.skin, { position: [0, -fore, 0] });
@@ -160,10 +191,13 @@ function buildLeg(visual: FighterVisual, materials: RigMaterials): LegJoints {
   const thigh = length * THIGH_SHARE;
   const shin = length * SHIN_SHARE;
   const { trousers, shoes } = visual.palette;
+  const baggy = visual.legCut === 'baggy';
+  const thighRadius = baggy ? radius * BAGGY_THIGH_SCALE : radius;
+  const shinRadius = baggy ? radius * BAGGY_SHIN_SCALE : radius;
   const hip = new THREE.Group();
   hip.add(
     new PartBuilder()
-      .outlined(capsuleOf(radius, thigh), trousers, { position: [0, -thigh * HALF, 0] })
+      .outlined(capsuleOf(thighRadius, thigh), trousers, { position: [0, -thigh * HALF, 0] })
       .build(materials),
   );
   const knee = new THREE.Group();
@@ -171,7 +205,7 @@ function buildLeg(visual: FighterVisual, materials: RigMaterials): LegJoints {
   hip.add(knee);
   knee.add(
     new PartBuilder()
-      .outlined(capsuleOf(radius, shin), trousers, { position: [0, -shin * HALF, 0] })
+      .outlined(capsuleOf(shinRadius, shin), trousers, { position: [0, -shin * HALF, 0] })
       .outlined(sphereOf(radius), shoes, {
         position: [0, -shin, FOOT_FORWARD],
         scale: [FOOT_WIDTH_SCALE, FOOT_HEIGHT_SCALE, FOOT_LENGTH_SCALE],
@@ -188,16 +222,17 @@ function addTorsoBody(part: PartBuilder, visual: FighterVisual): void {
   const height = visual.torsoHeight / UNITS;
   const radius = width * HALF;
   const straight = Math.max(0, height - width);
+  const flatten = Math.min(1, height / width + WIDE_TORSO_ROUNDING);
   part.outlined(capsuleOf(radius, straight), palette.vest, {
     position: [0, height * HALF, 0],
-    scale: [1, 1, TORSO_DEPTH_SCALE],
+    scale: [1, flatten, TORSO_DEPTH_SCALE],
   });
   part.lit(
     capsuleOf(radius, straight)(0),
     visual.sleeves === 'none' ? palette.skin : palette.shirt,
     {
       position: [0, height * (HALF + CHEST_STRIP_RISE), radius * TORSO_DEPTH_SCALE * HALF * HALF],
-      scale: [CHEST_STRIP_WIDTH, CHEST_STRIP_HEIGHT, CHEST_STRIP_DEPTH],
+      scale: [CHEST_STRIP_WIDTH, CHEST_STRIP_HEIGHT * flatten, CHEST_STRIP_DEPTH],
     },
   );
   for (let i = 0; i < VEST_BUTTON_COUNT; i++) {
@@ -218,15 +253,17 @@ function buildTorso(visual: FighterVisual, materials: RigMaterials): THREE.Group
   const radius = (visual.torsoWidth / UNITS) * HALF;
   const part = new PartBuilder();
   addTorsoBody(part, visual);
-  const beltRadius = radius * BELT_RADIUS_SCALE;
-  part.lit(
-    new THREE.CylinderGeometry(beltRadius, beltRadius, height * BELT_HEIGHT_SHARE),
-    palette.shoes,
-    {
-      position: [0, height * BELT_HEIGHT_SHARE * HALF, 0],
-      scale: [1, 1, TORSO_DEPTH_SCALE],
-    },
-  );
+  if (visual.hem === 'none') {
+    const beltRadius = radius * BELT_RADIUS_SCALE;
+    part.lit(
+      new THREE.CylinderGeometry(beltRadius, beltRadius, height * BELT_HEIGHT_SHARE),
+      palette.shoes,
+      {
+        position: [0, height * BELT_HEIGHT_SHARE * HALF, 0],
+        scale: [1, 1, TORSO_DEPTH_SCALE],
+      },
+    );
+  }
   part.lit(
     new THREE.TorusGeometry(
       COLLAR_RADIUS,
@@ -274,13 +311,11 @@ function buildSkeleton(visual: FighterVisual, materials: RigMaterials): Skeleton
   root.add(pelvis);
 
   const hipRadius = (visual.torsoWidth / UNITS) * HIPS_RADIUS_SHARE;
-  pelvis.add(
-    new PartBuilder()
-      .outlined(capsuleOf(hipRadius, 0), visual.palette.trousers, {
-        scale: [1, HIPS_HEIGHT_SCALE, TORSO_DEPTH_SCALE],
-      })
-      .build(materials),
-  );
+  const hips = new PartBuilder().outlined(capsuleOf(hipRadius, 0), visual.palette.trousers, {
+    scale: [1, HIPS_HEIGHT_SCALE, TORSO_DEPTH_SCALE],
+  });
+  addHem(hips, visual, hipRadius, visual.legLength / UNITS);
+  pelvis.add(hips.build(materials));
 
   const spine = new THREE.Group();
   pelvis.add(spine);

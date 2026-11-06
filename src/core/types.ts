@@ -166,8 +166,10 @@ export interface FighterPalette {
   vest: number;
   trousers: number;
   shoes: number;
-  /** Cape or shawl cloth, for the fighters that wear one. */
+  /** Cape, shawl, stole or scarf cloth, for the fighters that wear one. */
   drape: number;
+  /** Second cloth colour: the plain cap, scarf bands and costume trim. */
+  accent: number;
 }
 
 /** Outline of the hair on a fighter's head. */
@@ -179,10 +181,20 @@ export type HairStyle =
   | 'receding'
   | 'combed'
   | 'spiky'
-  | 'mane';
+  | 'mane'
+  | 'swept'
+  | 'bob'
+  | 'tousled'
+  | 'cotton'
+  | 'crew'
+  | 'underCap'
+  | 'hooded';
+
+/** Shape of a beard, if any; a beard grows in the hair colour. */
+export type BeardStyle = 'none' | 'short' | 'full';
 
 /** Shape of a moustache, if any. */
-export type MoustacheStyle = 'none' | 'curved' | 'handlebar';
+export type MoustacheStyle = 'none' | 'trim' | 'curved' | 'handlebar';
 
 /** Set of the eyebrows. */
 export type BrowStyle = 'angry' | 'raised' | 'bushy' | 'worried';
@@ -190,12 +202,19 @@ export type BrowStyle = 'angry' | 'raised' | 'bushy' | 'worried';
 /** Set of the mouth. */
 export type MouthStyle = 'flat' | 'open' | 'smirk';
 
-/** How the arms are covered: fitted sleeves, bare arms, or sleeves far too big. */
-export type SleeveStyle = 'fitted' | 'none' | 'baggy';
+/** How the arms are covered: fitted sleeves, half sleeves, bare arms, or sleeves far too big. */
+export type SleeveStyle = 'fitted' | 'half' | 'none' | 'baggy';
+
+/** How far a shirt or kurta falls below the waist; always well above the ankle. */
+export type HemStyle = 'none' | 'hip' | 'kurta' | 'kameez';
+
+/** Cut of the trousers: straight, or the loose gathered cut of a salwar. */
+export type LegCut = 'straight' | 'baggy';
 
 /** Neutral costume pieces and props a fighter always has on. */
 export type WornProp =
   | 'spectacles'
+  | 'thinGlasses'
   | 'sunglasses'
   | 'headset'
   | 'backpack'
@@ -204,7 +223,17 @@ export type WornProp =
   | 'blazer'
   | 'fileStack'
   | 'laptop'
-  | 'beltMegaphone';
+  | 'beltMegaphone'
+  | 'beltGavel'
+  | 'beltScissors'
+  | 'plainCap'
+  | 'muffler'
+  | 'stole'
+  | 'bandedScarf'
+  | 'dupatta'
+  | 'neckCamera'
+  | 'bugHood'
+  | 'bugShell';
 
 /** Comic props that appear only during a special or a super. */
 export type MoveProp =
@@ -212,8 +241,21 @@ export type MoveProp =
   | 'floatingCharts'
   | 'flyingFiles'
   | 'giantScissors'
-  | 'clapperboard'
-  | 'noticeBoard';
+  | 'walkingStick'
+  | 'roadSign'
+  | 'whiteboard'
+  | 'toyVan'
+  | 'gavel'
+  | 'bench'
+  | 'chair'
+  | 'couch'
+  | 'bugSwarm'
+  | 'pressMic'
+  | 'lectern'
+  | 'cricketBat'
+  | 'bigCamera'
+  | 'photoBook'
+  | 'longScarf';
 
 /** Plain-data look of a fighter's model; the render layer reads it, the core never renders it. */
 export interface FighterVisual {
@@ -231,10 +273,13 @@ export interface FighterVisual {
   headScalePct: number;
   palette: FighterPalette;
   hair: HairStyle;
+  beard: BeardStyle;
   moustache: MoustacheStyle;
   brows: BrowStyle;
   mouth: MouthStyle;
   sleeves: SleeveStyle;
+  hem: HemStyle;
+  legCut: LegCut;
   worn: readonly WornProp[];
   /** Prop that appears in the special, or null when the body does the work. */
   specialProp: MoveProp | null;

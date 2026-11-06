@@ -1,6 +1,6 @@
 /**
  * Costumes: the worn props that give each fighter a silhouette (cape, shawl, blazer, backpack, file
- * stack, laptop, belt megaphone), and the showing and hiding of the move props built in moveProps.ts.
+ * stack, laptop, belt tools), and the showing and hiding of the move props built in moveProps.ts.
  * Every prop is a neutral everyday object with no symbols, flags or text; static pieces merge into the
  * body parts they ride on.
  */
@@ -9,7 +9,9 @@ import * as THREE from 'three';
 import type { FighterVisual, MoveProp, WornProp } from '../core/types';
 import type { AnimationFrame, PropCue } from './animations';
 import { CAPE_SHAPE, type ClothSheet, createCape, SHAWL_SHAPE } from './cloth';
-import { buildMoveProp } from './moveProps';
+import { addGarments, type BodySize } from './garments';
+import { buildGavel } from './handProps';
+import { buildMoveProp, buildScissors } from './moveProps';
 import { boxOf, capsuleOf, PartBuilder, type RigMaterials, taperOf } from './rigParts';
 import { WORLD_UNITS_PER_SCENE_UNIT as UNITS } from './viewMath';
 
@@ -108,6 +110,13 @@ const BELT_THROAT_SHARE = 0.84;
 const BELT_THROAT_SEGMENTS = 14;
 const BELT_THROAT_GAP = 0.012;
 
+/** A small copy of a hand prop riding on the belt at rest, handle up and head toward the floor. */
+const BELT_TOOL_SCALE = 0.46;
+const BELT_TOOL_X_SHARE = 0.6;
+const BELT_TOOL_Y = 0.3;
+const BELT_TOOL_Z = 0.1;
+const BELT_TOOL_LEAN = 0.2;
+
 const REVEAL_PROP_OVERSHOOT = 1.08;
 
 /** Where a costume can ride on a built body. */
@@ -115,12 +124,6 @@ export interface CostumeAnchors {
   root: THREE.Group;
   spine: THREE.Group;
   rightHand: THREE.Group;
-}
-
-/** Sizes of a body that a costume is cut to fit, in scene units. */
-export interface BodySize {
-  torsoWidth: number;
-  torsoHeight: number;
 }
 
 /** The moving costume of one fighter. */
@@ -321,6 +324,7 @@ export function addTorsoWear(part: PartBuilder, visual: FighterVisual, body: Bod
   if (wears(visual, 'backpack')) addBackpack(part, body);
   if (wears(visual, 'blazer')) addBlazer(part, visual, body);
   if (wears(visual, 'shawl')) addShawlTail(part, visual, body);
+  addGarments(part, visual, body);
 }
 
 /** Sizes a visual's torso in scene units. */
@@ -350,6 +354,39 @@ function applyCue(
   }
 }
 
+/** A tool riding on the belt, and the move prop that replaces it when the hand brings it out. */
+interface BeltTool {
+  group: THREE.Group;
+  prop: MoveProp;
+}
+
+/** Hangs a small copy of a hand prop on the fighter's belt. */
+function hangOnBelt(tool: THREE.Group, body: BodySize): THREE.Group {
+  tool.scale.setScalar(BELT_TOOL_SCALE);
+  tool.position.set(-body.torsoWidth * BELT_TOOL_X_SHARE, BELT_TOOL_Y, BELT_TOOL_Z);
+  tool.rotation.z = -BELT_TOOL_LEAN;
+  return tool;
+}
+
+/** Builds the tools a visual wears on its belt. */
+function buildBeltTools(
+  visual: FighterVisual,
+  body: BodySize,
+  materials: RigMaterials,
+): BeltTool[] {
+  const tools: BeltTool[] = [];
+  if (wears(visual, 'beltMegaphone')) {
+    tools.push({ group: buildBeltMegaphone(body, materials), prop: 'megaphone' });
+  }
+  if (wears(visual, 'beltGavel')) {
+    tools.push({ group: hangOnBelt(buildGavel(materials), body), prop: 'gavel' });
+  }
+  if (wears(visual, 'beltScissors')) {
+    tools.push({ group: hangOnBelt(buildScissors(materials), body), prop: 'giantScissors' });
+  }
+  return tools;
+}
+
 /** Dresses a built body and returns what moves each frame. */
 export function buildCostume(
   visual: FighterVisual,
@@ -371,8 +408,8 @@ export function buildCostume(
     stack.position.set(FILE_STACK_X, FILE_STACK_BASE_Y, FILE_STACK_Z);
     anchors.spine.add(stack);
   }
-  const belt = wears(visual, 'beltMegaphone') ? buildBeltMegaphone(body, materials) : null;
-  if (belt !== null) anchors.spine.add(belt);
+  const beltTools = buildBeltTools(visual, body, materials);
+  for (const tool of beltTools) anchors.spine.add(tool.group);
 
   const moveProps = new Map(
     movePropsOf(visual).map((prop) => [prop, buildMoveProp(prop, anchors, materials)] as const),
@@ -383,7 +420,7 @@ export function buildCostume(
     update(frame: AnimationFrame, clockTicks: number): void {
       for (const sheet of sheets) sheet.update(frame.capeFlow, clockTicks);
       if (stack !== null) stack.rotation.x = frame.stackLean;
-      if (belt !== null) belt.visible = frame.cue?.prop !== 'megaphone';
+      for (const tool of beltTools) tool.group.visible = frame.cue?.prop !== tool.prop;
       applyCue(moveProps, frame.cue);
     },
   };

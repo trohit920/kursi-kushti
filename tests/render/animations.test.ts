@@ -19,6 +19,7 @@ import {
   stanceOf,
 } from '../../src/render/animations';
 import type { JointAngles } from '../../src/render/poses';
+import { posesOf } from '../../src/render/signaturePoses';
 
 const TICKS = 120;
 const ROSTER = Object.keys(FIGHTERS);
@@ -33,6 +34,9 @@ const MOVEMENT_ACTIONS: readonly FighterAction[] = [
   'ko',
 ];
 const STUN_TICKS = 60;
+/** Smallest swing of the most different joint between two fighters' signature windups, in radians. */
+const MIN_WINDUP_SWING = 0.5;
+const MIN_LAZY_SLOUCH = 0.3;
 
 /** Builds a fighter of the roster in an action, at a point `tick` ticks into that action. */
 function inAction(id: string, action: FighterAction, tick: number): FighterState {
@@ -163,6 +167,23 @@ describe('animationFor', () => {
     expect(new Set(windups).size).toBe(ROSTER.length);
   });
 
+  it.each(['special', 'super'] as const)(
+    'keeps every %s windup at least a clear joint swing from every other',
+    (kind) => {
+      for (const first of ROSTER) {
+        for (const second of ROSTER) {
+          if (first >= second) continue;
+          const swing = largestStep(posesOf(first)[kind].windup, posesOf(second)[kind].windup);
+          expect(swing, `${first} vs ${second}`).toBeGreaterThanOrEqual(MIN_WINDUP_SWING);
+        }
+      }
+    },
+  );
+
+  it('slouches the Convenor, lazy even at rest', () => {
+    expect(stanceOf('cockroach').spineBend).toBeGreaterThanOrEqual(MIN_LAZY_SLOUCH);
+  });
+
   it('anticipates a punch by pulling back before it swings forward', () => {
     const windup = animationFor(attacking('cockroach', 'punch', 3), 0).pose;
     const strike = animationFor(attacking('cockroach', 'punch', getMove('punch').startup), 0).pose;
@@ -252,8 +273,11 @@ describe('animationFor', () => {
     ['mody', 'mody_super', 'megaphone'],
     ['cyber', 'cyber_special', 'floatingCharts'],
     ['kejri', 'kejri_super', 'flyingFiles'],
-    ['shaw', 'shaw_super', 'giantScissors'],
-    ['palti', 'palti_super', 'clapperboard'],
+    ['shaw', 'shaw_super', 'whiteboard'],
+    ['palti', 'palti_special', 'chair'],
+    ['ribbon', 'ribbon_super', 'giantScissors'],
+    ['gavel', 'gavel_special', 'gavel'],
+    ['camera', 'camera_special', 'bigCamera'],
   ])('brings out the prop of %s in %s', (id, moveId, prop) => {
     const frame = getMove(moveId).startup;
     const { cue } = animationFor(attacking(id, moveId, frame), 0);

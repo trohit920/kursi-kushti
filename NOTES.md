@@ -62,3 +62,16 @@
 - Shipped: the 8 invented fighters are gone; 14 parody fighters in `src/core/data/rosterA.ts` and `rosterB.ts` (engine tuning blocks in `fighterTuning.ts`, move names in `moveNames.ts`). `FighterDef` gained `passiveName` and `passiveLine`; `passiveCopy.ts` is deleted and the select screen reads the fighter data. Save version is 2 (v1 saves upgrade, unknown ids drop). New disclaimer in `index.html` and `DISCLAIMER` in `src/ui/copy.ts`, kept equal by `tests/ui/contentGuard.test.ts`.
 - Poses: the 6 new fighters borrow the nearest of the 8 hand-written pose sets with a few joints changed (`variantOf`); Task 22 builds real looks. The silver spoon prop was removed.
 - Balance: tuned in `DAMAGE_TUNING` and combo sequences only. Party-noise test added in `balance.test.ts`.
+
+## Task 22 checkpoint (caricature looks)
+- Shipped: real caricature looks for all 14, per the spec table and the research "avoid" lists. Contact sheet in `docs/screenshots/rev2-roster.png`, real select in `rev2-select.png`.
+- Look data: `FighterVisual` gained `beard`, `hem`, `legCut`, `palette.accent`, more `hair`, `moustache`, `sleeves` and `worn` values. `tests/core/looks.test.ts` holds each fighter to its table traits, party colour, move props and the forbidden-word list.
+- Models: new `garments.ts` (hems, neck cloths, chest camera, bug shell), `rigHeadwear.ts` (beards, the plain cap, the bug hood), `handProps.ts` (hand props). `moveProps.ts` keeps moving or body-anchored props and the lookup. Clapperboard and notice board are gone.
+- Hair must read as hair: locks (`addLocks` in `rigHair.ts`) lie along the scalp in rows, and `BACK_LOCKS` break the rim from behind. A smooth cap with a clean rim read as headwear in QA, so no style leaves one. Thin hair stays as short wisps, since a small smooth crown would read as a skullcap.
+- Cap: a low wedge, long front to back, with a crease and nothing else. A taller round cap read as a fez; a puffy one read as wrapped cloth.
+- Glasses: frames only, heavy or thin, with the eyes showing. Moustache `trim` is wide and slightly drooped on purpose: a short central bar reads as a toothbrush moustache.
+- Scarf: both ends hang in front. A tail streaming behind read as a pennant, which the no-flags rule forbids.
+- Poses: every fighter has its own set; the old `variantOf` tweaks and the heavy and tall builds are gone. New sets are in `rosterPosesC.ts` and `rosterPosesD.ts`. Core timing is untouched.
+- Belt tools: a small copy of a hand prop rides on the belt and hides while the hand uses it (`buildBeltTools` in `costumes.ts`).
+- Unused for now: worn `cape`, `shawl`, `blazer`, `fileStack`, `sunglasses` and hair `mane`, `spiky`, `shaved`, `handlebar` have no roster fighter. They stay as possible custom-fighter options (Revision 3); drop any the custom fighter task does not use.
+- Finishers have no prop slot: Cap Toss, Muffler Whip, Scarf Swing and the like use the worn item or the body.

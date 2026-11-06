@@ -1,12 +1,13 @@
 /**
  * Builds a fighter's oversized head: skull, hair, ears, simple eyes, brows, nose, mouth, and the
- * moustache and eyewear a visual asks for. Features sit on the head sphere by yaw and pitch, and all
- * of them merge into one rigid part. Eyewear is square-framed or dark and comes with no fixed outfit.
+ * beard, moustache, eyewear and headwear a visual asks for. Features sit on the head sphere by yaw and
+ * pitch, and all of them merge into one rigid part. Eyewear is square-framed, thin-framed or dark.
  */
 
 import * as THREE from 'three';
-import type { BrowStyle, FighterVisual, MouthStyle } from '../core/types';
+import type { BrowStyle, FighterVisual, HairStyle, MouthStyle } from '../core/types';
 import { addHair } from './rigHair';
+import { addBeard, addBugHood, addPlainCap } from './rigHeadwear';
 import {
   barGeometry,
   capsuleOf,
@@ -27,10 +28,14 @@ const PUPIL_RADIUS = 0.105;
 const PUPIL_FORWARD = 0.13;
 const BROW_YAW = 0.36;
 const BROW_PITCH = 0.42;
+/** Brows take after the hair, a shade darker, so white hair has pale brows. */
+const BROW_DARKEN = 0.4;
 const NOSE_RADIUS = 0.16;
 const NOSE_PITCH = -0.14;
 const MOUTH_PITCH = -0.55;
 const MOUTH_COLOR = 0x5c1f2a;
+/** A lighter lip, so a mouth still shows against a dark beard. */
+const BEARDED_MOUTH_COLOR = 0xc0626a;
 const MOUTH_LENGTH = 0.3;
 const MOUTH_RADIUS = 0.05;
 const OPEN_MOUTH_RADIUS = 0.17;
@@ -39,6 +44,8 @@ const SMIRK_TILT = 0.22;
 const SMIRK_SHIFT = 0.1;
 const EAR_YAW = 1.5;
 const EAR_RADIUS = 0.2;
+/** Styles that hide the ears, which would otherwise poke through at the sides. */
+const HAIR_OVER_EARS: readonly HairStyle[] = ['bob', 'hooded'];
 const HALF = 0.5;
 
 /** Length, thickness and tilt of a brow, in head radii and radians; positive tilt slopes inward. */
@@ -54,8 +61,11 @@ const BROWS: Readonly<
 /** Moustache halves: length and thickness in head radii, droop and tip curl in radians. */
 const MOUSTACHE_YAW = 0.25;
 const MOUSTACHE_PITCH = -0.33;
+/** How far facial hair and a mouth stand off the skull, so they sit on top of a beard. */
+const FACIAL_HAIR_PROUD = 1.05;
 const MOUSTACHES = {
-  curved: { length: 0.38, radius: 0.085, droop: 0.45, tipRise: 0 },
+  trim: { length: 0.36, radius: 0.058, droop: 0.26, tipRise: 0 },
+  curved: { length: 0.38, radius: 0.085, droop: 0.3, tipRise: 0 },
   handlebar: { length: 0.56, radius: 0.1, droop: 0.12, tipRise: 0.34 },
 } as const;
 const HANDLEBAR_TIP_YAW = 0.72;
@@ -66,9 +76,8 @@ const LENS_WIDTH = 0.52;
 const LENS_HEIGHT = 0.36;
 const LENS_FORWARD = 1.1;
 const FRAME_THICKNESS = 0.05;
+const THIN_FRAME_THICKNESS = 0.026;
 const FRAME_COLOR = 0x20202c;
-const LENS_COLOR = 0xdcebea;
-const LENS_THICKNESS = 0.02;
 const BRIDGE_LENGTH = 0.2;
 const TEMPLE_LENGTH = 0.8;
 const SHADE_COLOR = 0x101018;
@@ -112,9 +121,18 @@ function addEye(part: PartBuilder, radius: number, side: 1 | -1): void {
 }
 
 /** Adds one brow of a style. */
-function addBrow(part: PartBuilder, radius: number, side: 1 | -1, style: BrowStyle): void {
+function addBrow(
+  part: PartBuilder,
+  radius: number,
+  side: 1 | -1,
+  style: BrowStyle,
+  hairColor: number,
+): void {
   const brow = BROWS[style];
-  part.unlit(barGeometry(brow.length * radius, brow.radius * radius), DARK_FEATURE_COLOR, {
+  const color = new THREE.Color(hairColor)
+    .lerp(new THREE.Color(DARK_FEATURE_COLOR), BROW_DARKEN)
+    .getHex();
+  part.unlit(barGeometry(brow.length * radius, brow.radius * radius), color, {
     position: onSphere(radius, side * BROW_YAW, BROW_PITCH + brow.lift),
     rotation: [0, side * BROW_YAW, -side * brow.tilt],
   });
@@ -129,48 +147,53 @@ function addMoustacheHalf(
 ): void {
   if (visual.moustache === 'none') return;
   const shape = MOUSTACHES[visual.moustache];
-  part.unlit(barGeometry(shape.length * radius, shape.radius * radius), DARK_FEATURE_COLOR, {
-    position: onSphere(radius, side * MOUSTACHE_YAW, MOUSTACHE_PITCH),
+  const color = visual.palette.hair;
+  part.unlit(barGeometry(shape.length * radius, shape.radius * radius), color, {
+    position: onSphere(radius * FACIAL_HAIR_PROUD, side * MOUSTACHE_YAW, MOUSTACHE_PITCH),
     rotation: [0, side * MOUSTACHE_YAW, -side * shape.droop],
   });
   if (shape.tipRise === 0) return;
-  part.outlined(
-    capsuleOf(HANDLEBAR_TIP_RADIUS * radius, HANDLEBAR_TIP_LENGTH * radius),
-    DARK_FEATURE_COLOR,
-    {
-      position: onSphere(radius, side * HANDLEBAR_TIP_YAW, MOUSTACHE_PITCH + shape.tipRise),
-      rotation: [0, 0, -side * shape.tipRise],
-    },
-  );
+  part.outlined(capsuleOf(HANDLEBAR_TIP_RADIUS * radius, HANDLEBAR_TIP_LENGTH * radius), color, {
+    position: onSphere(radius, side * HANDLEBAR_TIP_YAW, MOUSTACHE_PITCH + shape.tipRise),
+    rotation: [0, 0, -side * shape.tipRise],
+  });
 }
 
 /** Adds a mouth of a style. */
-function addMouth(part: PartBuilder, radius: number, style: MouthStyle): void {
-  const seat = onSphere(radius, 0, MOUTH_PITCH);
+function addMouth(part: PartBuilder, radius: number, style: MouthStyle, color: number): void {
+  const seat = onSphere(radius * FACIAL_HAIR_PROUD, 0, MOUTH_PITCH);
   if (style === 'open') {
-    part.unlit(dotGeometry(OPEN_MOUTH_RADIUS * radius), MOUTH_COLOR, {
+    part.unlit(dotGeometry(OPEN_MOUTH_RADIUS * radius), color, {
       position: seat,
       scale: [1, 1, OPEN_MOUTH_FLATTEN],
     });
     return;
   }
   const smirk = style === 'smirk';
-  part.unlit(barGeometry(MOUTH_LENGTH * radius, MOUTH_RADIUS * radius), MOUTH_COLOR, {
+  part.unlit(barGeometry(MOUTH_LENGTH * radius, MOUTH_RADIUS * radius), color, {
     position: smirk ? [seat[0] + SMIRK_SHIFT * radius, seat[1], seat[2]] : seat,
     rotation: [0, 0, smirk ? SMIRK_TILT : 0],
   });
 }
 
-/** Adds square-framed reading spectacles, unmistakably not round. */
-function addSpectacles(part: PartBuilder, radius: number): void {
+/** Adds square-framed glasses, unmistakably not round, with the eyes showing through. */
+function addSpectacles(part: PartBuilder, radius: number, frameShare: number): void {
   for (const side of [1, -1] as const) {
     const [x, y, z] = onSphere(radius * LENS_FORWARD, side * EYE_YAW, EYE_PITCH);
     const placement = { position: [x, y, z], rotation: [0, side * EYE_YAW, 0] } as const;
     const width = LENS_WIDTH * radius;
     const height = LENS_HEIGHT * radius;
-    const frame = FRAME_THICKNESS * radius;
-    const glass = new THREE.BoxGeometry(width, height, LENS_THICKNESS * radius);
-    part.unlit(glass, LENS_COLOR, placement);
+    const frame = frameShare * radius;
+    for (const edge of [1, -1]) {
+      part.unlit(new THREE.BoxGeometry(frame, height, frame), FRAME_COLOR, {
+        ...placement,
+        position: [
+          x + edge * width * HALF * Math.cos(EYE_YAW),
+          y,
+          z - edge * width * HALF * side * Math.sin(EYE_YAW),
+        ],
+      });
+    }
     part.unlit(new THREE.BoxGeometry(width + frame, frame, frame), FRAME_COLOR, {
       ...placement,
       position: [x, y + height * HALF, z],
@@ -180,11 +203,11 @@ function addSpectacles(part: PartBuilder, radius: number): void {
       position: [x, y - height * HALF, z],
     });
     const edge = x + side * width * HALF * Math.cos(EYE_YAW);
-    part.unlit(new THREE.BoxGeometry(frame, height, TEMPLE_LENGTH * radius), FRAME_COLOR, {
-      position: [edge, y, z - TEMPLE_LENGTH * radius * HALF],
+    part.unlit(new THREE.BoxGeometry(frame, frame, TEMPLE_LENGTH * radius), FRAME_COLOR, {
+      position: [edge, y + height * HALF, z - TEMPLE_LENGTH * radius * HALF],
     });
   }
-  part.unlit(barGeometry(BRIDGE_LENGTH * radius, FRAME_THICKNESS * radius * HALF), FRAME_COLOR, {
+  part.unlit(barGeometry(BRIDGE_LENGTH * radius, frameShare * radius * HALF), FRAME_COLOR, {
     position: onSphere(radius * LENS_FORWARD, 0, EYE_PITCH),
   });
 }
@@ -243,22 +266,30 @@ export function buildHead(
   const part = new PartBuilder();
   part.outlined(sphereOf(radius), palette.skin);
   addHair(part, visual.hair, radius, palette.hair);
+  addBeard(part, visual.beard, radius, palette.hair);
   const wearsShades = visual.worn.includes('sunglasses');
+  const earsShow = !HAIR_OVER_EARS.includes(visual.hair);
   for (const side of [1, -1] as const) {
-    part.outlined(sphereOf(EAR_RADIUS * radius), palette.skin, {
-      position: onSphere(radius, side * EAR_YAW, 0),
-    });
+    if (earsShow) {
+      part.outlined(sphereOf(EAR_RADIUS * radius), palette.skin, {
+        position: onSphere(radius, side * EAR_YAW, 0),
+      });
+    }
     if (!wearsShades) {
       addEye(part, radius, side);
-      addBrow(part, radius, side, visual.brows);
+      addBrow(part, radius, side, visual.brows, palette.hair);
     }
     addMoustacheHalf(part, visual, radius, side);
   }
   part.outlined(sphereOf(NOSE_RADIUS * radius), palette.skin, {
     position: onSphere(radius, 0, NOSE_PITCH),
   });
-  addMouth(part, radius, visual.mouth);
-  if (visual.worn.includes('spectacles')) addSpectacles(part, radius);
+  const lightLip = visual.beard === 'short';
+  addMouth(part, radius, visual.mouth, lightLip ? BEARDED_MOUTH_COLOR : MOUTH_COLOR);
+  if (visual.worn.includes('spectacles')) addSpectacles(part, radius, FRAME_THICKNESS);
+  if (visual.worn.includes('thinGlasses')) addSpectacles(part, radius, THIN_FRAME_THICKNESS);
+  if (visual.worn.includes('plainCap')) addPlainCap(part, radius, palette.accent);
+  if (visual.worn.includes('bugHood')) addBugHood(part, radius, palette.drape, palette.accent);
   if (wearsShades) addSunglasses(part, radius);
   if (visual.worn.includes('headset')) addHeadset(part, radius);
   return part.build(materials);

@@ -1,58 +1,41 @@
 /**
  * Looks up the key poses that give each fighter a body language of their own, apart from the timing
- * logic in animations.ts. Eight builds have hand-written poses; the other six fighters borrow the
- * nearest build and change a few joints, until their own looks arrive.
+ * logic in animations.ts. Every fighter has its own set, each suiting the props its moves bring out;
+ * no two share a windup.
  */
 
-import { POSES_HEAVY, POSES_ORATOR, POSES_PRESENTER, POSES_TALL } from './rosterPosesA';
+import { POSES_ORATOR, POSES_PRESENTER } from './rosterPosesA';
 import { POSES_BROAD, POSES_CLERK, POSES_PERFORMER, POSES_YOUTH } from './rosterPosesB';
-import { type FighterPoses, variantOf } from './signaturePoseKit';
+import { POSES_ALLY, POSES_BATSMAN, POSES_CHAIR, POSES_COMMANDER } from './rosterPosesC';
+import { POSES_CUTTER, POSES_MASCOT, POSES_PHOTOGRAPHER, POSES_WALKER } from './rosterPosesD';
+import type { FighterPoses } from './signaturePoseKit';
+
+const SIGN_SWING_SHOULDER = 1.75;
+
+/** Rahool swings the road sign out in front, where the shared build slammed it into the floor. */
+const POSES_YATRA: FighterPoses = {
+  ...POSES_YOUTH,
+  special: {
+    windup: POSES_YOUTH.special.windup,
+    strike: { ...POSES_YOUTH.special.strike, rightShoulder: SIGN_SWING_SHOULDER },
+  },
+};
 
 const ROSTER_POSES: Readonly<Record<string, FighterPoses>> = {
   mody: POSES_ORATOR,
   cyber: POSES_PRESENTER,
-  gavel: POSES_HEAVY,
-  cockroach: POSES_TALL,
+  gavel: POSES_CHAIR,
+  cockroach: POSES_MASCOT,
   shaw: POSES_BROAD,
   kejri: POSES_CLERK,
-  rahool: POSES_YOUTH,
+  rahool: POSES_YATRA,
   palti: POSES_PERFORMER,
-  tez: variantOf(POSES_ORATOR, {
-    stance: { bodyPitch: 0.14, legSpread: 0.12 },
-    special: { spineBend: 0.1 },
-    super: { headPitch: 0.1 },
-    win: { rightArmSpread: 0.5 },
-  }),
-  maya: variantOf(POSES_PERFORMER, {
-    stance: { headPitch: -0.2, leftElbow: 1.2 },
-    special: { headRoll: 0.1 },
-    super: { torsoTwist: 0.12 },
-    win: { headPitch: -0.2 },
-  }),
-  akhil: variantOf(POSES_TALL, {
-    stance: { spineBend: 0.2, headRoll: 0.08 },
-    special: { torsoTwist: 0.14 },
-    super: { bodyPitch: 0.08 },
-    win: { leftShoulder: 0.5 },
-  }),
-  ribbon: variantOf(POSES_HEAVY, {
-    stance: { legSpread: 0.18, headPitch: 0.08 },
-    special: { bodyTurn: 0.1 },
-    super: { spineBend: 0.12 },
-    win: { rightElbow: 0.5 },
-  }),
-  camera: variantOf(POSES_CLERK, {
-    stance: { rightElbow: 1.4, headPitch: 0.1 },
-    special: { headRoll: -0.1 },
-    super: { torsoTwist: -0.12 },
-    win: { leftElbow: 0.6 },
-  }),
-  anna: variantOf(POSES_BROAD, {
-    stance: { torsoTwist: 0.1, leftKnee: 0.3 },
-    special: { bodyTurn: -0.1 },
-    super: { headPitch: -0.12 },
-    win: { rightShoulder: 2.4 },
-  }),
+  tez: POSES_BATSMAN,
+  maya: POSES_COMMANDER,
+  akhil: POSES_ALLY,
+  ribbon: POSES_CUTTER,
+  camera: POSES_PHOTOGRAPHER,
+  anna: POSES_WALKER,
 };
 
 /** Raised when a fighter has no signature poses. */

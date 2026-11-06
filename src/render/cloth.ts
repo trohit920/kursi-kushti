@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import type { BodySize } from './costumes';
+import type { BodySize } from './garments';
 import type { RigMaterials } from './rigParts';
 
 const OUTLINE_HEM_COLOR = 0x17121f;
