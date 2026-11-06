@@ -10,6 +10,7 @@ const SETUP: MatchSetup = {
   defs: [getFighterDef('mody'), getFighterDef('cyber')],
   difficulty: 'mla',
   seed: 42,
+  arena: 'rallyGround',
 };
 const ONE_STEP_MS = 17;
 const FULL_FRAME_MS = 84;

@@ -23,6 +23,7 @@ import {
   moveSelect,
   nextChoosingSide,
   pointSelect,
+  rosterColumns,
   type SelectEntry,
   type SelectMode,
   type SelectState,
@@ -36,10 +37,13 @@ import {
 } from '../selectModel';
 import { actionButton, backButton, element, keyChip, screenRoot, storageNote } from './dom';
 import { approvalStamp } from './mainMenu';
+import { buildDossier, type Dossier, fillFighterDossier, fillPlainDossier } from './selectDossier';
 
 /** What the screen needs from the rest of the app. */
 export interface SelectOptions {
   mode: SelectMode;
+  /** In a run of fights the player picks only their own fighter; this fills the rival column. */
+  soloPick: { name: string; line: string } | null;
   /** Heading of the bar, such as "2 Players" or a difficulty's name. */
   matchLabel: string;
   save: SaveData;
@@ -74,47 +78,6 @@ const EDIT_KEY_HINT = 'E';
 const BUTTON_TARGET_KEYS: ReadonlySet<string> = new Set(['Enter', 'Space', 'NumpadEnter']);
 const LOCKED_BUY_HINT = 'beat them on CM or PM';
 const LOCKED_RIVAL_HINT = 'Locked. Beat them on CM or PM to unlock.';
-
-/** One player's text column. */
-interface Dossier {
-  node: HTMLElement;
-  owner: HTMLElement;
-  name: HTMLElement;
-  archetype: HTMLElement;
-  passive: HTMLElement;
-  moves: HTMLElement;
-  action: HTMLElement;
-}
-
-/** Builds an empty dossier. */
-function buildDossier(side: Side): Dossier {
-  const dossier: Dossier = {
-    node: element('div', `dossier side-${side}`),
-    owner: element('p', 'dossier-owner'),
-    name: element('h3', 'dossier-name'),
-    archetype: element('p', 'dossier-archetype'),
-    passive: element('p', 'dossier-passive'),
-    moves: element('div', 'dossier-moves'),
-    action: element('div', 'dossier-action'),
-  };
-  dossier.name.setAttribute('aria-live', 'polite');
-  dossier.node.append(
-    dossier.owner,
-    dossier.name,
-    dossier.archetype,
-    dossier.passive,
-    dossier.moves,
-    dossier.action,
-  );
-  return dossier;
-}
-
-/** Builds one line of the moves list. */
-function moveLine(kind: string, name: string): HTMLElement {
-  const line = element('p', 'dossier-move');
-  line.append(element('span', 'dossier-move-kind', kind), name);
-  return line;
-}
 
 /** The screen's live state and page nodes. */
 class CharacterSelect {
@@ -194,7 +157,12 @@ class CharacterSelect {
       null,
       CREATE_MARK,
     );
-    if (this.options.mode === 'ai') this.addTile(randomSlot, RANDOM_OPPONENT_NAME, null, null);
+    if (this.options.mode === 'ai' && this.options.soloPick === null) {
+      this.addTile(randomSlot, RANDOM_OPPONENT_NAME, null, null);
+    }
+    const columns = rosterColumns(this.tiles.length);
+    this.roster.style.setProperty('--roster-columns', String(columns));
+    this.roster.classList.toggle('two-rows', columns < this.tiles.length);
   }
 
   /** Adds one tile to the strip. */
@@ -239,7 +207,8 @@ class CharacterSelect {
     }
     if (!canConfirm(this.state, this.save, side)) return;
     this.update(confirmSelect(this.state, this.save, side));
-    if (isSelectComplete(this.state)) this.options.onComplete(this.state);
+    const done = this.options.soloPick !== null || isSelectComplete(this.state);
+    if (done) this.options.onComplete(this.state);
     else this.roster.focus();
   }
 
@@ -349,9 +318,10 @@ class CharacterSelect {
     );
     dossier.owner.textContent = this.ownerText(side);
     const entry = this.entryAt(slot);
-    if (entry !== null) this.renderEntry(dossier, entry);
-    else if (isCreateSlot(this.state, slot)) this.renderCreate(dossier);
-    else this.renderRandom(dossier);
+    if (entry !== null) fillFighterDossier(dossier, entry);
+    else if (isCreateSlot(this.state, slot))
+      fillPlainDossier(dossier, CREATE_NAME, this.isFull() ? CREATE_FULL_LINE : '');
+    else this.renderRival(dossier);
     this.renderAction(dossier, side);
     if (this.shownFighters[side] !== fighterId) {
       this.shownFighters[side] = fighterId;
@@ -365,31 +335,13 @@ class CharacterSelect {
     return side === 0 ? 'You' : 'Rival';
   }
 
-  /** Fills a dossier for the create tile. */
-  private renderCreate(dossier: Dossier): void {
-    dossier.name.textContent = CREATE_NAME;
-    dossier.archetype.textContent = '';
-    dossier.passive.textContent = this.isFull() ? CREATE_FULL_LINE : '';
-    dossier.moves.replaceChildren();
-  }
-
-  /** Fills a dossier with the random opponent. */
-  private renderRandom(dossier: Dossier): void {
-    dossier.name.textContent = RANDOM_OPPONENT_NAME;
-    dossier.archetype.textContent = '';
-    dossier.passive.textContent = RANDOM_OPPONENT_LINE;
-    dossier.moves.replaceChildren();
-  }
-
-  /** Fills a dossier with a fighter's data. */
-  private renderEntry(dossier: Dossier, entry: SelectEntry): void {
-    dossier.name.textContent = entry.name;
-    dossier.archetype.textContent = entry.archetype;
-    const passiveName = element('strong', 'dossier-passive-name', `${entry.passiveName}. `);
-    dossier.passive.replaceChildren(passiveName, entry.passiveLine);
-    dossier.moves.replaceChildren(
-      moveLine('Special', entry.specialName),
-      moveLine('Super', entry.superName),
+  /** Fills a dossier for the rival column when nobody is under the cursor: random, or a run's rivals. */
+  private renderRival(dossier: Dossier): void {
+    const card = this.options.soloPick;
+    fillPlainDossier(
+      dossier,
+      card?.name ?? RANDOM_OPPONENT_NAME,
+      card?.line ?? RANDOM_OPPONENT_LINE,
     );
   }
 

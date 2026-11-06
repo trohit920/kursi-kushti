@@ -9,7 +9,8 @@ import { DIFFICULTIES, type DifficultyId } from '../core/ai/difficulty';
 import { advanceClock, type ClockState, createClock } from '../core/clock';
 import { MS_PER_SECOND } from '../core/constants';
 import { createMatch, stepMatch } from '../core/match';
-import type { FighterDef, GameEvent, InputFrame, MatchState } from '../core/types';
+import type { ArenaId } from '../core/matchTypes';
+import type { CarriedFighter, FighterDef, GameEvent, InputFrame, MatchState } from '../core/types';
 import { framesFromHeld, KEY_LAYOUTS } from '../input/keyboard';
 
 /** Added to the match seed so the AI's generator is independent of the match's. */
@@ -25,6 +26,14 @@ export interface MatchSetup {
   /** AI strength; null in hotseat, where nobody is the AI. */
   difficulty: DifficultyId | null;
   seed: number;
+  /** Where it is fought. */
+  arena: ArenaId;
+  /** Rounds it is limited to; absent keeps the normal best of three. */
+  maxRounds?: number | null;
+  /** What player 1 brings from the fight before in a run; absent means fresh. */
+  playerStart?: CarriedFighter | null;
+  /** Shown instead of the round number before a single-fall fight, such as "FIGHT 2 OF 5". */
+  introLabel?: string | null;
 }
 
 /** What the game needs from the 3D view. */
@@ -133,7 +142,13 @@ export class Game {
     this.match = {
       setup,
       session: this.config.createSession(setup),
-      state: createMatch({ fighterIds: setup.fighterIds, seed: setup.seed, defs: setup.defs }),
+      state: createMatch({
+        fighterIds: setup.fighterIds,
+        seed: setup.seed,
+        defs: setup.defs,
+        maxRounds: setup.maxRounds ?? null,
+        playerStart: setup.playerStart ?? null,
+      }),
       memory: setup.mode === 'ai' ? createAiMemory(setup.seed + AI_SEED_OFFSET) : null,
       clock: createClock(),
       frameHandle: null,

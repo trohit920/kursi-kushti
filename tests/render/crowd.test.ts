@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   CHEER_MAX,
   CROWD_SEATS,
+  type CrowdLayout,
   crowdHop,
   crowdLook,
+  DEFAULT_CROWD,
   decayCheer,
   RESTING_CROWD,
   seatAt,
@@ -99,5 +101,32 @@ describe('seatAt', () => {
       expect(Math.max(...row)).toBeGreaterThanOrEqual(frame.centerX + half);
     }
     expect(backZ).toBeLessThan(frontZ);
+  });
+});
+
+describe('a crowd with its own layout', () => {
+  const tiers: CrowdLayout = {
+    ...DEFAULT_CROWD,
+    rows: 4,
+    perRow: 10,
+    baseY: 0.5,
+    rowRise: 0.4,
+    shirts: [0x111111],
+  };
+
+  it('seats each row higher and further back than the one in front', () => {
+    const first = seatAt(0, tiers);
+    const back = seatAt(30, tiers);
+    expect(back.z).toBeLessThan(first.z);
+    expect(back.y).toBeGreaterThan(first.y);
+    expect(first.y).toBeGreaterThanOrEqual(tiers.baseY - 0.2);
+  });
+
+  it('dresses them from its own list', () => {
+    expect(crowdLook(7, tiers.shirts).shirt).toBe(0x111111);
+  });
+
+  it('has no hop under reduced motion, at any row width', () => {
+    expect(crowdHop(25, 100, CHEER_MAX, true, tiers.perRow)).toBe(0);
   });
 });

@@ -14,7 +14,13 @@ import {
 } from './constants';
 import { createPassiveState } from './passives';
 import { integrate, updateMovementAction } from './physics';
-import { type FighterDef, type FighterState, type MatchState, NO_INPUT } from './types';
+import {
+  type CarriedFighter,
+  type FighterDef,
+  type FighterState,
+  type MatchState,
+  NO_INPUT,
+} from './types';
 
 /** Index of a fighter in the match. */
 type Side = 0 | 1;
@@ -46,6 +52,17 @@ export function createFighter(def: FighterDef, x: number, facing: 1 | -1): Fight
     parryLockoutTicks: 0,
     perfectWindow: false,
     passive: createPassiveState(def.passive),
+  };
+}
+
+/** Gives a fresh fighter what it carried over from the fight before, in a run of fights. */
+export function withCarried(fresh: FighterState, carried: CarriedFighter): FighterState {
+  return {
+    ...fresh,
+    health: Math.min(fresh.maxHealth, carried.health),
+    special: carried.special,
+    super: carried.super,
+    passive: { ...fresh.passive, usedFamilySeat: carried.usedFamilySeat },
   };
 }
 
@@ -128,7 +145,7 @@ export function checkRoundEnd(state: MatchState): void {
 /** True when a fighter has enough wins or the round limit has been reached. */
 function isMatchOver(state: MatchState): boolean {
   const mostWins = Math.max(state.roundWins[0], state.roundWins[1]);
-  return mostWins >= ROUNDS_TO_WIN || state.round >= MAX_ROUNDS;
+  return mostWins >= ROUNDS_TO_WIN || state.round >= (state.maxRounds ?? MAX_ROUNDS);
 }
 
 /** Ends the match, naming the player with more round wins or flagging a draw. */

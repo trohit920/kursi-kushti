@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createMatch } from '../../src/core/match';
-import { defaultSave, type MatchResult } from '../../src/core/progression';
+import {
+  awardRun,
+  defaultSave,
+  type MatchResult,
+  type RunResult,
+} from '../../src/core/progression';
 import type { MatchState } from '../../src/core/types';
-import { matchResultText, resultsModel } from '../../src/ui/resultsModel';
+import { matchResultText, resultsModel, runResultsModel } from '../../src/ui/resultsModel';
 
 const NAMES: [string, string] = ['Red', 'Blue'];
 
@@ -97,5 +102,36 @@ describe('resultsModel', () => {
       names: NAMES,
     });
     expect(model.quip).toBe(quip);
+  });
+});
+
+describe('runResultsModel', () => {
+  const rally: RunResult = {
+    kind: 'rally',
+    playerFighterId: 'mody',
+    difficulty: 'cm',
+    won: true,
+    beaten: [{ fighterId: 'gavel', difficulty: 'cm' }],
+    healthPct: 50,
+  };
+
+  it('headlines each way a run can end, with the score it reached', () => {
+    const before = defaultSave();
+    const model = (result: RunResult) => runResultsModel(before, awardRun(before, result), result);
+    expect(model(rally).headline).toBe('Rally cleared!');
+    expect(model({ ...rally, won: false }).headline).toBe('Rally over');
+    expect(model({ ...rally, kind: 'tournament' }).headline).toBe('Champion!');
+    expect(model({ ...rally, kind: 'tournament', won: false }).headline).toBe('Knocked out');
+    expect(model(rally).scoreLine).toBe('1 of 5 rivals beaten.');
+    expect(model({ ...rally, kind: 'tournament' }).scoreLine).toBe('1 of 3 matches won.');
+  });
+
+  it('reports the approval of the one award and the fighters it unlocked', () => {
+    const before = defaultSave();
+    const after = awardRun(before, rally);
+    const model = runResultsModel(before, after, rally);
+    expect(model.showApproval).toBe(true);
+    expect(model.approvalGained).toBe(after.approval);
+    expect(model.newUnlocks).toEqual(['Gavel Saheb']);
   });
 });

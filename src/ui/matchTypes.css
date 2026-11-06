@@ -1,0 +1,230 @@
+/* Match type menu with a backdrop per arena, the bracket, and the pre-fight banner of a run. */
+
+.screen-matchtype {
+  --arena-top: #2a1650;
+  --arena-mid: #6d2a86;
+  --arena-low: #d6487f;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(2px, 1.4vh, 12px);
+  padding: clamp(8px, 2vh, 20px) var(--gutter) var(--footer-room);
+  background: linear-gradient(180deg, var(--arena-top), var(--arena-mid) 60%, var(--arena-low));
+}
+
+.screen-matchtype::before {
+  opacity: 0.22;
+}
+
+.screen-matchtype[data-arena="packedRally"] {
+  --arena-top: #165a94;
+  --arena-mid: #2a86b8;
+  --arena-low: #c2a65c;
+}
+
+.screen-matchtype[data-arena="countingHall"] {
+  --arena-top: #232d35;
+  --arena-mid: #46606f;
+  --arena-low: #71899a;
+}
+
+.screen-matchtype[data-arena="monsoonStage"] {
+  --arena-top: #141f2c;
+  --arena-mid: #2a3d4e;
+  --arena-low: #2d6fae;
+}
+
+.screen-matchtype[data-arena="assemblyHall"] {
+  --arena-top: #2b1a10;
+  --arena-mid: #6b4522;
+  --arena-low: #2c4a86;
+}
+
+.screen-matchtype[data-arena="debateStudio"] {
+  --arena-top: #060914;
+  --arena-mid: #141b3c;
+  --arena-low: #2f4fa0;
+}
+
+.matchtype-list {
+  --item-size: clamp(24px, min(4.6vw, 8.6vh), 58px);
+  flex: 1;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+}
+
+.matchtype-list .menu-item {
+  align-items: baseline;
+  max-width: 100%;
+}
+
+.matchtype-list .menu-item-note {
+  font-size: clamp(12px, 0.34em, 18px);
+}
+
+.menu-item-tag {
+  flex: none;
+  padding: 0.14em 0.5em 0.1em;
+  background: var(--ink);
+  color: var(--marigold);
+  font-family: var(--body-font);
+  font-size: clamp(10px, 0.26em, 14px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: none;
+  text-transform: uppercase;
+}
+
+.menu-item.blocked .menu-item-label {
+  opacity: 0.62;
+}
+
+.matchtype-status {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--marigold);
+  font-size: clamp(12px, min(1.5vw, 3.6vh), 18px);
+  font-weight: 700;
+}
+
+/* Bracket */
+
+.screen-bracket {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 1.2vh, 12px);
+  padding: clamp(6px, 1.6vh, 16px) var(--gutter) var(--footer-room);
+}
+
+.bracket-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bracket-title {
+  font-size: clamp(20px, min(3.2vw, 7vh), 40px);
+}
+
+.bracket-note {
+  margin: 0;
+  color: var(--marigold);
+  font-size: clamp(12px, min(1.5vw, 3.6vh), 18px);
+  font-weight: 700;
+}
+
+.bracket-columns {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 2.4vw, 32px);
+}
+
+.bracket-round {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bracket-round-title {
+  margin: 0 0 clamp(1px, 0.8vh, 8px);
+  color: var(--marigold);
+  font-size: clamp(11px, min(1.3vw, 3vh), 15px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.bracket-round-matches {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: clamp(2px, 0.8vh, 8px);
+}
+
+.bracket-match {
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--ink);
+  font-family: var(--display-font);
+  font-size: clamp(12px, min(1.7vw, 4vh), 22px);
+  line-height: 1.12;
+  text-transform: uppercase;
+}
+
+.bracket-match.current {
+  outline: 4px solid var(--marigold);
+  outline-offset: 1px;
+}
+
+.bracket-seat {
+  overflow: hidden;
+  padding: 0.06em 0.4em 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bracket-seat + .bracket-seat {
+  border-top: 2px solid var(--ink);
+}
+
+.bracket-seat.player {
+  background: var(--marigold);
+}
+
+.bracket-seat.lost {
+  color: rgb(23 18 31 / 0.5);
+  text-decoration: line-through;
+}
+
+.bracket-seat.won::after {
+  content: " *";
+}
+
+.bracket-seat.empty {
+  color: rgb(23 18 31 / 0.4);
+}
+
+.bracket-action {
+  --item-size: clamp(24px, min(4vw, 8vh), 46px);
+  align-items: flex-end;
+}
+
+/* Pre-fight banner of a run */
+
+.prematch-banner {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: center;
+  margin: 0;
+  text-align: center;
+}
+
+.prematch-banner-title {
+  margin: 0;
+  color: var(--paper);
+  font-family: var(--display-font);
+  font-size: clamp(22px, min(3.6vw, 7.6vh), 46px);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  text-shadow: 3px 3px 0 var(--ink);
+  text-transform: uppercase;
+}
+
+.prematch-banner-note {
+  margin: 0;
+  color: var(--marigold);
+  font-size: clamp(12px, min(1.5vw, 3.6vh), 18px);
+  font-weight: 700;
+}
+
+.hud-top.single-fall .pips {
+  visibility: hidden;
+}

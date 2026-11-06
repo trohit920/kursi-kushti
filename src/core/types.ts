@@ -369,7 +369,17 @@ export type GameEvent =
 export type MatchPhase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
 
 /** Full simulation state of a match. */
+/** What a fighter brings into a fight from the one before it in a run. */
+export interface CarriedFighter {
+  health: number;
+  special: number;
+  super: number;
+  usedFamilySeat: boolean;
+}
+
 export interface MatchState {
+  /** Rounds this match is limited to; absent means the normal MAX_ROUNDS. */
+  maxRounds?: number;
   tick: number;
   seed: number;
   rngState: number;

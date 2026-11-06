@@ -27,9 +27,10 @@ import {
   updateFacing,
   updateMovementAction,
 } from './physics';
-import { advanceIntro, advanceRoundEnd, checkRoundEnd, createFighter } from './rounds';
+import { advanceIntro, advanceRoundEnd, checkRoundEnd, createFighter, withCarried } from './rounds';
 import { pruneTelegraphs } from './telegraphs';
 import {
+  type CarriedFighter,
   type FighterDef,
   type FighterState,
   type InputFrame,
@@ -45,6 +46,10 @@ export interface MatchConfig {
   fighterIds: [string, string];
   seed: number;
   defs?: [FighterDef, FighterDef];
+  /** Rounds the match is limited to; absent or null keeps the normal best of three. */
+  maxRounds?: number | null;
+  /** What side 0 brings from the fight before; absent or null means fresh. */
+  playerStart?: CarriedFighter | null;
 }
 
 /** The definitions a config asks for: the ones it carries, else the roster's for its ids. */
@@ -55,7 +60,9 @@ function resolveDefs(config: MatchConfig): [FighterDef, FighterDef] {
 /** Creates a fresh match in the intro phase. */
 export function createMatch(config: MatchConfig): MatchState {
   const defs = resolveDefs(config);
+  const first = createFighter(defs[0], START_X[0], 1);
   return {
+    ...(config.maxRounds == null ? {} : { maxRounds: config.maxRounds }),
     tick: 0,
     seed: config.seed,
     rngState: config.seed >>> 0,
@@ -66,7 +73,10 @@ export function createMatch(config: MatchConfig): MatchState {
     roundWins: [0, 0],
     winner: null,
     isDraw: false,
-    fighters: [createFighter(defs[0], START_X[0], 1), createFighter(defs[1], START_X[1], -1)],
+    fighters: [
+      config.playerStart == null ? first : withCarried(first, config.playerStart),
+      createFighter(defs[1], START_X[1], -1),
+    ],
     defs,
     telegraphs: [],
     events: [],

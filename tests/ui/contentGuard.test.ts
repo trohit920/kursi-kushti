@@ -3,6 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ABOUT_LINE,
+  BRACKET_FIGHT_LABEL,
+  BRACKET_RECOUNT_LINE,
+  BRACKET_RESULTS_LABEL,
+  BRACKET_ROUND_NAMES,
+  BRACKET_STAGE_NAMES,
   DIFFICULTY_HEADING,
   DIFFICULTY_NAMES,
   DIFFICULTY_QUIPS,
@@ -10,12 +15,18 @@ import {
   HOTSEAT_NO_POINTS,
   LEADERBOARD_EMPTY,
   LEADERBOARD_HEADING,
+  MATCH_TYPE_BLOCKED_LINES,
+  MATCH_TYPE_HEADING,
+  MATCH_TYPE_TAGS,
   RANDOM_OPPONENT_LINE,
   RANDOM_OPPONENT_NAME,
   RESULT_QUIPS,
+  RUMBLE_RIVAL_NAME,
+  RUN_HEADLINES,
   SELECT_HEADING_FIRST,
   SELECT_HEADING_SECOND,
   STORAGE_BLOCKED_NOTE,
+  TOURNAMENT_RIVAL_NAME,
 } from '../../src/ui/copy';
 import { BANNED_WORDS, WORD_PATTERN } from '../core/contentWords';
 
@@ -108,6 +119,17 @@ describe('content guardrails', () => {
       ...Object.values(DIFFICULTY_NAMES),
       ...Object.values(DIFFICULTY_QUIPS),
       ...Object.values(RESULT_QUIPS),
+      BRACKET_FIGHT_LABEL,
+      BRACKET_RECOUNT_LINE,
+      BRACKET_RESULTS_LABEL,
+      MATCH_TYPE_HEADING,
+      RUMBLE_RIVAL_NAME,
+      TOURNAMENT_RIVAL_NAME,
+      ...BRACKET_ROUND_NAMES,
+      ...BRACKET_STAGE_NAMES,
+      ...Object.values(MATCH_TYPE_BLOCKED_LINES),
+      ...Object.values(MATCH_TYPE_TAGS),
+      ...Object.values(RUN_HEADLINES),
     ];
     const words = lines.flatMap((line) => line.toLowerCase().match(WORD_PATTERN) ?? []);
     expect(words.filter((word) => BANNED_WORDS.includes(word))).toEqual([]);

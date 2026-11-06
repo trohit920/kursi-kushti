@@ -18,6 +18,7 @@ import {
   ROSTER_IDS,
   randomUnlockedSlot,
   resolveFighters,
+  rosterColumns,
   type SelectState,
   selectKeyAction,
   selectModel,
@@ -413,5 +414,16 @@ describe('custom fighters on select', () => {
       ),
     );
     expect(open.has('custom-aaaa')).toBe(true);
+  });
+});
+
+describe('rosterColumns', () => {
+  it.each([
+    [16, 16],
+    [17, 9],
+    [21, 11],
+    [22, 11],
+  ])('lays out %i tiles in %i columns', (tiles, columns) => {
+    expect(rosterColumns(tiles)).toBe(columns);
   });
 });

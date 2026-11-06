@@ -89,3 +89,14 @@
 - Hidden from the creator on purpose: hair `underCap` and `hooded`, which only exist under headwear.
 - Not in the creator: brows and mouth (fixed), hem and leg cut (fixed). Props are the belt or carried items that are visible at rest: megaphone, gavel, scissors, water bottle, file stack, laptop.
 - Known limit: a fighter's special and super use the style's move names and poses, with the chosen prop (megaphone, gavel or scissors) in the hand; the other props stay at the belt or carried.
+
+## Task 28 checkpoint (match types, arenas, Rally Rumble, Tournament)
+- Shipped: main menu goes to a match type menu, then difficulty, then select. Classic, Rally Rumble and Tournament play; Last Man Standing, No Man Standing and TLC are listed and say they are coming soon (`MATCH_TYPES[id].playable`, flip in Task 29). Hotseat offers Classic only. Six arenas, one per type.
+- Core: `src/core/matchTypes.ts`, `rumble.ts`, `tournament.ts`, and `runs.ts`, one seam the flow asks about both run kinds. `createMatch` gained optional `maxRounds` (a one-round fight) and `playerStart` (health and meters carried in). A match with neither has no new key, so the golden hash is unchanged. Task 29's `rules` can replace `maxRounds`.
+- Rumble: 5 rivals by seed, one round each, health and meters carried, 15% heal between, a spent Unkillable save stays spent for the run. Any loss or double KO ends it. A level time-out with the player standing counts as beaten.
+- Tournament: 8 seats by seed, 7 matches, tier rises a round up to PM. AI-versus-AI is a seeded coin weighted by a seeded form (40 to 60), not a simulation: one simulated match measured a median of 8 ms and a maximum of 37 ms in Chromium, and a quarter-final needs three in one frame. A drawn player match changes nothing and is fought again. After elimination the bracket still finishes, so all 7 matches always decide.
+- Rewards (`runApproval`): rumble rival half a win on the tier, plus one win on a full clear. Tournament match one win on its own tier, plus two wins on the picked tier for the title. Not winning adds `LOSS_APPROVAL`. Awarded once per run, in `AppFlow.finishRun`, called as `RunFlow` drops the run.
+- Render: `src/render/arena.ts` is now only the id table; recipes live in `src/render/arenas/`, assembled by `kit.ts`, which also owns disposal. `Arena` has `roar` and `update`, so `MatchView` no longer knows about the crowd. `Crowd` takes a `CrowdLayout`. Only flat things and see-through beams sit in front of z = -3, so the floor can grow (the rally tents and barrier moved back for this).
+- Select strip: past 16 tiles it becomes two even rows (`rosterColumns`). `selectDossier.ts` was split out of `characterSelect.ts`.
+- Dev only: `window.__neta.startIn(arena, [a, b])` starts a match in any arena, including those whose types are not open.
+- Known limits: no quitting a run after its first fight until the pause menu (Task 19). `flow.ts` is at 487 lines; split it before adding much in Task 19.

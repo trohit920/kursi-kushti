@@ -62,3 +62,11 @@ describe('calloutFor', () => {
     expect(calloutFor(matchWith({ phase: 'matchEnd' }))).toBeNull();
   });
 });
+
+describe('calloutFor in a single-fall fight', () => {
+  it('shows the label instead of the round number during the intro, and FIGHT! after', () => {
+    const match = createMatch({ fighterIds: ['mody', 'cyber'], seed: 1, maxRounds: 1 });
+    expect(calloutFor(match, 'Fight 2 of 5')).toBe('Fight 2 of 5');
+    expect(calloutFor({ ...match, phase: 'fight' }, 'Fight 2 of 5')).toBe('FIGHT!');
+  });
+});

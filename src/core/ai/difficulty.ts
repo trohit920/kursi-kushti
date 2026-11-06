@@ -6,6 +6,9 @@
 /** Names of the four difficulty tiers. */
 export type DifficultyId = 'panchayat' | 'mla' | 'cm' | 'pm';
 
+/** The tiers from easiest to hardest. */
+export const DIFFICULTY_LADDER: readonly DifficultyId[] = ['panchayat', 'mla', 'cm', 'pm'];
+
 /** Tunable behaviour of the AI; later tasks use the guard, combo and meter fields. */
 export interface DifficultyParams {
   decisionIntervalTicks: number;

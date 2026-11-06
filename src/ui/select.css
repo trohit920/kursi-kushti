@@ -221,7 +221,8 @@
 
 .roster {
   grid-column: 1 / -1;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(var(--roster-columns, 16), minmax(0, 1fr));
   gap: clamp(3px, 0.6vw, 8px);
   margin-top: clamp(12px, 3vh, 22px);
 }
@@ -234,7 +235,6 @@
   --tile-shirt: #3a2c4a;
   --tile-vest: #3a2c4a;
   position: relative;
-  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -265,13 +265,22 @@
   line-height: 1;
 }
 
+.roster.two-rows {
+  row-gap: clamp(6px, 1.8vh, 12px);
+}
+
+.roster.two-rows .tile {
+  height: clamp(36px, 8.6vh, 66px);
+}
+
 .tile-name {
   flex: none;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-family: var(--display-font);
   font-size: clamp(9px, min(1.1vw, 2.8vh), 18px);
   letter-spacing: 0.01em;
-  line-height: 1.02;
+  line-height: 1.12;
   text-transform: uppercase;
 }
 

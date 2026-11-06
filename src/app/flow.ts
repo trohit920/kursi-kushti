@@ -15,13 +15,20 @@ import {
   resolveFighterDef,
   saveCustomSpec,
 } from '../core/customFighter';
-import { awardMatch, purchaseUnlock, type SaveData } from '../core/progression';
+import { type ArenaId, MATCH_TYPES, type MatchTypeId } from '../core/matchTypes';
+import {
+  awardMatch,
+  awardRun,
+  purchaseUnlock,
+  type RunResult,
+  type SaveData,
+} from '../core/progression';
 import type { FighterDef, GameEvent, MatchState } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
 import { PortraitStage } from '../render/portrait';
 import { WebGlUnavailableError } from '../render/webgl';
-import { DIFFICULTY_NAMES } from '../ui/copy';
-import { resultsModel } from '../ui/resultsModel';
+import { DIFFICULTY_NAMES, RUMBLE_RIVAL_NAME, TOURNAMENT_RIVAL_NAME } from '../ui/copy';
+import { resultsModel, runResultsModel } from '../ui/resultsModel';
 import { Router, type Screen } from '../ui/router';
 import { aboutScreen } from '../ui/screens/about';
 import { characterSelectScreen } from '../ui/screens/characterSelect';
@@ -29,6 +36,7 @@ import { creatorScreen } from '../ui/screens/creator';
 import { difficultyScreen } from '../ui/screens/difficulty';
 import { leaderboardScreen } from '../ui/screens/leaderboard';
 import { mainMenuScreen } from '../ui/screens/mainMenu';
+import { matchTypeScreen } from '../ui/screens/matchType';
 import { preMatchScreen } from '../ui/screens/preMatch';
 import { resultsScreen } from '../ui/screens/results';
 import { titleScreen } from '../ui/screens/title';
@@ -38,11 +46,13 @@ import {
   resolveFighters,
   type SelectMode,
   type SelectState,
+  slotFighter,
   slotLayout,
 } from '../ui/selectModel';
 import { Game, type MatchSetup } from './game';
 import { buildMatchResult } from './matchResult';
 import { createMatchSession, type LiveSession } from './matchSession';
+import { type FightBanner, RunFlow } from './runFlow';
 import { randomSeed } from './seed';
 import { browserStore, loadSave, type SaveStore, writeSave } from './storage';
 
@@ -76,7 +86,9 @@ export class AppFlow {
   private stage: PortraitStage | null = null;
   private session: LiveSession | null = null;
   private difficulty: DifficultyId | null = null;
+  private matchType: MatchTypeId = 'classic';
   private lastFirstCursor: number | null = null;
+  private readonly runs: RunFlow;
 
   constructor(elements: FlowElements) {
     this.elements = elements;
@@ -86,6 +98,13 @@ export class AppFlow {
     this.save = loaded.save;
     this.audio.setVolumes(this.save.options);
     this.storageAvailable = loaded.storageAvailable;
+    this.runs = new RunFlow({
+      requireDef: (fighterId) => this.requireDef(fighterId),
+      showPlain: (screen) => this.showPlain(screen),
+      showFight: (setup, banner, onBack) => this.showPreMatch(setup, banner, onBack),
+      finishRun: (result, lastOpponentId) => this.finishRun(result, lastOpponentId),
+      leave: () => this.showSelect('ai'),
+    });
     this.game = new Game({
       frames: {
         request: (callback) => requestAnimationFrame(callback),
@@ -174,14 +193,29 @@ export class AppFlow {
     this.showPlain(
       mainMenuScreen(
         {
-          versusAi: () => this.showDifficulty(),
-          twoPlayers: () => this.showSelect('hotseat'),
+          versusAi: () => this.showMatchType('ai'),
+          twoPlayers: () => this.showMatchType('hotseat'),
           leaderboard: () => this.showLeaderboard(),
           about: () => this.showAbout(),
           back: () => this.showTitle(),
         },
         this.save.approval,
       ),
+    );
+  }
+
+  /** Shows the match types; hotseat goes straight to select, as it has no difficulty. */
+  private showMatchType(mode: SelectMode): void {
+    this.showPlain(
+      matchTypeScreen({
+        mode,
+        onPick: (id) => {
+          this.matchType = id;
+          if (mode === 'ai') this.showDifficulty();
+          else this.showSelect(mode);
+        },
+        onBack: () => this.showMenu(),
+      }),
     );
   }
 
@@ -193,7 +227,7 @@ export class AppFlow {
           this.difficulty = difficulty;
           this.showSelect('ai');
         },
-        () => this.showMenu(),
+        () => this.showMatchType('ai'),
       ),
     );
   }
@@ -215,7 +249,8 @@ export class AppFlow {
     const difficulty = mode === 'ai' ? this.difficulty : null;
     const screen = characterSelectScreen({
       mode,
-      matchLabel: difficulty === null ? HOTSEAT_LABEL : DIFFICULTY_NAMES[difficulty],
+      soloPick: this.soloPick(),
+      matchLabel: this.selectLabel(difficulty),
       save: this.save,
       storageAvailable: this.storageAvailable,
       firstCursor: this.startCursor(focusId),
@@ -223,10 +258,37 @@ export class AppFlow {
       buy: (fighterId) => this.buy(fighterId),
       onCreate: () => this.showCreator(mode, null),
       onEdit: (fighterId) => this.showCreator(mode, fighterId),
-      onBack: () => (mode === 'ai' ? this.showDifficulty() : this.showMenu()),
-      onComplete: (state) => this.showPreMatch(this.setupFrom(state, difficulty)),
+      onBack: () => (mode === 'ai' ? this.showDifficulty() : this.showMatchType(mode)),
+      onComplete: (state) => this.completeSelect(state, difficulty),
     });
     this.showWithStage(screen, DUEL_ANCHORS);
+  }
+
+  /** The rival column of a run of fights, where the player picks only their own; null otherwise. */
+  private soloPick(): { name: string; line: string } | null {
+    if (this.matchType === 'classic') return null;
+    const name = this.matchType === 'rally' ? RUMBLE_RIVAL_NAME : TOURNAMENT_RIVAL_NAME;
+    return { name, line: MATCH_TYPES[this.matchType].rule };
+  }
+
+  /** The words after the select heading. */
+  private selectLabel(difficulty: DifficultyId | null): string {
+    if (difficulty === null) return HOTSEAT_LABEL;
+    const tier = DIFFICULTY_NAMES[difficulty];
+    return this.matchType === 'classic' ? tier : `${MATCH_TYPES[this.matchType].name}, ${tier}`;
+  }
+
+  /** Moves on from a finished selection: to a run's first step, or to the one match. */
+  private completeSelect(state: SelectState, difficulty: DifficultyId | null): void {
+    const playerId = slotFighter(state.layout, state.cursors[0]);
+    const kind = this.matchType;
+    if ((kind === 'rally' || kind === 'tournament') && playerId !== null && difficulty !== null) {
+      this.lastFirstCursor = state.cursors[0];
+      this.runs.begin(kind, playerId, difficulty);
+      return;
+    }
+    const setup = this.setupFrom(state, difficulty);
+    this.showPreMatch(setup, null, () => this.showSelect(setup.mode));
   }
 
   /** The slot the first cursor starts on: a fighter just saved, the last pick, or a random owned one. */
@@ -306,11 +368,16 @@ export class AppFlow {
       defs: [this.requireDef(fighterIds[0]), this.requireDef(fighterIds[1])],
       difficulty,
       seed: randomSeed(),
+      arena: MATCH_TYPES[this.matchType].arena,
     };
   }
 
   /** Shows the moment before the fight, with both fighters on the stage. */
-  private showPreMatch(setup: MatchSetup): void {
+  private showPreMatch(
+    setup: MatchSetup,
+    banner: FightBanner | null,
+    onBack: (() => void) | null,
+  ): void {
     const [first, second] = setup.defs;
     const isHotseat = setup.mode === 'hotseat';
     const screen = preMatchScreen({
@@ -322,8 +389,9 @@ export class AppFlow {
           layout: isHotseat ? KEY_LAYOUTS[1] : null,
         },
       ],
+      banner,
       onFight: () => this.startMatch(setup),
-      onBack: () => this.showSelect(setup.mode),
+      onBack,
     });
     this.showWithStage(screen, DUEL_ANCHORS);
     this.stage?.show(0, first);
@@ -348,8 +416,47 @@ export class AppFlow {
     }
   }
 
-  /** Awards and stores the result exactly once, ends the match and shows results. */
+  /** Starts a match in any arena, for the dev-only hooks; a normal game reaches one through menus. */
+  debugStartIn(arena: ArenaId, fighterIds: [string, string]): void {
+    this.startMatch({
+      mode: 'ai',
+      fighterIds,
+      defs: [this.requireDef(fighterIds[0]), this.requireDef(fighterIds[1])],
+      difficulty: 'panchayat',
+      seed: randomSeed(),
+      arena,
+    });
+  }
+
+  /** Awards a finished run, once, because the run flow calls this as it drops the run; shows results. */
+  private finishRun(result: RunResult, lastOpponentId: string | null): void {
+    const before = this.save;
+    this.save = awardRun(before, result);
+    this.persist();
+    const model = runResultsModel(before, this.save, result);
+    const screen = resultsScreen(model, this.storageAvailable, {
+      rematch: () => this.runs.begin(result.kind, result.playerFighterId, result.difficulty),
+      changeFighter: () => this.showSelect('ai'),
+      mainMenu: () => this.showMenu(),
+    });
+    this.showWithStage(screen, RESULTS_ANCHORS);
+    const player = this.requireDef(result.playerFighterId);
+    if (result.won || lastOpponentId === null) {
+      this.stage?.show(0, player, 'winner');
+      this.stage?.show(1, null);
+      return;
+    }
+    this.stage?.show(0, this.requireDef(lastOpponentId), 'winner');
+    this.stage?.show(1, player, 'knockedOut');
+  }
+
+  /** Hands a fight of a run to the run; any other match is awarded and stored exactly once here. */
   private finishMatch(state: MatchState, setup: MatchSetup): void {
+    if (this.runs.isActive()) {
+      this.game.stop();
+      this.runs.fightEnded(state);
+      return;
+    }
     const before = this.save;
     const result = buildMatchResult(state, setup);
     this.save = awardMatch(before, result);

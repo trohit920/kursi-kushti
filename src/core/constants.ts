@@ -51,6 +51,9 @@ export const ROUNDS_TO_WIN = 2;
 /** Maximum number of rounds played in a match. */
 export const MAX_ROUNDS = 5;
 
+/** Rounds in a fight decided by the first fall, such as each fight of a Rally Rumble. */
+export const MAX_ROUNDS_SINGLE_FALL = 1;
+
 /** Special meter value at which a special is ready. */
 export const SPECIAL_MAX = 1200;
 

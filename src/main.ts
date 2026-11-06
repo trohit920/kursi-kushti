@@ -10,9 +10,11 @@ import './ui/screens.css';
 import './ui/screensPost.css';
 import './ui/select.css';
 import './ui/creator.css';
+import './ui/matchTypes.css';
 import type { WebGLRenderer } from 'three';
 import { AppFlow } from './app/flow';
 import type { AudioManager } from './audio/audioManager';
+import type { ArenaId } from './core/matchTypes';
 import type { GameEvent, MatchState } from './core/types';
 import type { ShakeOffset } from './render/fx';
 import { webGlAvailable } from './render/webgl';
@@ -39,6 +41,8 @@ declare global {
       setState(state: MatchState): void;
       /** The sound system, to trigger and measure sounds. */
       audio(): AudioManager;
+      /** Starts a match in any arena, including the ones whose match types are not open yet. */
+      startIn(arena: ArenaId, fighterIds: [string, string]): void;
     };
   }
 }
@@ -78,6 +82,7 @@ function exposeDevHooks(flow: AppFlow): void {
     shake: () => flow.liveSession()?.matchView.shakeOffset() ?? null,
     setState: (state) => flow.game.debugReplaceState(state),
     audio: () => flow.audio,
+    startIn: (arena, fighterIds) => flow.debugStartIn(arena, fighterIds),
   };
 }
 

@@ -29,3 +29,22 @@ export function randomInt(state: number, exclusiveMax: number): RandomResult {
   const draw = nextRandom(state);
   return { value: draw.value % exclusiveMax, state: draw.state };
 }
+
+/** Result of drawing several items: the items, in drawn order, and the next generator state. */
+export interface DrawResult<T> {
+  picked: T[];
+  state: number;
+}
+
+/** Draws count different items from a pool by a partial Fisher-Yates shuffle, leaving the pool alone. */
+export function drawDistinct<T>(pool: readonly T[], count: number, state: number): DrawResult<T> {
+  const items = [...pool];
+  const picked: T[] = [];
+  let next = state;
+  for (let i = 0; i < count && items.length > 0; i++) {
+    const draw = randomInt(next, items.length);
+    next = draw.state;
+    picked.push(...items.splice(draw.value, 1));
+  }
+  return { picked, state: next };
+}

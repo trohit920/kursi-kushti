@@ -4,10 +4,12 @@
  * content guardrails can be checked at a glance.
  */
 
-import type { DifficultyId } from '../core/ai/difficulty';
+import { DIFFICULTY_LADDER, type DifficultyId } from '../core/ai/difficulty';
+import { RUMBLE_OPPONENTS } from '../core/rumble';
+import { BRACKET_ROUNDS } from '../core/tournament';
 
 /** Difficulties from easiest to hardest, in menu order. */
-export const DIFFICULTY_ORDER: readonly DifficultyId[] = ['panchayat', 'mla', 'cm', 'pm'];
+export const DIFFICULTY_ORDER: readonly DifficultyId[] = DIFFICULTY_LADDER;
 
 /** Display name of each difficulty. */
 export const DIFFICULTY_NAMES: Readonly<Record<DifficultyId, string>> = {
@@ -66,3 +68,63 @@ export const RETIRED_FIGHTER = 'Retired';
 /** Shown beside a random AI opponent. */
 export const RANDOM_OPPONENT_NAME = 'Random';
 export const RANDOM_OPPONENT_LINE = 'High command will decide.';
+
+/** Heading of the match type screen. */
+export const MATCH_TYPE_HEADING = 'Pick your battle';
+
+/** Tags on a match type that cannot be started. */
+export const MATCH_TYPE_TAGS = {
+  comingSoon: 'Coming soon',
+  onePlayerOnly: '1 player only',
+} as const;
+
+/** Said after a type's name when a blocked match type is pressed. */
+export const MATCH_TYPE_BLOCKED_LINES = {
+  comingSoon: 'is coming soon. The paperwork is pending.',
+  onePlayerOnly: 'is one player only for now. Try Versus AI.',
+} as const;
+
+/** Names of the bracket's columns. */
+export const BRACKET_ROUND_NAMES: readonly string[] = ['Quarter-finals', 'Semi-finals', 'Final'];
+/** Names of one match of each round. */
+export const BRACKET_STAGE_NAMES: readonly string[] = ['Quarter-final', 'Semi-final', 'Final'];
+
+/** Bracket screen button words. */
+export const BRACKET_FIGHT_LABEL = 'To the ring';
+export const BRACKET_RESULTS_LABEL = 'Results';
+/** Shown when a tournament match ended level. */
+export const BRACKET_RECOUNT_LINE = 'Hung result. Recount ordered: fight it again.';
+
+/** Rival column of the select screen in a run of fights. */
+export const RUMBLE_RIVAL_NAME = 'Five rivals';
+export const TOURNAMENT_RIVAL_NAME = 'Seven rivals';
+
+/** Headlines of a finished run. */
+export const RUN_HEADLINES = {
+  rallyWon: 'Rally cleared!',
+  rallyLost: 'Rally over',
+  tournamentWon: 'Champion!',
+  tournamentLost: 'Knocked out',
+} as const;
+
+/** The title of one rumble fight, on its way in and above the fighters. */
+export function rumbleBanner(fight: number, total: number): string {
+  return `Fight ${fight} of ${total}`;
+}
+
+/** The line before a rumble fight: how much the player has left after the heal. */
+export function rumbleTankLine(percent: number): string {
+  return `Patched up. ${percent}% left in the tank.`;
+}
+
+/** The heading of the bracket: the next match, or the run's end. */
+export function bracketHeading(nextLabel: string | null): string {
+  return nextLabel ?? 'Tournament over';
+}
+
+/** The score line of a finished run. */
+export function runScoreLine(kind: 'rally' | 'tournament', beaten: number): string {
+  return kind === 'rally'
+    ? `${beaten} of ${RUMBLE_OPPONENTS} rivals beaten.`
+    : `${beaten} of ${BRACKET_ROUNDS} matches won.`;
+}

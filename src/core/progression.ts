@@ -51,6 +51,11 @@ export const UNLOCK_COSTS: Readonly<Record<string, number>> = {
   anna: 500,
 };
 
+/** A rumble rival pays a win on its tier divided by this. */
+const RUMBLE_RIVAL_DIVISOR = 2;
+/** The tournament champion's bonus, in wins on the picked tier; a rumble's win bonus is one. */
+const CHAMPION_BONUS_WINS = 2;
+
 /** Difficulties at which beating a locked fighter unlocks them. */
 const UNLOCKING_DIFFICULTIES: readonly DifficultyId[] = ['cm', 'pm'];
 
@@ -87,6 +92,22 @@ export interface MatchResult {
   isDraw: boolean;
   healthPct: number;
   roundsWon: number;
+}
+
+/** A rival beaten in a run of fights, and the tier it happened on. */
+export interface BeatenOpponent {
+  fighterId: string;
+  difficulty: DifficultyId;
+}
+
+/** How a finished Rally Rumble or Tournament scores, awarded once per run. */
+export interface RunResult {
+  kind: 'rally' | 'tournament';
+  playerFighterId: string;
+  difficulty: DifficultyId;
+  won: boolean;
+  beaten: BeatenOpponent[];
+  healthPct: number;
 }
 
 /** Raised when a purchase costs more approval than the save holds. */
@@ -236,13 +257,21 @@ function withUnique(list: readonly string[], id: string): string[] {
   return list.includes(id) ? [...list] : [...list, id];
 }
 
+/** Marks a rival beaten and unlocks them when the tier was high enough. */
+function applyBeaten(save: SaveData, fighterId: string, difficulty: DifficultyId): SaveData {
+  const unlocksOpponent =
+    UNLOCKING_DIFFICULTIES.includes(difficulty) && Object.hasOwn(UNLOCK_COSTS, fighterId);
+  return {
+    ...save,
+    beaten: isKnownFighter(fighterId) ? withUnique(save.beaten, fighterId) : save.beaten,
+    unlocked: unlocksOpponent ? withUnique(save.unlocked, fighterId) : save.unlocked,
+  };
+}
+
 /** Applies an AI win: marks the opponent beaten and unlocks them on a high enough difficulty. */
 function applyWin(save: SaveData, result: MatchResult, awarded: number): SaveData {
   const difficulty = result.difficulty;
   if (difficulty === null) return save;
-  const unlocksOpponent =
-    UNLOCKING_DIFFICULTIES.includes(difficulty) &&
-    Object.hasOwn(UNLOCK_COSTS, result.opponentFighterId);
   const entry: LeaderboardEntry = {
     fighterId: result.playerFighterId,
     difficulty,
@@ -251,11 +280,7 @@ function applyWin(save: SaveData, result: MatchResult, awarded: number): SaveDat
       awarded + toHealthPct(result.healthPct) + SCORE_PER_ROUND_WON * toCount(result.roundsWon),
   };
   return {
-    ...save,
-    beaten: isKnownFighter(result.opponentFighterId)
-      ? withUnique(save.beaten, result.opponentFighterId)
-      : save.beaten,
-    unlocked: unlocksOpponent ? withUnique(save.unlocked, result.opponentFighterId) : save.unlocked,
+    ...applyBeaten(save, result.opponentFighterId, difficulty),
     leaderboard: topEntries([...save.leaderboard, entry]),
   };
 }
@@ -266,6 +291,40 @@ export function awardMatch(save: SaveData, result: MatchResult): SaveData {
   const awarded = approvalFor(result);
   const credited: SaveData = { ...save, approval: save.approval + awarded };
   return isAiWin(result) ? applyWin(credited, result, awarded) : credited;
+}
+
+/** Approval of one rival beaten in a run. */
+function rivalApproval(kind: RunResult['kind'], difficulty: DifficultyId): number {
+  const win = WIN_APPROVAL[difficulty];
+  return kind === 'rally' ? Math.trunc(win / RUMBLE_RIVAL_DIVISOR) : win;
+}
+
+/** Approval of a finished run: each rival beaten, then the bonus for winning or the consolation. */
+export function runApproval(result: RunResult): number {
+  const rivals = result.beaten.reduce(
+    (total, entry) => total + rivalApproval(result.kind, entry.difficulty),
+    0,
+  );
+  if (!result.won) return rivals + LOSS_APPROVAL;
+  const bonusWins = result.kind === 'rally' ? 1 : CHAMPION_BONUS_WINS;
+  return rivals + bonusWins * WIN_APPROVAL[result.difficulty];
+}
+
+/** Returns a new save with a finished run's approval, unlocks and, for a win, one leaderboard entry. */
+export function awardRun(save: SaveData, result: RunResult): SaveData {
+  const awarded = runApproval(result);
+  const credited = result.beaten.reduce(
+    (current, entry) => applyBeaten(current, entry.fighterId, entry.difficulty),
+    { ...save, approval: save.approval + awarded },
+  );
+  if (!result.won) return credited;
+  const entry: LeaderboardEntry = {
+    fighterId: result.playerFighterId,
+    difficulty: result.difficulty,
+    approval: awarded,
+    score: awarded + toHealthPct(result.healthPct) + SCORE_PER_ROUND_WON * result.beaten.length,
+  };
+  return { ...credited, leaderboard: topEntries([...credited.leaderboard, entry]) };
 }
 
 /** Buys a locked fighter; a no-op if already unlocked, throws if approval falls short. */

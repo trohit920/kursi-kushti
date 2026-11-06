@@ -27,7 +27,7 @@ export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): Liv
   const visuals = [setup.defs[0].visual, setup.defs[1].visual] as const;
   let matchView: MatchView;
   try {
-    matchView = new MatchView(canvas, visuals);
+    matchView = new MatchView(canvas, visuals, setup.arena);
   } catch (error) {
     canvas.remove();
     throw error;
@@ -36,7 +36,7 @@ export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): Liv
   keyboard.attach(window);
   const isAi = setup.mode === 'ai';
   const names = [setup.defs[0].name, setup.defs[1].name] as const;
-  const hud = new Hud(hudRoot, names, isAi);
+  const hud = new Hud(hudRoot, names, isAi, setup.introLabel ?? null);
   const screenKeys = isAi ? new ScreenKeys(hudRoot, keyboard, KEY_LAYOUTS[0]) : null;
   const eventLog: GameEvent[] = [];
   return {

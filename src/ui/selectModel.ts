@@ -33,6 +33,8 @@ export interface SlotLayout {
   randomSlot: number;
 }
 
+/** Most tiles one row of the strip can hold with every label readable at the smallest screen. */
+const MAX_TILES_ONE_ROW = 16;
 const HEX_RADIX = 16;
 const HEX_DIGITS = 6;
 
@@ -96,6 +98,11 @@ export class EmptyRosterSlotError extends Error {
 /** Formats a 0xRRGGBB colour for CSS. */
 function cssColor(color: number): string {
   return `#${color.toString(HEX_RADIX).padStart(HEX_DIGITS, '0')}`;
+}
+
+/** Columns of the roster strip: one row while the tiles fit, otherwise two even rows. */
+export function rosterColumns(tileCount: number): number {
+  return tileCount <= MAX_TILES_ONE_ROW ? tileCount : Math.ceil(tileCount / 2);
 }
 
 /** Wraps any integer into 0..count-1, for negative values too. */

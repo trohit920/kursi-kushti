@@ -31,8 +31,8 @@ const MAX_EVENT_CALLOUTS = 4;
 const PERCENT_SCALE = 100;
 
 /** Text of the big centred callout for this state, or null for none. */
-export function calloutFor(state: MatchState): string | null {
-  if (state.phase === 'intro') return `ROUND ${state.round}`;
+export function calloutFor(state: MatchState, introLabel: string | null = null): string | null {
+  if (state.phase === 'intro') return introLabel ?? `ROUND ${state.round}`;
   if (state.phase === 'fight') {
     return state.roundTicksLeft > ROUND_TICKS - FIGHT_CALLOUT_TICKS ? 'FIGHT!' : null;
   }
@@ -155,14 +155,25 @@ export class Hud {
   private lastSeconds = -1;
   private lastCallout: string | null = null;
   private readonly showControlsHint: boolean;
+  private readonly introLabel: string | null;
   private readonly nodes: HTMLElement[];
 
-  /** Builds the HUD in the root; showControlsHint is the player 1 key list during round 1's intro. */
-  constructor(root: HTMLElement, names: readonly [string, string], showControlsHint: boolean) {
+  /**
+   * Builds the HUD in the root; showControlsHint is the player 1 key list during round 1's intro. An
+   * introLabel marks a single-fall fight: it replaces the round number, and round pips mean nothing.
+   */
+  constructor(
+    root: HTMLElement,
+    names: readonly [string, string],
+    showControlsHint: boolean,
+    introLabel: string | null = null,
+  ) {
     this.showControlsHint = showControlsHint;
+    this.introLabel = introLabel;
     this.bars = [new FighterBar(names[0], 'left'), new FighterBar(names[1], 'right')];
     this.comboNodes = [this.buildComboNode(0), this.buildComboNode(1)];
     const top = element('header', 'hud-top');
+    top.classList.toggle('single-fall', introLabel !== null);
     top.append(this.bars[0].node, this.timer, this.bars[1].node);
     this.callout.setAttribute('aria-live', 'polite');
     this.hint.hidden = true;
@@ -179,7 +190,7 @@ export class Hud {
       this.lastSeconds = model.timerSeconds;
       this.timer.textContent = String(model.timerSeconds);
     }
-    this.updateCallout(calloutFor(state));
+    this.updateCallout(calloutFor(state, this.introLabel));
     this.hint.hidden = !(this.showControlsHint && state.phase === 'intro' && state.round === 1);
     return model;
   }

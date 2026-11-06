@@ -11,10 +11,13 @@
 
 .screen-prematch .back-button {
   grid-column: 1 / -1;
+  grid-row: 1;
   justify-self: start;
+  z-index: 1;
 }
 
 .prematch-side {
+  grid-row: 2;
   min-width: 0;
   align-self: center;
 }
@@ -34,6 +37,7 @@
 
 .prematch-name {
   margin: 0 0 clamp(4px, 1.5vh, 14px);
+  overflow-wrap: anywhere;
   color: var(--marigold);
   font-family: var(--display-font);
   font-size: clamp(26px, min(4.2vw, 8.6vh), 56px);

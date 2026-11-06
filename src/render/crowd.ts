@@ -14,7 +14,7 @@ export const CHEER_MAX = 1;
 const ROWS = 3;
 /** Seats per row: wide enough for the widest framing at any aspect ratio, and no wider. */
 const PER_ROW = 54;
-/** Everyone in the crowd. */
+/** Everyone in the classic crowd. */
 export const CROWD_SEATS = ROWS * PER_ROW;
 const FRONT_Z = -3.5;
 const ROW_DEPTH = 0.42;
@@ -48,6 +48,11 @@ const LOW_POLY_RADIAL = 7;
 const LOW_POLY_CAP = 2;
 const LOW_POLY_SPHERE = 8;
 const LOW_POLY_SPHERE_ROWS = 6;
+/** The coarser shapes of a big crowd, about half the triangles per person. */
+const LOWER_POLY_RADIAL = 5;
+const LOWER_POLY_CAP = 1;
+const LOWER_POLY_SPHERE = 6;
+const LOWER_POLY_SPHERE_ROWS = 4;
 
 const WAVE_PHASE_PER_TICK = 0.09;
 const WAVE_PHASE_PER_SEAT = 0.34;
@@ -60,10 +65,47 @@ const CHEER_SEAT_SCATTER = 2.399;
 const CHEER_KEEP_PER_TICK = 0.985;
 const CHEER_FLOOR = 0.004;
 
+/** Where a crowd sits and what it wears. */
+export interface CrowdLayout {
+  rows: number;
+  perRow: number;
+  frontZ: number;
+  rowDepth: number;
+  /** Height of the front row's seats above the floor, in scene units. */
+  baseY: number;
+  /** How much higher each row sits than the one in front, in scene units. */
+  rowRise: number;
+  startX: number;
+  stepX: number;
+  shirts: readonly number[];
+  /** True uses the coarser shapes, for crowds much bigger than the classic one. */
+  lowDetail: boolean;
+}
+
+/** The classic rally crowd. */
+export const DEFAULT_CROWD: CrowdLayout = {
+  rows: ROWS,
+  perRow: PER_ROW,
+  frontZ: FRONT_Z,
+  rowDepth: ROW_DEPTH,
+  baseY: 0,
+  rowRise: 0,
+  startX: START_X,
+  stepX: STEP_X,
+  shirts: SHIRTS,
+  lowDetail: false,
+};
+
 /** Height of one seat's occupant above their seat, in scene units; zero under reduced motion. */
-export function crowdHop(seat: number, clock: number, cheer: number, reduced: boolean): number {
+export function crowdHop(
+  seat: number,
+  clock: number,
+  cheer: number,
+  reduced: boolean,
+  perRow = PER_ROW,
+): number {
   if (reduced) return 0;
-  const row = Math.trunc(seat / PER_ROW);
+  const row = Math.trunc(seat / perRow);
   const wave = Math.sin(clock * WAVE_PHASE_PER_TICK - seat * WAVE_PHASE_PER_SEAT - row * ROW_PHASE);
   const jump = Math.abs(Math.sin(clock * CHEER_PHASE_PER_TICK + seat * CHEER_SEAT_SCATTER));
   return Math.max(0, wave) * REST_HOP + jump * cheer * CHEER_HOP;
@@ -76,9 +118,9 @@ export function decayCheer(cheer: number, elapsedTicks: number): number {
 }
 
 /** Colours of one seat's occupant; a skin tone never decides the shirt, or the other way round. */
-export function crowdLook(seat: number): { shirt: number; skin: number } {
+export function crowdLook(seat: number, shirts = SHIRTS): { shirt: number; skin: number } {
   return {
-    shirt: SHIRTS[seat % SHIRTS.length] ?? FALLBACK_COLOR,
+    shirt: shirts[seat % shirts.length] ?? FALLBACK_COLOR,
     skin: SKIN_TONES[seat % SKIN_TONES.length] ?? FALLBACK_COLOR,
   };
 }
@@ -91,13 +133,13 @@ export interface Seat {
 }
 
 /** Works out where a seat is; the same seat always lands in the same place. */
-export function seatAt(index: number): Seat {
-  const row = Math.trunc(index / PER_ROW);
+export function seatAt(index: number, layout: CrowdLayout = DEFAULT_CROWD): Seat {
+  const row = Math.trunc(index / layout.perRow);
   const jitter = (((index * JITTER_PRIME) % JITTER_BUCKETS) / JITTER_BUCKETS - HALF) * JITTER_RANGE;
   return {
-    x: START_X + (index % PER_ROW) * STEP_X + row * STEP_X * HALF + jitter,
-    y: jitter,
-    z: FRONT_Z - row * ROW_DEPTH,
+    x: layout.startX + (index % layout.perRow) * layout.stepX + row * layout.stepX * HALF + jitter,
+    y: layout.baseY + row * layout.rowRise + jitter,
+    z: layout.frontZ - row * layout.rowDepth,
   };
 }
 
@@ -111,31 +153,41 @@ export class Crowd {
   private readonly heads: THREE.InstancedMesh;
   private readonly arms: THREE.InstancedMesh;
   private readonly seats: Seat[] = [];
+  private readonly layout: CrowdLayout;
+  private readonly seatCount: number;
   private readonly matrix = new THREE.Matrix4();
   private clock = 0;
   private cheer = RESTING_CROWD;
   private drawnStill = false;
 
-  constructor(toon: CrowdToon) {
+  constructor(toon: CrowdToon, layout: CrowdLayout = DEFAULT_CROWD) {
+    this.layout = layout;
+    this.seatCount = layout.rows * layout.perRow;
+    const cap = layout.lowDetail ? LOWER_POLY_CAP : LOW_POLY_CAP;
+    const radial = layout.lowDetail ? LOWER_POLY_RADIAL : LOW_POLY_RADIAL;
     this.bodies = new THREE.InstancedMesh(
-      new THREE.CapsuleGeometry(BODY_RADIUS, BODY_LENGTH, LOW_POLY_CAP, LOW_POLY_RADIAL),
+      new THREE.CapsuleGeometry(BODY_RADIUS, BODY_LENGTH, cap, radial),
       toon(INSTANCE_TINT),
-      CROWD_SEATS,
+      this.seatCount,
     );
     this.heads = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(HEAD_RADIUS, LOW_POLY_SPHERE, LOW_POLY_SPHERE_ROWS),
+      new THREE.SphereGeometry(
+        HEAD_RADIUS,
+        layout.lowDetail ? LOWER_POLY_SPHERE : LOW_POLY_SPHERE,
+        layout.lowDetail ? LOWER_POLY_SPHERE_ROWS : LOW_POLY_SPHERE_ROWS,
+      ),
       toon(INSTANCE_TINT),
-      CROWD_SEATS,
+      this.seatCount,
     );
     this.arms = new THREE.InstancedMesh(
-      new THREE.CapsuleGeometry(ARM_RADIUS, ARM_LENGTH, LOW_POLY_CAP, LOW_POLY_RADIAL),
+      new THREE.CapsuleGeometry(ARM_RADIUS, ARM_LENGTH, cap, radial),
       toon(INSTANCE_TINT),
-      CROWD_SEATS,
+      this.seatCount,
     );
     const color = new THREE.Color();
-    for (let i = 0; i < CROWD_SEATS; i++) {
-      this.seats.push(seatAt(i));
-      const look = crowdLook(i);
+    for (let i = 0; i < this.seatCount; i++) {
+      this.seats.push(seatAt(i, layout));
+      const look = crowdLook(i, layout.shirts);
       color.setHex(look.shirt);
       this.bodies.setColorAt(i, color);
       this.arms.setColorAt(i, color);
@@ -165,10 +217,10 @@ export class Crowd {
     const armScale = reduced ? 0 : this.cheer;
     this.arms.visible = armScale > 0;
     const armReach = (ARM_LENGTH * HALF + ARM_RADIUS) * armScale;
-    for (let i = 0; i < CROWD_SEATS; i++) {
+    for (let i = 0; i < this.seatCount; i++) {
       const seat = this.seats[i];
       if (seat === undefined) continue;
-      const y = seat.y + crowdHop(i, this.clock, this.cheer, reduced);
+      const y = seat.y + crowdHop(i, this.clock, this.cheer, reduced, this.layout.perRow);
       this.bodies.setMatrixAt(i, this.matrix.makeTranslation(seat.x, y + BODY_Y, seat.z));
       this.heads.setMatrixAt(i, this.matrix.makeTranslation(seat.x, y + HEAD_Y, seat.z));
       const side = i % 2 === 0 ? 1 : -1;

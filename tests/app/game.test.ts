@@ -16,6 +16,7 @@ const AI_SETUP: MatchSetup = {
   defs: [getFighterDef('mody'), getFighterDef('cyber')],
   difficulty: 'mla',
   seed: SEED,
+  arena: 'rallyGround',
 };
 const HOTSEAT_SETUP: MatchSetup = {
   mode: 'hotseat',
@@ -23,6 +24,7 @@ const HOTSEAT_SETUP: MatchSetup = {
   defs: [getFighterDef('mody'), getFighterDef('cyber')],
   difficulty: null,
   seed: SEED,
+  arena: 'rallyGround',
 };
 
 /** Builds a stopped game wired to recording sinks and a frame scheduler the test drives by hand. */

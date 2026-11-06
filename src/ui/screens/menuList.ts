@@ -11,6 +11,10 @@ export interface MenuItem {
   label: string;
   /** Optional second line, such as a difficulty's one-liner. */
   note?: string;
+  /** Optional small tag, such as why the entry cannot be used; it also dims the label. */
+  tag?: string;
+  /** Called when the entry gets focus. */
+  onFocus?(): void;
   onSelect(): void;
 }
 
@@ -78,6 +82,14 @@ export class MenuList {
       note.textContent = item.note;
       button.append(note);
     }
+    if (item.tag !== undefined) {
+      button.classList.add('blocked');
+      const tag = document.createElement('span');
+      tag.className = 'menu-item-tag';
+      tag.textContent = item.tag;
+      button.append(tag);
+    }
+    if (item.onFocus !== undefined) button.addEventListener('focus', item.onFocus);
     button.addEventListener('click', () => {
       if (this.armDelayMs > 0 && !rematchArmed(this.shownAtMs, performance.now())) return;
       item.onSelect();

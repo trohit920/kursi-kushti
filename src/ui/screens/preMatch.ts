@@ -22,8 +22,11 @@ export interface PreMatchSide {
 /** What the pre-match screen shows. */
 export interface PreMatchOptions {
   sides: readonly [PreMatchSide, PreMatchSide];
+  /** A heading above the fighters in a run of fights, with an optional line; null for none. */
+  banner: { title: string; note: string | null } | null;
   onFight(): void;
-  onBack(): void;
+  /** Null when this moment cannot be left. */
+  onBack: (() => void) | null;
 }
 
 /** Builds a player's column: owner, fighter name and key list. */
@@ -48,6 +51,14 @@ function buildControls(layout: KeyLayout): HTMLElement {
   return list;
 }
 
+/** Builds the heading of a fight in a run. */
+function buildBanner(banner: NonNullable<PreMatchOptions['banner']>): HTMLElement {
+  const block = element('div', 'prematch-banner');
+  block.append(element('h2', 'prematch-banner-title', banner.title));
+  if (banner.note !== null) block.append(element('p', 'prematch-banner-note', banner.note));
+  return block;
+}
+
 /** Builds the pre-match screen. */
 export function preMatchScreen(options: PreMatchOptions): Screen {
   const node = screenRoot('prematch');
@@ -56,18 +67,15 @@ export function preMatchScreen(options: PreMatchOptions): Screen {
     'menu-list fight-list',
     REMATCH_ARM_DELAY_MS,
   );
-  node.append(
-    backButton(options.onBack),
-    buildSide(options.sides[0], 0),
-    buildSide(options.sides[1], 1),
-    fight.node,
-  );
+  if (options.onBack !== null) node.append(backButton(options.onBack));
+  if (options.banner !== null) node.append(buildBanner(options.banner));
+  node.append(buildSide(options.sides[0], 0), buildSide(options.sides[1], 1), fight.node);
   return {
     name: 'prematch',
     node,
     onShown: () => fight.onShown(),
     onKey: (event) => {
-      if (event.code === 'Escape') options.onBack();
+      if (event.code === 'Escape') options.onBack?.();
       else fight.onKey(event);
     },
     dispose: () => fight.dispose(),

@@ -11,6 +11,7 @@ const AI_SETUP: MatchSetup = {
   defs: [getFighterDef('mody'), getFighterDef('gavel')],
   difficulty: 'cm',
   seed: 9,
+  arena: 'rallyGround',
 };
 
 /** A finished match where player 1 ends on the given health. */

@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { SHIELD_HP } from '../core/constants';
+import type { ArenaId } from '../core/matchTypes';
 import type { FighterState, FighterVisual, GameEvent, MatchPhase, MatchState } from '../core/types';
 import {
   type AnimationContext,
@@ -169,11 +170,15 @@ export class MatchView {
   private readonly telegraphs: TelegraphView;
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
 
-  constructor(canvas: HTMLCanvasElement, visuals: readonly [FighterVisual, FighterVisual]) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    visuals: readonly [FighterVisual, FighterVisual],
+    arenaId: ArenaId,
+  ) {
     this.renderer = createWebGlRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, 1, CAMERA_NEAR, CAMERA_FAR);
-    this.arena = createArena();
+    this.arena = createArena(arenaId);
     this.scene.background = this.arena.background;
     this.scene.add(this.arena.group);
     this.slots = [createSlot(this.scene, visuals[0]), createSlot(this.scene, visuals[1])];
@@ -194,7 +199,7 @@ export class MatchView {
   consume(events: readonly GameEvent[]): void {
     this.fx.consume(events);
     for (const event of events) {
-      this.arena.crowd.roar(roarOf(event));
+      this.arena.roar(roarOf(event));
       this.noteAges(event);
     }
   }
@@ -206,7 +211,7 @@ export class MatchView {
     for (const side of FIGHTER_SIDES) this.syncFighter(side, previous, state, alpha, elapsedTicks);
     this.telegraphs.sync(state.telegraphs, state.tick + alpha);
     this.fx.update(Math.max(0, elapsedTicks));
-    this.arena.crowd.update(Math.max(0, elapsedTicks), this.reducedMotion.matches);
+    this.arena.update(Math.max(0, elapsedTicks), this.reducedMotion.matches);
     this.syncCamera(elapsedTicks);
     this.renderer.render(this.scene, this.camera);
   }

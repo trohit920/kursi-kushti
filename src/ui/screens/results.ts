@@ -53,7 +53,7 @@ export function resultsScreen(
   const panel = element('div', 'results-panel');
   panel.append(
     element('h2', 'results-headline', model.headline),
-    element('p', 'results-quip', `${model.quip} ${model.rounds[0]} - ${model.rounds[1]}`),
+    element('p', 'results-quip', `${model.quip} ${model.scoreLine}`),
     buildPoints(model),
   );
   const note = storageNote(storageAvailable);
