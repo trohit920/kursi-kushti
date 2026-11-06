@@ -85,6 +85,8 @@ export class Fx {
   private shakeTicksLeft = 0;
   private clockTicks = 0;
   private spawnCount = 0;
+  /** Reused every frame; read it before the next call. */
+  private readonly shake: ShakeOffset = { x: 0, y: 0 };
 
   constructor(scene: THREE.Scene, hooks: FxHooks) {
     this.hooks = hooks;
@@ -123,25 +125,33 @@ export class Fx {
   update(elapsedTicks: number, view: THREE.Quaternion): void {
     this.clockTicks += elapsedTicks;
     this.shakeTicksLeft = Math.max(0, this.shakeTicksLeft - elapsedTicks);
-    this.sparks.forEach((spark, index) => {
+    let anyLive = false;
+    for (let index = 0; index < this.sparks.length; index++) {
+      const spark = this.sparks[index];
+      if (spark === undefined) continue;
+      anyLive ||= spark.ticksLeft > 0;
       this.advanceSpark(spark, index, elapsedTicks, view);
-    });
+    }
     this.sparkMesh.instanceMatrix.needsUpdate = true;
-    this.sparkMesh.visible = this.sparks.some((spark) => spark.ticksLeft > 0);
+    this.sparkMesh.visible = anyLive;
     for (const ring of this.rings) {
       this.advanceRing(ring, elapsedTicks);
       ring.mesh.quaternion.copy(view);
     }
   }
 
-  /** Current camera shake offset; zero when idle or when reduced motion is on. */
-  shakeOffset(): ShakeOffset {
-    if (this.shakeTicksLeft <= 0 || this.hooks.reduceMotion()) return { x: 0, y: 0 };
+  /** Current camera shake offset; zero when idle or when reduced motion is on. Reused each call. */
+  shakeOffset(): Readonly<ShakeOffset> {
+    const { shake } = this;
+    if (this.shakeTicksLeft <= 0 || this.hooks.reduceMotion()) {
+      shake.x = 0;
+      shake.y = 0;
+      return shake;
+    }
     const amount = this.shakeStrength * (this.shakeTicksLeft / SHAKE_TICKS);
-    return {
-      x: Math.sin(this.clockTicks * SHAKE_FREQUENCY_X) * amount,
-      y: Math.cos(this.clockTicks * SHAKE_FREQUENCY_Y) * amount,
-    };
+    shake.x = Math.sin(this.clockTicks * SHAKE_FREQUENCY_X) * amount;
+    shake.y = Math.cos(this.clockTicks * SHAKE_FREQUENCY_Y) * amount;
+    return shake;
   }
 
   /** Number of sparks and rings currently visible, for diagnostics. */

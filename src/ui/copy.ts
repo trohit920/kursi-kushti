@@ -42,6 +42,22 @@ export const STORAGE_BLOCKED_NOTE = 'Progress cannot be saved: browser storage i
 export const ABOUT_LINE =
   'A parody arena brawler about rallies, yatras, slideshows and press conferences.';
 
+/** The lines of the loading screen, taken in turn. */
+export const LOADING_LINES: readonly string[] = [
+  'Setting out the folding chairs.',
+  'Testing the microphone. Testing. Testing.',
+  'Counting the votes. Then counting them again.',
+  'Waking up the crowd.',
+  'Rehearsing the promises.',
+];
+
+/** What the notice says while the browser has taken the graphics away. */
+export const CONTEXT_LOST_LINE =
+  'The browser has paused the graphics. Waiting for them to come back. Your match is safe.';
+
+/** The way on if the graphics never come back. */
+export const CONTEXT_RELOAD_LABEL = 'Reload the game';
+
 /** The disclaimer; index.html carries the same text in the page footer, and a test keeps them equal. */
 export const DISCLAIMER =
   'Parody for fun. Caricatures of public figures. Events are fictional, and no person or party has endorsed this game.';

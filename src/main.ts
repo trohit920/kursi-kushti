@@ -13,6 +13,7 @@ import './ui/creator.css';
 import './ui/matchTypes.css';
 import './ui/pause.css';
 import './ui/touch.css';
+import './ui/loading.css';
 import type { WebGLRenderer } from 'three';
 import { AppFlow } from './app/flow';
 import type { AudioManager } from './audio/audioManager';
@@ -21,10 +22,15 @@ import type { GameEvent, MatchState } from './core/types';
 import type { SeenPoint } from './render/cameraFraming';
 import type { ShakeOffset } from './render/fx';
 import type { QualityTier } from './render/quality';
-import { activeQualityTier, setActiveQuality } from './render/qualitySetting';
-import { webGlAvailable } from './render/webgl';
+import {
+  activeQualityTier,
+  setActiveQuality,
+  startQualityFromDevice,
+} from './render/qualitySetting';
 import { DISCLAIMER } from './ui/copy';
 
+/** Set in the environment of a measuring build only, to reach the check hooks in a production bundle. */
+const HOOKS_ON = '1';
 const WEBGL_MESSAGE =
   'Neta Brawls needs WebGL. Please enable hardware acceleration or try another browser.';
 
@@ -34,10 +40,8 @@ declare global {
     __neta?: {
       /** The running match's state, or null between matches. */
       getState(): MatchState | null;
-      /** The running match's renderer, or null between matches. */
+      /** The page's one renderer, once the 3D half has loaded. */
       renderer(): WebGLRenderer | null;
-      /** The live menu stage's renderer, or null when there is none. */
-      stageRenderer(): WebGLRenderer | null;
       /** Every event of every simulation step since the match began. */
       eventLog(): GameEvent[];
       /** Current camera shake offset in scene units. */
@@ -85,12 +89,11 @@ function showWebGlMessage(): void {
   document.body.append(message);
 }
 
-/** Exposes the dev-only hooks used by browser checks; production builds never call this. */
+/** Exposes the hooks used by browser checks; a normal production build never calls this. */
 function exposeDevHooks(flow: AppFlow): void {
   window.__neta = {
     getState: () => (flow.game.isRunning() ? flow.game.getState() : null),
-    renderer: () => flow.liveSession()?.matchView.renderer ?? null,
-    stageRenderer: () => flow.stageRenderer(),
+    renderer: () => flow.pageRenderer(),
     eventLog: () => flow.liveSession()?.eventLog ?? [],
     shake: () => flow.liveSession()?.matchView.shakeOffset() ?? null,
     feetOnScreen: () => flow.liveSession()?.matchView.debugFeetOnScreen() ?? [],
@@ -106,16 +109,13 @@ function exposeDevHooks(flow: AppFlow): void {
 /** Starts the game at the title, or explains why it cannot run. */
 function boot(): void {
   requireElement<HTMLElement>('#disclaimer').textContent = DISCLAIMER;
-  if (!webGlAvailable()) {
-    showWebGlMessage();
-    return;
-  }
+  startQualityFromDevice();
   const flow = new AppFlow({
     screens: requireElement<HTMLElement>('#screens'),
     hud: requireElement<HTMLElement>('#hud'),
     onWebGlLost: showWebGlMessage,
   });
-  if (import.meta.env.DEV) exposeDevHooks(flow);
+  if (import.meta.env.DEV || import.meta.env.VITE_NETA_HOOKS === HOOKS_ON) exposeDevHooks(flow);
   flow.boot();
 }
 

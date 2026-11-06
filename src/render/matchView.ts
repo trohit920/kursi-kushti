@@ -1,13 +1,14 @@
 /**
- * The Three.js view of a match: owns the renderer, camera, arena and two fighter rigs. Each frame
- * it interpolates between the last two simulation states, then smooths pose, facing and camera, so
- * motion is fluid at any frame rate. It only reads match state and never changes it.
+ * The Three.js view of a match: borrows the page's renderer, and owns the camera, scene and two fighter
+ * rigs. Each frame it interpolates between the last two simulation states, then smooths pose, facing
+ * and camera, so motion is fluid at any frame rate. It only reads match state and never changes it.
  */
 
 import * as THREE from 'three';
 import { SHIELD_HP } from '../core/constants';
 import type { ArenaId } from '../core/matchTypes';
 import { LASTMAN_RISE_TICKS } from '../core/modes/lastMan';
+import type { RulesKind } from '../core/modes/modeTypes';
 import type { FighterState, FighterVisual, GameEvent, MatchPhase, MatchState } from '../core/types';
 import {
   type AnimationContext,
@@ -17,7 +18,7 @@ import {
   motionFrame,
   riseKoAge,
 } from './animations';
-import { type Arena, createArena } from './arena';
+import { type Arena, shelveArena } from './arena';
 import { stepCamera } from './cameraFollow';
 import {
   type CameraPose,
@@ -32,12 +33,13 @@ import {
 } from './cameraFraming';
 import { createSlot, type FighterSlot, roarOf, SHADOW_OPACITY } from './fighterSlots';
 import { Fx, type ShakeOffset } from './fx';
-import { ARENA_SHADOW_BOUNDS, buildEnvironment, LightRig, prepareRenderer } from './lighting';
+import { ARENA_SHADOW_BOUNDS, LightRig } from './lighting';
 import { disposeTree } from './materials';
 import { ModeView } from './modeView';
 import { fighterAtRest } from './poses';
 import { pixelRatioFor, type QualityConfig, usesBlobShadows } from './quality';
 import { activeQuality, onQualityChange } from './qualitySetting';
+import type { RendererHost } from './rendererHost';
 import { TelegraphView } from './telegraphView';
 import {
   bodyYaw,
@@ -52,7 +54,7 @@ import {
   worldToSceneY,
   worldToSceneZ,
 } from './viewMath';
-import { createWebGlRenderer, releaseWebGlRenderer } from './webgl';
+import { compileInSlices, drawEverythingOnce } from './warmScene';
 import { XraySilhouette } from './xray';
 
 const CAMERA_NEAR = 1;
@@ -75,9 +77,26 @@ const SHADOW_MIN_OPACITY_SHARE = 0.72;
 
 const FIGHTER_SIDES = [0, 1] as const;
 
-/** Draws a match into a canvas. */
+/** What a match view is built from. */
+export interface MatchViewOptions {
+  host: RendererHost;
+  visuals: readonly [FighterVisual, FighterVisual];
+  arenaId: ArenaId;
+  arena: Arena;
+  /** The tier the arena was built at, which says where it goes back on the shelf. */
+  builtAt: QualityConfig;
+  hasScreenKeys: boolean;
+  isTouch(): boolean;
+  /** The rules of the match, whose scenery is built ahead of time. */
+  rules: RulesKind | null;
+}
+
+/** Draws a match on the page's canvas. */
 export class MatchView {
   readonly renderer: THREE.WebGLRenderer;
+  private readonly host: RendererHost;
+  private readonly arenaId: ArenaId;
+  private readonly builtAt: QualityConfig;
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly arena: Arena;
@@ -87,6 +106,14 @@ export class MatchView {
   private current: MatchState | null = null;
   private renderTime = 0;
   private pose: CameraPose | null = null;
+  /** Reused every frame: the framing wanted and where the camera stands. */
+  private readonly targetPose: CameraPose = { yaw: 0, side: 0, rise: 0, back: 0 };
+  private readonly eye = { x: 0, y: 0, z: 0 };
+  private readonly fighterAt = { x: 0, y: 0, z: 0 };
+  private readonly heldByMove: [boolean, boolean] = [false, false];
+  private readonly stepMode = { zonesLive: false, reduced: false };
+  private shadowEvery = 1;
+  private frameIndex = 0;
   /** Everything the camera aims to show, and the part of it that must never leave the frame. */
   private readonly wanted = new FrameSubjects();
   private readonly held = new FrameSubjects();
@@ -98,29 +125,24 @@ export class MatchView {
   private readonly modeView: ModeView;
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
   private readonly lightRig: LightRig;
-  private readonly environment: THREE.WebGLRenderTarget;
   private readonly silhouettes: [XraySilhouette, XraySilhouette];
   private readonly stopListening: () => void;
+  private readonly stopWatchingContext: () => void;
 
-  constructor(
-    canvas: HTMLCanvasElement,
-    visuals: readonly [FighterVisual, FighterVisual],
-    arenaId: ArenaId,
-    hasScreenKeys: boolean,
-    isTouch: () => boolean = () => false,
-  ) {
+  constructor(options: MatchViewOptions) {
+    const { host, visuals, arena, hasScreenKeys, isTouch } = options;
+    this.host = host;
+    this.arenaId = options.arenaId;
+    this.builtAt = options.builtAt;
     this.hasScreenKeys = hasScreenKeys;
     this.isTouch = isTouch;
     const quality = activeQuality();
-    this.renderer = createWebGlRenderer({ canvas, antialias: true, stencil: true });
-    this.renderer.localClippingEnabled = true;
+    this.renderer = host.renderer;
     this.camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, 1, CAMERA_NEAR, CAMERA_FAR);
     this.camera.rotation.order = CAMERA_TURN_ORDER;
-    this.arena = createArena(arenaId, quality);
-    const { lights } = this.arena;
-    prepareRenderer(this.renderer, lights.exposure);
-    this.environment = buildEnvironment(this.renderer, lights.studio);
-    this.scene.environment = this.environment.texture;
+    this.arena = arena;
+    const { lights } = arena;
+    this.scene.environment = host.environmentOf(lights.studio);
     this.scene.fog = new THREE.Fog(lights.fog.color, lights.fog.near, lights.fog.far);
     this.scene.background = this.arena.background;
     this.scene.add(this.arena.group);
@@ -142,10 +164,42 @@ export class MatchView {
     this.telegraphs = new TelegraphView(this.scene, reduceMotion);
     const hands = [this.slots[0].rig.rightHand, this.slots[1].rig.rightHand] as const;
     this.modeView = new ModeView(this.scene, hands, reduceMotion);
+    this.modeView.prepare(options.rules);
     this.applyQuality(quality);
     this.stopListening = onQualityChange((next) => this.applyQuality(next));
-    this.renderer.compile(this.scene, this.camera);
+    this.stopWatchingContext = host.onContextRestored(() => void this.recover());
     window.addEventListener('resize', this.onResize);
+  }
+
+  /** How bright this arena is exposed; the host sets it when the canvas comes to this view. */
+  exposure(): number {
+    return this.arena.lights.exposure;
+  }
+
+  /**
+   * Gets everything ready to draw with no stall: all programs, with and without shadows so a tier can
+   * change live, and everything on the card, hidden effects and props included.
+   */
+  async warm(): Promise<void> {
+    const { host, renderer, scene, camera, lightRig } = this;
+    const casting = !usesBlobShadows(activeQuality());
+    lightRig.setShadowCasting(true);
+    await compileInSlices(renderer, scene, camera);
+    lightRig.setShadowCasting(false);
+    await compileInSlices(renderer, scene, camera);
+    await host.whenProgramsReady();
+    lightRig.setShadowCasting(true);
+    drawEverythingOnce(renderer, scene, camera);
+    lightRig.setShadowCasting(casting);
+    await host.whenProgramsReady();
+    host.pinPrograms();
+  }
+
+  /** Makes again what the card lost with its context, and redraws a paused match. */
+  private async recover(): Promise<void> {
+    this.scene.environment = this.host.environmentOf(this.arena.lights.studio);
+    await this.warm();
+    if (this.current !== null) this.renderer.render(this.scene, this.camera);
   }
 
   /** Reacts to one step's events: hits, blocks and breaks spawn effects. */
@@ -163,14 +217,17 @@ export class MatchView {
     const previous = this.previous ?? state;
     for (const side of FIGHTER_SIDES) this.syncFighter(side, previous, state, alpha, elapsedTicks);
     this.telegraphs.sync(state.telegraphs, state.tick + alpha);
-    this.modeView.sync(state.rules, state.tick + alpha, [
-      this.slots[0].frame?.cue != null,
-      this.slots[1].frame?.cue != null,
-    ]);
+    this.heldByMove[0] = this.slots[0].frame?.cue != null;
+    this.heldByMove[1] = this.slots[1].frame?.cue != null;
+    this.modeView.sync(state.rules, state.tick + alpha, this.heldByMove);
     this.arena.update(Math.max(0, elapsedTicks), this.reducedMotion.matches);
     this.syncCamera(state, elapsedTicks);
     this.fx.update(Math.max(0, elapsedTicks), this.camera.quaternion);
     for (const silhouette of this.silhouettes) silhouette.update();
+    const { shadowMap } = this.renderer;
+    shadowMap.autoUpdate = false;
+    shadowMap.needsUpdate = this.frameIndex % this.shadowEvery === 0;
+    this.frameIndex += 1;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -199,14 +256,14 @@ export class MatchView {
     );
   }
 
-  /** Releases all GPU resources and listeners. */
+  /** Releases what is this match's alone; the arena waits on the shelf for the next match. */
   dispose(): void {
     window.removeEventListener('resize', this.onResize);
     this.stopListening();
+    this.stopWatchingContext();
     this.modeView.dispose();
     for (const silhouette of this.silhouettes) silhouette.dispose();
     this.lightRig.dispose();
-    this.environment.dispose();
     for (const slot of this.slots) {
       slot.rig.dispose();
       disposeTree(slot.shadow);
@@ -214,8 +271,8 @@ export class MatchView {
     }
     this.fx.dispose();
     this.telegraphs.dispose();
-    this.arena.dispose();
-    releaseWebGlRenderer(this.renderer);
+    this.scene.remove(this.arena.group);
+    shelveArena(this.arenaId, this.builtAt, this.arena);
   }
 
   /** Builds a fighter's silhouette. */
@@ -226,13 +283,14 @@ export class MatchView {
 
   /** Adopts a tier: pixels, shadows or blobs, reflections, crowd and silhouettes. */
   private applyQuality(quality: QualityConfig): void {
-    this.renderer.setPixelRatio(pixelRatioFor(quality, window.devicePixelRatio));
     this.scene.environmentIntensity = this.arena.lights.env * quality.envIntensity;
     this.lightRig.applyQuality(quality);
     this.arena.applyQuality(quality);
     for (const slot of this.slots) slot.shadow.visible = usesBlobShadows(quality);
     for (const silhouette of this.silhouettes) silhouette.setEnabled(quality.xray);
-    this.resize();
+    this.shadowEvery = quality.shadowEvery;
+    this.frameIndex = 0;
+    this.layout(quality);
   }
 
   /** Remembers the last two distinct states and returns the ticks elapsed since the last frame. */
@@ -270,7 +328,7 @@ export class MatchView {
     const slot = this.slots[side];
     const before = fighterAtRest(previous.fighters[side], previous.phase);
     const after = fighterAtRest(state.fighters[side], state.phase);
-    const position = interpolatePosition(before, after, alpha);
+    const position = interpolatePosition(before, after, alpha, this.fighterAt);
     const reduced = this.reducedMotion.matches;
     const ages = this.risingAges(state, side, this.agesFor(slot, after, state.phase, elapsedTicks));
     const target = motionFrame(
@@ -376,16 +434,15 @@ export class MatchView {
     }
     this.modeView.frame(state.rules, wanted, state.fighters);
     const { aspect } = this.camera;
-    const target = frameCamera(wanted, aspect, this.safe);
+    const target = frameCamera(wanted, aspect, this.safe, this.targetPose);
     if (this.pose === null) {
-      this.pose = target;
+      this.pose = { ...target };
     } else {
-      stepCamera(this.pose, target, held, aspect, this.safe, elapsedTicks, {
-        zonesLive: state.telegraphs.length > 0,
-        reduced: this.reducedMotion.matches,
-      });
+      this.stepMode.zonesLive = state.telegraphs.length > 0;
+      this.stepMode.reduced = this.reducedMotion.matches;
+      stepCamera(this.pose, target, held, aspect, this.safe, elapsedTicks, this.stepMode);
     }
-    const position = cameraPosition(this.pose);
+    const position = cameraPosition(this.pose, this.eye);
     const shake = this.fx.shakeOffset();
     this.camera.position.set(position.x + shake.x, position.y + shake.y, position.z);
     this.camera.rotation.set(cameraPitch(), this.pose.yaw, 0);
@@ -397,14 +454,19 @@ export class MatchView {
     this.resize();
   }
 
-  /** Matches renderer and camera to the window size; redraws, as resizing blanks a paused canvas. */
-  private resize(): void {
+  /** Matches the canvas and camera to the window size and a tier; no redraw, so a switch costs little. */
+  private layout(quality: QualityConfig): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    this.renderer.setSize(width, height);
+    this.host.fit(width, height, pixelRatioFor(quality, window.devicePixelRatio));
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.safe = safeFrameFor(width, height, this.hasScreenKeys, this.isTouch());
+  }
+
+  /** Follows the window; redraws, as resizing blanks a paused canvas. */
+  private resize(): void {
+    this.layout(activeQuality());
     if (this.current !== null) this.renderer.render(this.scene, this.camera);
   }
 }

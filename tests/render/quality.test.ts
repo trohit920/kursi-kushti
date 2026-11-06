@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  capForDevice,
   crowdSeatsShown,
   DEFAULT_QUALITY_TIER,
   isQualityTier,
   pixelRatioFor,
   QUALITY_TIER_ORDER,
   QUALITY_TIERS,
+  startingTier,
   usesBlobShadows,
 } from '../../src/render/quality';
 
@@ -61,6 +63,48 @@ describe('quality tiers', () => {
   ])('turns a device ratio of %d under a cap of %d into %d', (device, cap, expected) => {
     const config = { ...QUALITY_TIERS.high, maxPixelRatio: cap };
     expect(pixelRatioFor(config, device)).toBe(expected);
+  });
+
+  it('draws medium and low below the device resolution even at a ratio of one', () => {
+    expect(pixelRatioFor(QUALITY_TIERS.high, 1)).toBe(1);
+    expect(pixelRatioFor(QUALITY_TIERS.medium, 1)).toBeLessThan(1);
+    expect(pixelRatioFor(QUALITY_TIERS.low, 1)).toBeLessThan(
+      pixelRatioFor(QUALITY_TIERS.medium, 1),
+    );
+  });
+
+  it('refreshes medium shadows less often than high, and low has none to refresh', () => {
+    expect(QUALITY_TIERS.high.shadowEvery).toBe(1);
+    expect(QUALITY_TIERS.medium.shadowEvery).toBeGreaterThan(1);
+    expect(QUALITY_TIERS.low.shadowMapSize).toBe(0);
+  });
+
+  it.each([
+    [{ deviceMemoryGb: 16, cores: 12, coarsePointer: false, pixelRatio: 1 }, 'high'],
+    [{ deviceMemoryGb: null, cores: 12, coarsePointer: false, pixelRatio: 1 }, 'high'],
+    [{ deviceMemoryGb: 8, cores: 8, coarsePointer: false, pixelRatio: 2 }, 'medium'],
+    [{ deviceMemoryGb: 4, cores: 8, coarsePointer: false, pixelRatio: 1 }, 'medium'],
+    [{ deviceMemoryGb: null, cores: 4, coarsePointer: false, pixelRatio: 1 }, 'medium'],
+    [{ deviceMemoryGb: 2, cores: 8, coarsePointer: false, pixelRatio: 1 }, 'low'],
+    [{ deviceMemoryGb: 8, cores: 8, coarsePointer: true, pixelRatio: 3 }, 'medium'],
+    [{ deviceMemoryGb: null, cores: null, coarsePointer: true, pixelRatio: 3 }, 'medium'],
+    [{ deviceMemoryGb: 3, cores: 8, coarsePointer: true, pixelRatio: 2 }, 'low'],
+    [{ deviceMemoryGb: 8, cores: 4, coarsePointer: true, pixelRatio: 2 }, 'low'],
+  ] as const)('starts %o on %s', (hints, expected) => {
+    expect(startingTier(hints)).toBe(expected);
+  });
+
+  it('caps a phone at a ratio of two and 1024 shadows, on any tier', () => {
+    const phone = { deviceMemoryGb: 8, cores: 8, coarsePointer: true, pixelRatio: 3 };
+    const capped = capForDevice(QUALITY_TIERS.high, phone);
+    expect(capped.maxPixelRatio).toBeLessThanOrEqual(2);
+    expect(capped.shadowMapSize).toBe(1024);
+    expect(capForDevice(QUALITY_TIERS.low, phone).shadowMapSize).toBe(0);
+  });
+
+  it('leaves a desktop alone', () => {
+    const desktop = { deviceMemoryGb: 16, cores: 12, coarsePointer: false, pixelRatio: 2 };
+    expect(capForDevice(QUALITY_TIERS.high, desktop)).toEqual(QUALITY_TIERS.high);
   });
 
   it.each([

@@ -156,6 +156,8 @@ export class ScreenKeys {
   private readonly keyboard: KeyboardInput;
   private readonly root = document.createElement('div');
   private readonly buttons = new Map<string, HTMLButtonElement>();
+  /** The same buttons as a list, as walking a list each frame allocates nothing. */
+  private readonly keys: Array<{ code: string; button: HTMLButtonElement }> = [];
   private readonly pointerCodes = new Map<number, string>();
   private readonly lastDown = new Map<string, boolean>();
   private readonly defs = new Map<string, ScreenKeyDef>();
@@ -205,13 +207,16 @@ export class ScreenKeys {
       if (!visible) this.releasePointers();
     }
     if (!visible) return;
-    for (const [code, button] of this.buttons) {
-      const down = this.keyboard.isHeld(code);
-      if (this.lastDown.get(code) === down) continue;
-      this.lastDown.set(code, down);
-      button.classList.toggle(DOWN_CLASS, down);
+    for (let i = 0; i < this.keys.length; i++) {
+      const key = this.keys[i];
+      if (key === undefined) continue;
+      const down = this.keyboard.isHeld(key.code);
+      if (this.lastDown.get(key.code) !== down) {
+        this.lastDown.set(key.code, down);
+        key.button.classList.toggle(DOWN_CLASS, down);
+      }
+      this.syncReady(key.code, key.button, ready);
     }
-    for (const [code, button] of this.buttons) this.syncReady(code, button, ready);
   }
 
   /** Toggles the glow and the spoken state of a special or super key when readiness changes. */
@@ -237,6 +242,7 @@ export class ScreenKeys {
   private buildKey(def: ScreenKeyDef): HTMLButtonElement {
     const button = buildButton(def);
     this.buttons.set(def.code, button);
+    this.keys.push({ code: def.code, button });
     this.defs.set(def.code, def);
     this.wire(button, def.code);
     return button;

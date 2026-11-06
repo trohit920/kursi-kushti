@@ -168,6 +168,11 @@ export class LightRig {
     this.group.add(this.key, rim);
   }
 
+  /** Turns the key light's shadow on or off without touching its map, to compile for another tier. */
+  setShadowCasting(casting: boolean): void {
+    this.key.castShadow = casting;
+  }
+
   /** Sizes the key light's shadow for a tier, or turns it off; the map is rebuilt on its next use. */
   applyQuality(quality: QualityConfig): void {
     const { shadow } = this.key;
@@ -211,10 +216,14 @@ function createDome(studio: EnvStudio): THREE.Mesh {
   );
 }
 
-/** Prefilters the surroundings into a reflection map; call once per renderer and arena. */
+/**
+ * Prefilters the surroundings into a reflection map; call once per arena. The generator is the page's
+ * own, whose programs last; beforeCleanup runs before the capture's own materials are let go.
+ */
 export function buildEnvironment(
-  renderer: THREE.WebGLRenderer,
+  generator: THREE.PMREMGenerator,
   studio: EnvStudio,
+  beforeCleanup: () => void = () => undefined,
 ): THREE.WebGLRenderTarget {
   const scene = new THREE.Scene();
   scene.add(createDome(studio));
@@ -226,11 +235,10 @@ export function buildEnvironment(
     mesh.lookAt(0, 0, 0);
     scene.add(mesh);
   }
-  const generator = new THREE.PMREMGenerator(renderer);
   const target = generator.fromScene(scene, ENV_BLUR_SIGMA, ENV_NEAR, ENV_FAR, {
     size: ENV_MAP_SIZE,
   });
-  generator.dispose();
+  beforeCleanup();
   scene.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     node.geometry.dispose();

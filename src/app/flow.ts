@@ -1,7 +1,8 @@
 /**
  * The whole trip through the game: title, menus, select, match, results and back. It holds the save
- * and the one shared portrait stage, starts and stops the one Game, and shows each screen with what
- * it needs. Screens only report what the player did, so all the navigation is readable here.
+ * and the one shared stage, starts and stops the one Game, and shows each screen with what it needs.
+ * Screens only report what the player did, so all the navigation is readable here. The 3D half of the
+ * game loads after the title has painted, and is then prepared in idle moments.
  */
 
 import { AudioManager } from '../audio/audioManager';
@@ -13,8 +14,9 @@ import { type ArenaId, MATCH_TYPES, type MatchTypeId, rulesOfMatchType } from '.
 import type { Options, SaveData } from '../core/progression';
 import type { FighterDef, GameEvent } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
-import { PortraitStage } from '../render/portrait';
-import { WebGlUnavailableError } from '../render/webgl';
+import { afterFirstPaint, nextIdleTurn } from '../render/idleTurns';
+import { WebGlUnavailableError } from '../render/webglError';
+import { ContextNotice } from '../ui/contextNotice';
 import { DIFFICULTY_NAMES, RUMBLE_RIVAL_NAME, TOURNAMENT_RIVAL_NAME } from '../ui/copy';
 import { Router, type Screen } from '../ui/router';
 import { aboutScreen } from '../ui/screens/about';
@@ -41,13 +43,16 @@ import { touchMode } from '../ui/touchMode';
 import { wireDevices } from './deviceWiring';
 import { failureSentence } from './failure';
 import { Game, type LoopPart, type MatchSetup } from './game';
-import { createMatchSession, type LiveSession } from './matchSession';
+import { loadRuntime, runtimeIfLoaded } from './lazyRuntime';
+import type { LiveSession } from './matchSession';
+import { MatchStarter } from './matchStarter';
 import { PauseFlow } from './pauseFlow';
 import { hotseatGate } from './preMatchGate';
 import { ResultsFlow } from './resultsFlow';
 import { type FightBanner, RunFlow } from './runFlow';
 import { SaveKeeper } from './saveKeeper';
 import { randomSeed } from './seed';
+import { StageSlot, type StageView } from './stageSlot';
 import { browserStore } from './storage';
 
 const HOTSEAT_LABEL = '2 Players';
@@ -73,7 +78,10 @@ export class AppFlow {
   private readonly elements: FlowElements;
   private readonly router: Router;
   private readonly keeper: SaveKeeper = new SaveKeeper(browserStore());
-  private stage: PortraitStage | null = null;
+  private readonly stage = new StageSlot();
+  private readonly starter: MatchStarter;
+  private readonly contextNotice = new ContextNotice();
+  private prewarm: { stop(): Promise<void> } | null = null;
   private session: LiveSession | null = null;
   private difficulty: DifficultyId | null = null;
   private matchType: MatchTypeId = 'classic';
@@ -103,8 +111,8 @@ export class AppFlow {
         request: (callback) => requestAnimationFrame(callback),
         cancel: (handle) => cancelAnimationFrame(handle),
       },
-      createSession: (setup) => {
-        this.session = createMatchSession(setup, elements.hud, () => this.pause.request('toggle'));
+      createSession: () => {
+        this.session = this.starter.takeSession();
         return this.session;
       },
       onMatchEnd: (state, setup) => this.results.finishMatch(state, setup),
@@ -129,6 +137,15 @@ export class AppFlow {
       showOptions: (onBack) => this.showOptions(onBack, true),
       goToMenu: () => this.showMenu(),
     });
+    this.starter = new MatchStarter({
+      hudRoot: elements.hud,
+      onPause: () => this.pause.request('toggle'),
+      beforePrepare: () => this.prewarm?.stop() ?? Promise.resolve(),
+      begin: (setup) => this.beginMatch(setup),
+      failed: (error) => this.startFailed(error),
+      showOverlay: (screen) => this.router.show(screen),
+      hideOverlay: () => this.router.clear(),
+    });
     document.addEventListener('visibilitychange', () => this.pause.onVisibility(document.hidden));
     wireDevices({ game: this.game, pause: this.pause });
   }
@@ -146,9 +163,46 @@ export class AppFlow {
     }
   }
 
-  /** Starts at the title screen. */
+  /** Starts at the title screen and loads the rest once it has painted. */
   boot(): void {
     this.showTitle();
+    this.loadAhead().catch((error: unknown) => {
+      console.warn('Loading ahead failed; the first fight will try again.', error);
+    });
+  }
+
+  /** Loads the 3D half and prepares it, a step per idle turn, all after the title is on screen. */
+  private async loadAhead(): Promise<void> {
+    await afterFirstPaint();
+    await nextIdleTurn();
+    const runtime = await loadRuntime();
+    runtime.watchContext({
+      lost: () => this.onContextLost(),
+      restored: () => this.onContextRestored(),
+    });
+    await nextIdleTurn();
+    try {
+      runtime.pageRenderer();
+    } catch (error) {
+      this.startFailed(error);
+      return;
+    }
+    await nextIdleTurn();
+    this.audio.prepareAhead();
+    this.prewarm = runtime.startPrewarm();
+  }
+
+  /** The browser took the graphics: pause any match and say so plainly. */
+  private onContextLost(): void {
+    this.router.setInputEnabled(false);
+    this.pause.request('hide');
+    this.contextNotice.show();
+  }
+
+  /** The graphics are back and the views have recovered; a paused match waits on its menu. */
+  private onContextRestored(): void {
+    this.router.setInputEnabled(true);
+    this.contextNotice.hide();
   }
 
   /** The current match's session, for the dev-only hooks. */
@@ -156,9 +210,11 @@ export class AppFlow {
     return this.game.isRunning() ? this.session : null;
   }
 
-  /** The renderer of the live stage, for the dev-only hooks. */
-  stageRenderer(): PortraitStage['renderer'] | null {
-    return this.stage?.renderer ?? null;
+  /** The page's renderer once the 3D half has loaded, for the dev-only hooks. */
+  pageRenderer(): ReturnType<
+    NonNullable<ReturnType<typeof runtimeIfLoaded>>['pageRenderer']
+  > | null {
+    return runtimeIfLoaded()?.pageRenderer() ?? null;
   }
 
   /** Plays a music track, which does nothing if it is already the one playing. */
@@ -169,35 +225,19 @@ export class AppFlow {
   /** Shows a screen with no live stage. */
   private showPlain(screen: Screen): void {
     this.playTrack('menu');
-    this.releaseStage();
+    this.starter.cancel();
+    this.stage.release();
     this.router.show(screen);
   }
 
-  /** Shows a screen with the live stage behind its type, creating the stage if needed. */
-  private showWithStage(screen: Screen, anchors: readonly [number, number]): PortraitStage | null {
+  /** Shows a screen with the live stage behind its type. */
+  private showWithStage(screen: Screen, anchors: readonly [number, number]): StageView {
     this.playTrack('menu');
-    const stage = this.acquireStage();
-    stage?.setAnchors(anchors);
+    this.starter.cancel();
+    this.stage.acquire(anchors);
     this.router.show(screen);
-    stage?.attachTo(screen.node);
-    return stage;
-  }
-
-  /** Returns the shared stage; without WebGL the menus simply show no fighters. */
-  private acquireStage(): PortraitStage | null {
-    if (this.stage !== null) return this.stage;
-    try {
-      this.stage = new PortraitStage();
-    } catch (error) {
-      if (!(error instanceof WebGlUnavailableError)) throw error;
-    }
+    this.stage.attachTo(screen.node);
     return this.stage;
-  }
-
-  /** Disposes the shared stage. */
-  private releaseStage(): void {
-    this.stage?.dispose();
-    this.stage = null;
   }
 
   /** Shows the title. */
@@ -292,7 +332,7 @@ export class AppFlow {
       save: this.save,
       storageAvailable: this.keeper.storageAvailable,
       firstCursor: this.startCursor(focusId),
-      preview: (side, fighterId) => this.stage?.show(side, this.defOf(fighterId)),
+      preview: (side, fighterId) => this.stage.show(side, this.defOf(fighterId)),
       buy: (fighterId) => this.buy(fighterId),
       onCreate: () => this.showCreator(mode, null),
       onEdit: (fighterId) => this.showCreator(mode, fighterId),
@@ -365,13 +405,13 @@ export class AppFlow {
           this.save.customFighters.map((spec) => spec.id),
           randomSeed(),
         ),
-      preview: (def) => this.stage?.show(0, def),
+      preview: (def) => this.stage.show(0, def),
       onSave: (spec) => this.saveCustom(mode, spec),
       onDelete: (id) => this.deleteCustom(mode, id),
       onBack: () => this.showSelect(mode, editing?.id),
     });
     this.showWithStage(screen, CREATOR_ANCHORS);
-    this.stage?.show(1, null);
+    this.stage.show(1, null);
   }
 
   /** Stores a made or edited fighter and returns to select with it under the cursor. */
@@ -433,8 +473,8 @@ export class AppFlow {
       gate: isHotseat ? hotseatGate() : undefined,
     });
     this.showWithStage(screen, DUEL_ANCHORS);
-    this.stage?.show(0, first);
-    this.stage?.show(1, second);
+    this.stage.show(0, first);
+    this.stage.show(1, second);
   }
 
   /** The name of the AI's difficulty. */
@@ -442,22 +482,35 @@ export class AppFlow {
     return setup.difficulty === null ? '' : DIFFICULTY_NAMES[setup.difficulty];
   }
 
-  /** Takes down the menus and starts a match. */
+  /** Takes down the menus and gets a match ready; it begins when it can draw at once. */
   private startMatch(setup: MatchSetup): void {
     this.router.clear();
-    this.releaseStage();
+    this.stage.release();
     this.pause.reset();
+    this.starter.start(setup);
+  }
+
+  /** The match is ready: the game runs from the next frame. */
+  private beginMatch(setup: MatchSetup): void {
     try {
       this.game.start(setup);
       this.playTrack('match');
-    } catch (error) {
-      if (error instanceof WebGlUnavailableError) {
-        this.elements.onWebGlLost();
-        return;
+      if (document.hidden || runtimeIfLoaded()?.contextIsLost() === true) {
+        this.pause.request('hide');
       }
-      console.error(error);
-      this.showRecovery(failureSentence('start', error));
+    } catch (error) {
+      this.startFailed(error);
     }
+  }
+
+  /** A match could not start: without WebGL say that, or else name what failed. */
+  private startFailed(error: unknown): void {
+    if (error instanceof WebGlUnavailableError) {
+      this.elements.onWebGlLost();
+      return;
+    }
+    console.error(error);
+    this.showRecovery(failureSentence('start', error));
   }
 
   /** A frame threw and the match was stopped: say which part failed rather than freezing. */

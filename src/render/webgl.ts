@@ -1,41 +1,20 @@
 /**
- * Creating and releasing WebGL renderers. Browsers allow only a few live contexts, so a renderer that
- * is finished with gives its context back at once rather than waiting for garbage collection.
+ * Creating the WebGL renderer. Shader error checks stay on in development only: in production they make
+ * the first use of every program wait on its link, which is most of a cold match start.
  */
 
 import * as THREE from 'three';
-
-const CONTEXT_LOSS_EXTENSION = 'WEBGL_lose_context';
-
-/** Raised when the browser cannot provide the WebGL the game needs. */
-export class WebGlUnavailableError extends Error {
-  constructor() {
-    super('WebGL is not available.');
-    this.name = 'WebGlUnavailableError';
-  }
-}
-
-/** Whether this browser can create a WebGL2 context; the probe context is released straight away. */
-export function webGlAvailable(): boolean {
-  const context = document.createElement('canvas').getContext('webgl2');
-  if (context === null) return false;
-  context.getExtension(CONTEXT_LOSS_EXTENSION)?.loseContext();
-  return true;
-}
+import { WebGlUnavailableError } from './webglError';
 
 /** Creates a renderer, turning any context failure into the domain error. */
 export function createWebGlRenderer(
   parameters: THREE.WebGLRendererParameters,
 ): THREE.WebGLRenderer {
   try {
-    return new THREE.WebGLRenderer(parameters);
+    const renderer = new THREE.WebGLRenderer(parameters);
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    return renderer;
   } catch {
     throw new WebGlUnavailableError();
   }
-}
-
-/** Frees a renderer's GPU resources and gives its WebGL context back to the browser. */
-export function releaseWebGlRenderer(renderer: THREE.WebGLRenderer): void {
-  renderer.dispose();
-  renderer.forceContextLoss();
 }

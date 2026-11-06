@@ -41,6 +41,7 @@ const NAVIGATION_KEYS: ReadonlySet<string> = new Set([
 export class Router {
   private readonly root: HTMLElement;
   private current: Screen | null = null;
+  private inputEnabled = true;
 
   /** Called for each navigation key press and each click on a menu button; absent means silent. */
   private readonly onCue: (() => void) | undefined;
@@ -54,6 +55,11 @@ export class Router {
     this.onMatchKey = onMatchKey;
     window.addEventListener('keydown', this.onKeyDown);
     root.addEventListener('click', this.onClick);
+  }
+
+  /** Turns key delivery off or on, for while a notice covers the page. */
+  setInputEnabled(enabled: boolean): void {
+    this.inputEnabled = enabled;
   }
 
   /** Disposes the current screen and shows the next. */
@@ -76,6 +82,7 @@ export class Router {
 
   /** Hands a key press to the current screen, or to the match handler when none shows. */
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (!this.inputEnabled) return;
     if (event.repeat && ACTIVATION_KEYS.has(event.code)) event.preventDefault();
     if (!shouldDeliverKey(event.code, event.repeat)) return;
     if (this.current === null) {

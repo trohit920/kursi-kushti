@@ -13,6 +13,7 @@ import { CalloutClock } from './calloutClock';
 import { NO_MAN_STANDING_TITLE } from './copy';
 import { calloutsForEvents, type EventCallout } from './eventCallouts';
 import {
+  blankHudModel,
   type FighterHudModel,
   type HudModel,
   healthFraction,
@@ -175,6 +176,7 @@ class CountPanel {
   private lastNumber = '';
   private lastScale = -1;
   private lastFinal: boolean | null = null;
+  private lastHidden = true;
 
   constructor(side: 0 | 1) {
     this.node = element('div', `count-panel side-${side}`);
@@ -185,7 +187,11 @@ class CountPanel {
 
   /** Shows a count, or hides the panel when there is none; touches only what changed. */
   update(model: CountModel | null): void {
-    this.node.hidden = model === null;
+    const hidden = model === null;
+    if (hidden !== this.lastHidden) {
+      this.lastHidden = hidden;
+      this.node.hidden = hidden;
+    }
     if (model === null) return;
     const view = countPanelView(model);
     if (view.number !== this.lastNumber) {
@@ -225,10 +231,13 @@ export class Hud {
   private readonly comboTimers: [number | null, number | null] = [null, null];
   private readonly calloutTimers = new Set<number>();
   private readonly clock = new CalloutClock();
+  private readonly model = blankHudModel();
   private readonly hint = element('p', 'controls-hint', controlsHint(KEY_LAYOUTS[0]));
   private lastSeconds = -1;
   private lastCallout: string | null = null;
   private lastBanner: string | null = null;
+  private lastTimerHidden: boolean | null = null;
+  private lastHintHidden: boolean | null = null;
   private readonly showControlsHint: boolean;
   private readonly introLabel: string | null;
   private readonly nodes: HTMLElement[];
@@ -276,7 +285,7 @@ export class Hud {
    */
   update(state: MatchState, elapsedMs = 0): HudModel {
     this.clock.advance(elapsedMs);
-    const model = hudModel(state);
+    const model = hudModel(state, this.model);
     this.bars[0].update(model.fighters[0]);
     this.bars[1].update(model.fighters[1]);
     if (model.timerSeconds !== this.lastSeconds) {
@@ -285,14 +294,21 @@ export class Hud {
     }
     this.updateCallout(calloutFor(state, this.introLabel));
     this.updateMode(state);
-    this.hint.hidden = !(this.showControlsHint && state.phase === 'intro' && state.round === 1);
+    const hintHidden = !(this.showControlsHint && state.phase === 'intro' && state.round === 1);
+    if (hintHidden !== this.lastHintHidden) {
+      this.lastHintHidden = hintHidden;
+      this.hint.hidden = hintHidden;
+    }
     return model;
   }
 
   /** Shows what the match's rules add: the count, the status lines and the shrink warning. */
   private updateMode(state: MatchState): void {
     const mode = modeHudModel(state);
-    this.timer.hidden = !mode.showTimer;
+    if (mode.showTimer === this.lastTimerHidden) {
+      this.lastTimerHidden = !mode.showTimer;
+      this.timer.hidden = !mode.showTimer;
+    }
     this.bars[0].showModeLine(mode.lines[0]);
     this.bars[1].showModeLine(mode.lines[1]);
     this.counts[0].update(mode.counts[0]);

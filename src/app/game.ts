@@ -18,6 +18,8 @@ import { mergeFrames } from '../input/merge';
 /** Added to the match seed so the AI's generator is independent of the match's. */
 const AI_SEED_OFFSET = 7919;
 const AI_SIDE = 1;
+/** A gap this long straight after a match's first frame is that frame's own cost, not play time, in ms. */
+const FIRST_FRAME_STALL_MS = 100;
 
 /** Everything that defines a match. */
 export interface MatchSetup {
@@ -113,6 +115,8 @@ interface RunningMatch {
   clock: ClockState;
   frameHandle: number | null;
   lastFrameMs: number | null;
+  /** True until time has been counted once, so the clock starts after the first frame is up. */
+  clockWaiting: boolean;
   endReported: boolean;
   /** True while the pause menu is up; no frame is pending then. */
   paused: boolean;
@@ -234,6 +238,7 @@ export class Game {
       clock: createClock(),
       frameHandle: null,
       lastFrameMs: null,
+      clockWaiting: true,
       endReported: false,
       paused: false,
     };
@@ -278,7 +283,7 @@ export class Game {
     const match = this.match;
     if (match === null) return;
     try {
-      this.advance(nowMs - (match.lastFrameMs ?? nowMs));
+      this.advance(this.playTimeOf(match, nowMs));
     } catch (error) {
       if (!(error instanceof LoopError)) throw error;
       this.abort(match, error);
@@ -288,6 +293,15 @@ export class Game {
     match.lastFrameMs = nowMs;
     match.frameHandle = this.config.frames.request(this.onFrame);
   };
+
+  /** Real time to count for this frame; a slow first frame counts for nothing, so no intro is lost. */
+  private playTimeOf(match: RunningMatch, nowMs: number): number {
+    if (match.lastFrameMs === null) return 0;
+    const elapsedMs = nowMs - match.lastFrameMs;
+    if (!match.clockWaiting) return elapsedMs;
+    match.clockWaiting = false;
+    return elapsedMs >= FIRST_FRAME_STALL_MS ? 0 : elapsedMs;
+  }
 
   /** Ends a match whose frame threw, then tells the app which part failed. */
   private abort(match: RunningMatch, error: LoopError): void {

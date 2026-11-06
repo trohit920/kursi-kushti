@@ -11,6 +11,8 @@ const KNOWN_CAUSES: Readonly<Record<string, string>> = {
   MissingFighterError: 'a chosen fighter could not be found',
   MissingDifficultyError: 'no difficulty was chosen',
   MissingPageElementError: 'part of the page is missing',
+  RuntimeLoadError:
+    'the game files could not be loaded, so check the connection and reload the page',
 };
 const UNKNOWN_CAUSE = 'an unexpected error occurred';
 

@@ -6,7 +6,7 @@
 
 import type * as THREE from 'three';
 import { DIRECTION_SCALE } from '../core/geometry';
-import type { MatchRules } from '../core/modes/modeTypes';
+import type { MatchRules, RulesKind } from '../core/modes/modeTypes';
 import type { FighterState } from '../core/types';
 import type { FrameSubjects } from './cameraFraming';
 import { ItemsView } from './itemsView';
@@ -34,6 +34,12 @@ export class ModeView {
     this.scene = scene;
     this.hands = hands;
     this.reduceMotion = reduceMotion;
+  }
+
+  /** Builds the scenery of a match's rules ahead of time, so nothing is made once it is under way. */
+  prepare(kind: RulesKind | null): void {
+    if (kind === 'nomans') this.floor ??= new SafeFloorView(this.scene, this.reduceMotion);
+    if (kind === 'tlc') this.items ??= new ItemsView(this.scene, this.hands);
   }
 
   /** Shows the rules as they stand; moveProp says whose hand a move's own prop has taken. */

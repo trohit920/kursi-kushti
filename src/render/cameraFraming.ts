@@ -263,13 +263,26 @@ export interface FrameLimits {
   tanBottom: number;
 }
 
-/** Works out the limits every subject puts on a camera with this yaw. */
+/** One reused answer for the framing that runs every frame; nothing keeps it past the call. */
+const sharedLimits: FrameLimits = {
+  back: 0,
+  rightLimit: 0,
+  leftLimit: 0,
+  topLimit: 0,
+  bottomLimit: 0,
+  tanRight: 0,
+  tanLeft: 0,
+  tanTop: 0,
+  tanBottom: 0,
+};
+
+/** Works out the limits every subject puts on a camera with this yaw; the result is shared and reused. */
 export function limitsFor(
   subjects: FrameSubjects,
   yaw: number,
   aspect: number,
   safe: SafeFrame,
-): FrameLimits {
+): Readonly<FrameLimits> {
   const basis = basisFor(yaw);
   const tanRight = TAN_HALF_FOV * aspect * (1 - 2 * safe.right);
   const tanLeft = TAN_HALF_FOV * aspect * (1 - 2 * safe.left);
@@ -292,22 +305,21 @@ export function limitsFor(
     topLimit = Math.max(topLimit, upward - tanTop * ahead);
     bottomLimit = Math.max(bottomLimit, -upward - tanBottom * ahead);
   }
-  const back = Math.max(
+  const limits = sharedLimits;
+  limits.back = Math.max(
     CAMERA_MIN_BACK,
     (rightLimit + leftLimit) / (tanRight + tanLeft),
     (topLimit + bottomLimit) / (tanTop + tanBottom),
   );
-  return {
-    back,
-    rightLimit,
-    leftLimit,
-    topLimit,
-    bottomLimit,
-    tanRight,
-    tanLeft,
-    tanTop,
-    tanBottom,
-  };
+  limits.rightLimit = rightLimit;
+  limits.leftLimit = leftLimit;
+  limits.topLimit = topLimit;
+  limits.bottomLimit = bottomLimit;
+  limits.tanRight = tanRight;
+  limits.tanLeft = tanLeft;
+  limits.tanTop = tanTop;
+  limits.tanBottom = tanBottom;
+  return limits;
 }
 
 /** Keeps a value between two ends. */
@@ -320,8 +332,13 @@ function yawFor(midX: number): number {
   return CAMERA_MAX_YAW * clamp(midX / FLOOR_HALF_X, -1, 1);
 }
 
-/** The pose that frames the subjects as tightly as the zoom limit allows. */
-export function frameCamera(subjects: FrameSubjects, aspect: number, safe: SafeFrame): CameraPose {
+/** The pose that frames the subjects as tightly as the zoom limit allows, written into out when given. */
+export function frameCamera(
+  subjects: FrameSubjects,
+  aspect: number,
+  safe: SafeFrame,
+  out: CameraPose = { yaw: 0, side: 0, rise: 0, back: 0 },
+): CameraPose {
   const yaw = yawFor(subjects.fighterMidX());
   const limits = limitsFor(subjects, yaw, aspect, safe);
   const { back } = limits;
@@ -329,18 +346,23 @@ export function frameCamera(subjects: FrameSubjects, aspect: number, safe: SafeF
   const highSide = limits.tanLeft * back - limits.leftLimit;
   const lowRise = limits.topLimit - limits.tanTop * back;
   const highRise = limits.tanBottom * back - limits.bottomLimit;
-  const side = clamp(lerp(lowSide, highSide, HALF) * (1 - ARENA_CENTER_PULL), lowSide, highSide);
-  return { yaw, side, rise: lerp(lowRise, highRise, HALF), back };
+  out.yaw = yaw;
+  out.side = clamp(lerp(lowSide, highSide, HALF) * (1 - ARENA_CENTER_PULL), lowSide, highSide);
+  out.rise = lerp(lowRise, highRise, HALF);
+  out.back = back;
+  return out;
 }
 
-/** Scene position of the camera for a pose. */
-export function cameraPosition(pose: CameraPose): { x: number; y: number; z: number } {
+/** Scene position of the camera for a pose, written into out when given. */
+export function cameraPosition(
+  pose: CameraPose,
+  out: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 },
+): { x: number; y: number; z: number } {
   const basis = basisFor(pose.yaw);
-  return {
-    x: pose.side * basis.rightX + pose.rise * basis.upX - pose.back * basis.forwardX,
-    y: pose.rise * basis.upY - pose.back * basis.forwardY,
-    z: pose.side * basis.rightZ + pose.rise * basis.upZ - pose.back * basis.forwardZ,
-  };
+  out.x = pose.side * basis.rightX + pose.rise * basis.upX - pose.back * basis.forwardX;
+  out.y = pose.rise * basis.upY - pose.back * basis.forwardY;
+  out.z = pose.side * basis.rightZ + pose.rise * basis.upZ - pose.back * basis.forwardZ;
+  return out;
 }
 
 /** Where a scene point lands on screen for a pose. */

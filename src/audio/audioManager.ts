@@ -122,6 +122,7 @@ export class AudioManager {
   private graph: Graph | null = null;
   private failed = false;
   private volumes: Pick<Options, 'masterVolume' | 'musicVolume' | 'sfxVolume'> | null = null;
+  private spare: Graph | null = null;
   private wantedTrack: TrackId | null = null;
   private run: MusicRun | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -145,11 +146,25 @@ export class AudioManager {
     for (const name of GESTURE_EVENTS) target.addEventListener(name, handler);
   }
 
+  /**
+   * Builds the context ahead of time and leaves it silent, in idle time, as opening the audio device
+   * can hold the main thread for a third of a second, and otherwise that lands on the first key press.
+   */
+  prepareAhead(): void {
+    if (this.failed || this.graph !== null || this.spare !== null) return;
+    try {
+      this.spare = this.buildGraph();
+      this.graph = null;
+    } catch {
+      this.spare = null;
+    }
+  }
+
   /** Creates the context if needed and resumes it; call from a user gesture. */
   unlock(): void {
     if (this.failed) return;
     try {
-      this.graph ??= this.buildGraph();
+      this.adoptGraph();
       this.wake();
       if (this.wantedTrack !== null && this.run === null) this.beginMusic(this.wantedTrack);
     } catch {
@@ -227,6 +242,18 @@ export class AudioManager {
   setVolumes(options: Pick<Options, 'masterVolume' | 'musicVolume' | 'sfxVolume'>): void {
     this.volumes = options;
     this.applyVolumes(false);
+  }
+
+  /** Makes the graph live: the one built ahead of time, or a new one. */
+  private adoptGraph(): void {
+    if (this.graph !== null) return;
+    if (this.spare === null) {
+      this.graph = this.buildGraph();
+      return;
+    }
+    this.graph = this.spare;
+    this.spare = null;
+    this.applyVolumes(true);
   }
 
   /** Builds the context and the mixing graph; the volumes saved so far apply straight away. */

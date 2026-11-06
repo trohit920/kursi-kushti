@@ -109,12 +109,20 @@ function heldLine(held: HeldItem | null): string {
   return held === null ? '' : `${ITEM_LABELS[held.kind]} x${held.hitsLeft}`;
 }
 
+/** Classic adds nothing, and this runs every frame, so it is one shared answer. */
+const CLASSIC_HUD: ModeHudModel = {
+  showTimer: true,
+  counts: [null, null],
+  lines: ['', ''],
+  banner: null,
+};
+
 /** Works out what the match's rules add to the HUD. */
 export function modeHudModel(state: MatchState): ModeHudModel {
   const { rules } = state;
   switch (rules.kind) {
     case 'classic':
-      return { showTimer: true, counts: [null, null], lines: ['', ''], banner: null };
+      return CLASSIC_HUD;
     case 'lastman':
       return lastManModel(state, rules);
     case 'nomans':

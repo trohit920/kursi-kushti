@@ -119,6 +119,10 @@ export const DEFAULT_CROWD: CrowdLayout = {
   lowDetail: true,
 };
 
+/** Numbers in one instance matrix, and in each of its columns. */
+const MATRIX_ITEMS = 16;
+const MATRIX_ROW = 4;
+
 /** Height of one seat's occupant above their seat, in scene units; zero under reduced motion. */
 export function crowdHop(
   seat: number,
@@ -210,7 +214,6 @@ export class Crowd {
   private readonly mainSeats: number;
   private readonly layout: CrowdLayout;
   private readonly seatCount: number;
-  private readonly matrix = new THREE.Matrix4();
   private clock = 0;
   private cheer = RESTING_CROWD;
   private drawnStill = false;
@@ -310,18 +313,42 @@ export class Crowd {
     const armScale = reduced ? 0 : this.cheer;
     this.arms.visible = armScale > 0;
     const armReach = (ARM_LENGTH * HALF + ARM_RADIUS) * armScale;
+    const bodies = this.bodies.instanceMatrix.array;
+    const heads = this.heads.instanceMatrix.array;
+    const arms = this.arms.instanceMatrix.array;
     for (let i = 0; i < this.seatsShown; i++) {
       const seat = this.seats[i];
       const number = this.seatNumbers[i];
       if (seat === undefined || number === undefined) continue;
       const y = seat.y + crowdHop(number, this.clock, this.cheer, reduced, this.layout.perRow);
-      this.bodies.setMatrixAt(i, this.matrix.makeTranslation(seat.x, y + BODY_Y, seat.z));
-      this.heads.setMatrixAt(i, this.matrix.makeTranslation(seat.x, y + HEAD_Y, seat.z));
+      writeSeatTransform(bodies, i, 1, seat.x, y + BODY_Y, seat.z);
+      writeSeatTransform(heads, i, 1, seat.x, y + HEAD_Y, seat.z);
       const side = number % 2 === 0 ? 1 : -1;
-      this.matrix.makeScale(armScale, armScale, armScale);
-      this.matrix.setPosition(seat.x + side * ARM_SPREAD, y + ARM_BASE_Y + armReach, seat.z);
-      this.arms.setMatrixAt(i, this.matrix);
+      const armX = seat.x + side * ARM_SPREAD;
+      writeSeatTransform(arms, i, armScale, armX, y + ARM_BASE_Y + armReach, seat.z);
     }
-    for (const mesh of [this.bodies, this.heads, this.arms]) mesh.instanceMatrix.needsUpdate = true;
+    this.bodies.instanceMatrix.needsUpdate = true;
+    this.heads.instanceMatrix.needsUpdate = true;
+    this.arms.instanceMatrix.needsUpdate = true;
   }
+}
+
+/** Writes one instance's scale and position straight into its matrix array, which allocates nothing. */
+function writeSeatTransform(
+  array: THREE.TypedArray,
+  seat: number,
+  scale: number,
+  x: number,
+  y: number,
+  z: number,
+): void {
+  const start = seat * MATRIX_ITEMS;
+  array.fill(0, start, start + MATRIX_ITEMS);
+  array[start] = scale;
+  array[start + MATRIX_ROW * 1 + 1] = scale;
+  array[start + MATRIX_ROW * 2 + 2] = scale;
+  array[start + MATRIX_ROW * 3] = x;
+  array[start + MATRIX_ROW * 3 + 1] = y;
+  array[start + MATRIX_ROW * 3 + 2] = z;
+  array[start + MATRIX_ROW * 3 + 3] = 1;
 }

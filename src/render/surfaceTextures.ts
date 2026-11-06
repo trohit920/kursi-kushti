@@ -1,11 +1,12 @@
 /**
- * Turns procedural maps into shared textures. Each kind and size is painted once and kept, so a second
- * match does not paint again; a texture marked shared survives the disposal of whatever used it, and a
- * new renderer simply uploads it afresh.
+ * Turns procedural maps into shared textures. Each kind and size is painted once and kept, ideally ahead
+ * of time and off the main thread, so a match never paints. A texture marked shared survives the
+ * disposal of whatever used it, and is on the card already when the next match wants it.
  */
 
 import * as THREE from 'three';
-import { generateMaps, type MapKind } from './proceduralMaps';
+import { paintMaps } from './mapPainter';
+import { generateMaps, type MapKind, type SurfaceMaps } from './proceduralMaps';
 
 /** The textures of one surface. */
 export interface MapTextures {
@@ -18,6 +19,8 @@ export interface MapTextures {
 export const SHARED_TEXTURE_KEY = 'sharedTexture';
 
 const cache = new Map<string, MapTextures>();
+const painted = new Map<string, SurfaceMaps>();
+const painting = new Map<string, Promise<void>>();
 
 /** Wraps bytes as a tiling, mipmapped texture. */
 function tilingTexture(
@@ -39,12 +42,31 @@ function tilingTexture(
   return texture;
 }
 
-/** The shared textures of a kind at a size, painted the first time they are asked for. */
+/** The key of a kind's bytes at a size. */
+function paintKey(kind: MapKind, size: number): string {
+  return `${kind}:${size}`;
+}
+
+/** Paints a kind at a size ahead of time, once; resolves when its bytes are ready. */
+export function paintAhead(kind: MapKind, size: number): Promise<void> {
+  const key = paintKey(kind, size);
+  if (painted.has(key)) return Promise.resolve();
+  const running = painting.get(key);
+  if (running !== undefined) return running;
+  const started = paintMaps(kind, size).then((maps) => {
+    painted.set(key, maps);
+    painting.delete(key);
+  });
+  painting.set(key, started);
+  return started;
+}
+
+/** The shared textures of a kind at a size; only paints here if nobody painted them ahead. */
 export function mapTextures(kind: MapKind, size: number, anisotropy: number): MapTextures {
   const key = `${kind}:${size}:${anisotropy}`;
   const known = cache.get(key);
   if (known !== undefined) return known;
-  const maps = generateMaps(kind, size);
+  const maps = painted.get(paintKey(kind, size)) ?? generateMaps(kind, size);
   const made: MapTextures = {
     map: tilingTexture(maps.albedo, size, THREE.SRGBColorSpace, anisotropy),
     normalMap: tilingTexture(maps.normal, size, THREE.NoColorSpace, anisotropy),

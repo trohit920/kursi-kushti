@@ -1,7 +1,7 @@
 /**
- * Live 3D fighters for the menus: one renderer draws up to two fighters, each on a little podium, over
- * a transparent canvas that sits behind a screen's type. The loop runs only while the stage exists,
- * and under reduced motion it draws once per change instead of animating.
+ * Live 3D fighters for the menus: the page's renderer draws up to two fighters, each on a little podium,
+ * over a transparent canvas that sits behind a screen's type. The loop runs only while the stage is on
+ * a screen, and under reduced motion it draws once per change instead of animating.
  */
 
 import * as THREE from 'three';
@@ -14,12 +14,13 @@ import {
   motionFrame,
   RESTING_CONTEXT,
 } from './animations';
-import { buildEnvironment, LightRig, prepareRenderer, type StageLights } from './lighting';
+import { LightRig, type StageLights } from './lighting';
 import { disposeTree } from './materials';
 import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality, onQualityChange } from './qualitySetting';
+import type { RendererHost } from './rendererHost';
 import { createRig, type FighterRig } from './rig';
-import { createWebGlRenderer, releaseWebGlRenderer } from './webgl';
+import { compileInSlices, drawEverythingOnce } from './warmScene';
 
 const CAMERA_FOV_DEGREES = 24;
 const CAMERA_NEAR = 0.1;
@@ -71,6 +72,10 @@ const STAGE_LIGHTS: StageLights = {
     ],
   },
 };
+/** The fighter who stands in while the stage's programs are prepared. */
+export const STAGE_SAMPLE_FIGHTER = 'mody';
+/** The stage's surroundings, whose reflection map is filtered ahead of time. */
+export const STAGE_STUDIO = STAGE_LIGHTS.studio;
 /** What can cast a shadow on the podiums: both slots, at any anchor. */
 const STAGE_SHADOW_BOUNDS = { min: [-7, -0.3, -2.5], max: [7, 4.6, 2.5] } as const;
 
@@ -115,10 +120,18 @@ function createPodium(color: number): THREE.Mesh {
   return body;
 }
 
+let stageWarming: Promise<void> | null = null;
+
+/** Gets a stage's programs ready the first time only, so the first screen never waits on a link. */
+export function warmStageOnce(stage: PortraitStage, def: FighterDef): Promise<void> {
+  stageWarming ??= stage.warm(def);
+  return stageWarming;
+}
+
 /** Draws the fighters of a menu screen. */
 export class PortraitStage {
   readonly renderer: THREE.WebGLRenderer;
-  private readonly canvas = document.createElement('canvas');
+  private readonly host: RendererHost;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(
     CAMERA_FOV_DEGREES,
@@ -127,35 +140,48 @@ export class PortraitStage {
     CAMERA_FAR,
   );
   private readonly lightRig = new LightRig(STAGE_LIGHTS, STAGE_SHADOW_BOUNDS);
-  private readonly environment: THREE.WebGLRenderTarget;
   private readonly stopListening: () => void;
+  private readonly stopWatchingContext: () => void;
   private readonly podiums: [THREE.Mesh, THREE.Mesh];
   private readonly fighters: [StageFighter | null, StageFighter | null] = [null, null];
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
   private readonly onResize = (): void => this.resize();
   private anchors: StageAnchors = [0, 0];
   private frameHandle: number | null = null;
+  private attached = false;
 
-  constructor() {
-    this.canvas.className = 'portrait-stage';
-    this.canvas.setAttribute('aria-hidden', 'true');
-    this.renderer = createWebGlRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-    this.renderer.setClearColor(0, 0);
-    prepareRenderer(this.renderer, STAGE_LIGHTS.exposure);
-    this.environment = buildEnvironment(this.renderer, STAGE_LIGHTS.studio);
-    this.scene.environment = this.environment.texture;
+  constructor(host: RendererHost) {
+    this.host = host;
+    this.renderer = host.renderer;
+    this.scene.environment = host.environmentOf(STAGE_LIGHTS.studio);
+    this.stopWatchingContext = host.onContextRestored(() => {
+      this.scene.environment = host.environmentOf(STAGE_LIGHTS.studio);
+      this.scheduleFrame();
+    });
     this.podiums = [createPodium(PODIUM_COLORS[0]), createPodium(PODIUM_COLORS[1])];
     this.scene.add(this.lightRig.group, ...this.podiums);
     this.applyQuality(activeQuality());
     this.stopListening = onQualityChange((next) => this.applyQuality(next));
     window.addEventListener('resize', this.onResize);
-    this.scheduleFrame();
   }
 
   /** Moves the canvas into a screen, behind its type. */
   attachTo(parent: HTMLElement): void {
-    parent.prepend(this.canvas);
+    this.attached = true;
+    this.host.showForStage(parent, STAGE_LIGHTS.exposure);
+    this.resize();
     this.scheduleFrame();
+  }
+
+  /** Gets every program of the stage ready with a fighter on it, before any screen needs it. */
+  async warm(def: FighterDef): Promise<void> {
+    this.show(0, def);
+    await compileInSlices(this.renderer, this.scene, this.camera);
+    await this.host.whenProgramsReady();
+    drawEverythingOnce(this.renderer, this.scene, this.camera);
+    await this.host.whenProgramsReady();
+    this.host.pinPrograms();
+    this.show(0, null);
   }
 
   /** Sets where the two slots stand. */
@@ -184,23 +210,21 @@ export class PortraitStage {
     this.scheduleFrame();
   }
 
-  /** Stops drawing and frees the renderer, its context and every fighter. */
+  /** Stops drawing, frees every fighter and hands the canvas back; the renderer lives on. */
   dispose(): void {
     if (this.frameHandle !== null) cancelAnimationFrame(this.frameHandle);
     this.frameHandle = null;
     window.removeEventListener('resize', this.onResize);
     this.stopListening();
+    this.stopWatchingContext();
     for (const side of SIDES) this.fighters[side]?.rig.dispose();
     for (const podium of this.podiums) disposeTree(podium);
     this.lightRig.dispose();
-    this.environment.dispose();
-    releaseWebGlRenderer(this.renderer);
-    this.canvas.remove();
+    if (this.attached) this.host.withdraw();
   }
 
   /** Adopts a tier's pixels, shadows and reflections. */
   private applyQuality(quality: QualityConfig): void {
-    this.renderer.setPixelRatio(pixelRatioFor(quality, window.devicePixelRatio));
     this.scene.environmentIntensity = STAGE_LIGHTS.env * quality.envIntensity;
     this.lightRig.applyQuality(quality);
     this.resize();
@@ -208,7 +232,8 @@ export class PortraitStage {
 
   /** Asks for a frame unless one is already waiting. */
   private scheduleFrame(): void {
-    if (this.frameHandle === null) this.frameHandle = requestAnimationFrame(this.onFrame);
+    if (this.attached && this.frameHandle === null)
+      this.frameHandle = requestAnimationFrame(this.onFrame);
   }
 
   /** Poses and draws the fighters, and keeps looping unless motion is reduced. */
@@ -247,7 +272,9 @@ export class PortraitStage {
   private resize(): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    this.renderer.setSize(width, height);
+    if (this.attached) {
+      this.host.fit(width, height, pixelRatioFor(activeQuality(), window.devicePixelRatio));
+    }
     this.camera.aspect = width / height;
     const halfAngle = (CAMERA_FOV_DEGREES * Math.PI) / (2 * HALF_TURN_DEGREES);
     const distance = VISIBLE_HEIGHT / (2 * Math.tan(halfAngle));

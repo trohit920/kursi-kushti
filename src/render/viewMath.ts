@@ -54,24 +54,23 @@ export function lerp(from: number, to: number, amount: number): number {
   return from + (to - from) * amount;
 }
 
-/** Interpolates a position between two ticks; a teleport snaps instead of sliding across. */
+/** Interpolates a position between two ticks, into out when given; a teleport snaps instead of sliding. */
 export function interpolatePosition(
   previous: WorldPosition,
   current: WorldPosition,
   alpha: number,
+  out: WorldPosition = { x: 0, y: 0, z: 0 },
 ): WorldPosition {
   const distance = Math.hypot(
     current.x - previous.x,
     current.y - previous.y,
     current.z - previous.z,
   );
-  if (distance > TELEPORT_DISTANCE) return { x: current.x, y: current.y, z: current.z };
-  const amount = Math.min(1, Math.max(0, alpha));
-  return {
-    x: lerp(previous.x, current.x, amount),
-    y: lerp(previous.y, current.y, amount),
-    z: lerp(previous.z, current.z, amount),
-  };
+  const amount = distance > TELEPORT_DISTANCE ? 1 : Math.min(1, Math.max(0, alpha));
+  out.x = lerp(previous.x, current.x, amount);
+  out.y = lerp(previous.y, current.y, amount);
+  out.z = lerp(previous.z, current.z, amount);
+  return out;
 }
 
 /** Share of the gap to close after elapsedTicks, given the share closed per tick. */

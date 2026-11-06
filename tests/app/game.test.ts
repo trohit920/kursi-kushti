@@ -9,6 +9,8 @@ const SEED = 42;
 const ONE_STEP_MS = 17;
 /** Frame time that yields exactly MAX_STEPS_PER_FRAME steps with this test's carry. */
 const FULL_FRAME_MS = 84;
+/** A first frame long enough to lose the whole intro's opening if it counted. */
+const SLOW_FIRST_FRAME_MS = 600;
 
 const AI_SETUP: MatchSetup = {
   mode: 'ai',
@@ -291,5 +293,24 @@ describe('Game hotseat', () => {
       pressed.game.advance(ONE_STEP_MS);
     }
     expect(pressed.game.getState()).toEqual(quiet.game.getState());
+  });
+
+  it('does not count a slow first frame as match time, so the intro loses nothing', () => {
+    const { game, runFrames } = recordingGame();
+    const startTick = game.getState().tick;
+    runFrames(0);
+    runFrames(SLOW_FIRST_FRAME_MS);
+    expect(game.getState().tick).toBe(startTick);
+    runFrames(SLOW_FIRST_FRAME_MS + ONE_STEP_MS);
+    expect(game.getState().tick).toBe(startTick + 1);
+  });
+
+  it('caps a stall later in the match rather than jumping over it', () => {
+    const { game, runFrames } = recordingGame();
+    const startTick = game.getState().tick;
+    runFrames(0);
+    runFrames(ONE_STEP_MS);
+    runFrames(ONE_STEP_MS + SLOW_FIRST_FRAME_MS);
+    expect(game.getState().tick).toBe(startTick + 1 + MAX_STEPS_PER_FRAME);
   });
 });

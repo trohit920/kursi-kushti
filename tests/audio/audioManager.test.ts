@@ -109,6 +109,49 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('AudioManager prepared ahead', () => {
+  it('builds the context once, ahead of the first key, and stays silent until then', () => {
+    const fake = fakeContext();
+    let built = 0;
+    const manager = new AudioManager(() => {
+      built += 1;
+      return fake.ctx as unknown as AudioContext;
+    });
+    manager.prepareAhead();
+    manager.prepareAhead();
+    expect(built).toBe(1);
+    expect(manager.state()).toBeNull();
+    manager.startMusic('menu');
+    expect(vi.getTimerCount()).toBe(0);
+    manager.unlock();
+    expect(built).toBe(1);
+    expect(manager.state()).not.toBeNull();
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('takes the volumes set while waiting', () => {
+    const fake = fakeContext();
+    const manager = new AudioManager(() => fake.ctx as unknown as AudioContext);
+    manager.prepareAhead();
+    manager.setVolumes({ masterVolume: 100, musicVolume: 0, sfxVolume: 100 });
+    manager.unlock();
+    expect(fake.gains[MUSIC_GAIN]?.gain.value).toBe(0);
+  });
+
+  it('still builds on the first key if preparing failed', () => {
+    const fake = fakeContext();
+    let tries = 0;
+    const manager = new AudioManager(() => {
+      tries += 1;
+      if (tries === 1) throw new RangeError('no device yet');
+      return fake.ctx as unknown as AudioContext;
+    });
+    manager.prepareAhead();
+    manager.unlock();
+    expect(manager.state()).not.toBeNull();
+  });
+});
+
 describe('AudioManager music scheduler', () => {
   it('keeps exactly one timer through repeated starts and stops', () => {
     const { manager } = unlockedRig();

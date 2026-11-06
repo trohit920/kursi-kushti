@@ -7,7 +7,6 @@
 import { isNoManStanding } from '../core/modes/noMans';
 import type { RunResult } from '../core/progression';
 import type { FighterDef, MatchState } from '../core/types';
-import type { PortraitStage } from '../render/portrait';
 import { resultsModel, runResultsModel } from '../ui/resultsModel';
 import type { Screen } from '../ui/router';
 import { resultsScreen } from '../ui/screens/results';
@@ -17,6 +16,7 @@ import { buildMatchResult } from './matchResult';
 import type { RunFlow } from './runFlow';
 import type { SaveKeeper } from './saveKeeper';
 import { randomSeed } from './seed';
+import type { StageView } from './stageSlot';
 
 /** Stage slots on the results screen: winner, then the loser, clear of the text on the left. */
 const RESULTS_ANCHORS = [0.16, 0.62] as const;
@@ -24,8 +24,8 @@ const RESULTS_ANCHORS = [0.16, 0.62] as const;
 /** What the results need from the rest of the app. */
 export interface ResultsHost {
   requireDef(fighterId: string): FighterDef;
-  /** Shows a screen with the live stage behind it; returns the stage, or null without WebGL. */
-  showWithStage(screen: Screen, anchors: readonly [number, number]): PortraitStage | null;
+  /** Shows a screen with the live stage behind it and returns the stage. */
+  showWithStage(screen: Screen, anchors: readonly [number, number]): StageView;
   startMatch(setup: MatchSetup): void;
   showSelect(mode: SelectMode): void;
   showMenu(): void;
@@ -57,12 +57,12 @@ export class ResultsFlow {
     const stage = this.host.showWithStage(screen, RESULTS_ANCHORS);
     const player = this.host.requireDef(result.playerFighterId);
     if (result.won || lastOpponentId === null) {
-      stage?.show(0, player, 'winner');
-      stage?.show(1, null);
+      stage.show(0, player, 'winner');
+      stage.show(1, null);
       return;
     }
-    stage?.show(0, this.host.requireDef(lastOpponentId), 'winner');
-    stage?.show(1, player, 'knockedOut');
+    stage.show(0, this.host.requireDef(lastOpponentId), 'winner');
+    stage.show(1, player, 'knockedOut');
   }
 
   /** Hands a fight of a run to the run; any other match is awarded and stored exactly once here. */
@@ -89,17 +89,13 @@ export class ResultsFlow {
 }
 
 /** Stands the winner on the stage and lays the loser flat; a draw leaves both standing. */
-function showFinalStandings(
-  stage: PortraitStage | null,
-  state: MatchState,
-  setup: MatchSetup,
-): void {
+function showFinalStandings(stage: StageView, state: MatchState, setup: MatchSetup): void {
   if (state.winner === null) {
-    stage?.show(0, setup.defs[0]);
-    stage?.show(1, setup.defs[1]);
+    stage.show(0, setup.defs[0]);
+    stage.show(1, setup.defs[1]);
     return;
   }
   const loser = state.winner === 0 ? 1 : 0;
-  stage?.show(0, setup.defs[state.winner], 'winner');
-  stage?.show(1, setup.defs[loser], 'knockedOut');
+  stage.show(0, setup.defs[state.winner], 'winner');
+  stage.show(1, setup.defs[loser], 'knockedOut');
 }

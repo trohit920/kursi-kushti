@@ -1,21 +1,23 @@
 /**
- * Builds the page and GPU resources of one match, and takes them all down again: a fresh canvas and
- * view, the keyboard listeners, the gamepad reader, the HUD and, against the AI, the on-screen keys.
- * Hotseat has no on-screen keys, as they would suit only one of the two players (ruling R22). The
- * pause button sits under the timer in both modes.
+ * Builds the page and GPU resources of one match, and takes them all down again. Getting the view ready
+ * can take a moment and happens first, behind the loading screen; the HUD, the keyboard listeners, the
+ * gamepad reader and, against the AI, the on-screen keys open only when the match really starts, so no
+ * input is taken early. Hotseat has no on-screen keys, as they would suit only one of the two players
+ * (ruling R22). The pause button sits under the timer in both modes.
  */
 
 import type { GameEvent } from '../core/types';
 import { KEY_LAYOUTS, KeyboardInput } from '../input/keyboard';
 import { PadInput } from '../input/padInput';
-import { MatchView } from '../render/matchView';
+import { prepareMatchView } from '../render/matchPreparation';
+import type { MatchView } from '../render/matchView';
+import { noteFrameTime } from '../render/qualitySetting';
+import { type RendererHost, rendererHost } from '../render/rendererHost';
 import { Hud } from '../ui/hud';
 import { buildPauseButton } from '../ui/pauseButton';
 import { ScreenKeys } from '../ui/screenKeys';
 import { touchMode } from '../ui/touchMode';
 import type { MatchSession, MatchSetup } from './game';
-
-const STAGE_ID = 'stage';
 
 /** A match session, with its view and event log open to the dev-only hooks. */
 export interface LiveSession extends MatchSession {
@@ -23,25 +25,21 @@ export interface LiveSession extends MatchSession {
   eventLog: GameEvent[];
 }
 
-/** Builds a session; hudRoot holds the HUD and the canvas goes in just before it. */
-export function createMatchSession(
+/** A match view ready to go: open it to start, or let it go if the player has left. */
+export interface PreparedMatch {
+  open(): LiveSession;
+  dispose(): void;
+}
+
+/** Opens the page side of a match around a view that is ready. */
+function openSession(
   setup: MatchSetup,
   hudRoot: HTMLElement,
   onPause: () => void,
+  host: RendererHost,
+  matchView: MatchView,
 ): LiveSession {
-  const canvas = document.createElement('canvas');
-  canvas.id = STAGE_ID;
-  hudRoot.before(canvas);
-  const visuals = [setup.defs[0].visual, setup.defs[1].visual] as const;
-  let matchView: MatchView;
-  try {
-    matchView = new MatchView(canvas, visuals, setup.arena, setup.mode === 'ai', () =>
-      touchMode().isTouch(),
-    );
-  } catch (error) {
-    canvas.remove();
-    throw error;
-  }
+  host.reveal();
   const keyboard = new KeyboardInput();
   keyboard.attach(window);
   const isAi = setup.mode === 'ai';
@@ -59,6 +57,7 @@ export function createMatchSession(
     view: matchView,
     hud: {
       update: (state, elapsedMs) => {
+        noteFrameTime(elapsedMs ?? 0);
         const mine = hud.update(state, elapsedMs).fighters[0];
         screenKeys?.update(state.phase !== 'matchEnd', {
           special: mine.specialReady,
@@ -89,7 +88,33 @@ export function createMatchSession(
       hud.dispose();
       pauseButton.remove();
       matchView.dispose();
-      canvas.remove();
+      host.withdraw();
+    },
+  };
+}
+
+/** Gets a match ready behind the scenes; hudRoot holds the HUD and the canvas goes in just before it. */
+export async function prepareMatch(
+  setup: MatchSetup,
+  hudRoot: HTMLElement,
+  onPause: () => void,
+): Promise<PreparedMatch> {
+  const host = rendererHost();
+  const matchView = await prepareMatchView({
+    host,
+    visuals: [setup.defs[0].visual, setup.defs[1].visual],
+    arenaId: setup.arena,
+    hasScreenKeys: setup.mode === 'ai',
+    isTouch: () => touchMode().isTouch(),
+    rules: setup.rules ?? null,
+  });
+  host.showForMatch(hudRoot, matchView.exposure());
+  await host.whenGpuSettled();
+  return {
+    open: () => openSession(setup, hudRoot, onPause, host, matchView),
+    dispose: () => {
+      matchView.dispose();
+      host.withdraw();
     },
   };
 }

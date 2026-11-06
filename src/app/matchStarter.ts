@@ -1,0 +1,109 @@
+/**
+ * Starts a match without a hitch: it gets everything ready first, with a loading screen only if that
+ * takes a while, and hands the game a session that can draw its first real frame at once. If the
+ * player has gone by then, or a newer start has begun, what was prepared is let go.
+ */
+
+import type { Screen } from '../ui/router';
+import { loadingScreen } from '../ui/screens/loading';
+import type { MatchSetup } from './game';
+import { loadRuntime } from './lazyRuntime';
+import { LoadingGate } from './loadingGate';
+import type { LiveSession, PreparedMatch } from './matchSession';
+
+/** Raised when the game asks for a session nobody has prepared. */
+export class NoPreparedMatchError extends Error {
+  constructor() {
+    super('The match was started with nothing prepared.');
+    this.name = 'NoPreparedMatchError';
+  }
+}
+
+/** What the starter needs from the rest of the app. */
+export interface MatchStarterHost {
+  hudRoot: HTMLElement;
+  onPause(): void;
+  /** Called just before the work starts, so idle work can stop and share what it has done. */
+  beforePrepare(): Promise<void>;
+  /** The match is ready: start the game now. */
+  begin(setup: MatchSetup): void;
+  /** Getting the match ready failed. */
+  failed(error: unknown): void;
+  showOverlay(screen: Screen): void;
+  hideOverlay(screen: Screen): void;
+}
+
+/** Runs one match start at a time. */
+export class MatchStarter {
+  private readonly host: MatchStarterHost;
+  private readonly gate: LoadingGate;
+  private latest = 0;
+  private prepared: PreparedMatch | null = null;
+  private overlay: Screen | null = null;
+
+  constructor(host: MatchStarterHost) {
+    this.host = host;
+    this.gate = new LoadingGate(
+      {
+        set: (callback, delayMs) => window.setTimeout(callback, delayMs),
+        clear: (handle) => window.clearTimeout(handle),
+      },
+      () => this.showLoading(),
+      () => this.hideLoading(),
+    );
+  }
+
+  /** Gets a match ready and starts it; a newer start replaces this one. */
+  start(setup: MatchSetup): void {
+    this.latest += 1;
+    const ticket = this.latest;
+    this.gate.begin();
+    this.prepare(setup, ticket).catch((error: unknown) => {
+      if (ticket !== this.latest) return;
+      this.gate.end();
+      this.host.failed(error);
+    });
+  }
+
+  /** Turns the prepared match into the session the game runs. */
+  takeSession(): LiveSession {
+    const { prepared } = this;
+    if (prepared === null) throw new NoPreparedMatchError();
+    this.prepared = null;
+    return prepared.open();
+  }
+
+  /** Forgets any start under way. */
+  cancel(): void {
+    this.latest += 1;
+    this.gate.end();
+  }
+
+  /** Does the slow part, then begins if this start is still the current one. */
+  private async prepare(setup: MatchSetup, ticket: number): Promise<void> {
+    const { host } = this;
+    const runtime = await loadRuntime();
+    await host.beforePrepare();
+    if (ticket !== this.latest) return;
+    const prepared = await runtime.prepareMatch(setup, host.hudRoot, host.onPause);
+    if (ticket !== this.latest) {
+      prepared.dispose();
+      return;
+    }
+    this.prepared = prepared;
+    this.gate.end();
+    host.begin(setup);
+  }
+
+  /** Shows the loading screen. */
+  private showLoading(): void {
+    this.overlay = loadingScreen();
+    this.host.showOverlay(this.overlay);
+  }
+
+  /** Takes the loading screen down. */
+  private hideLoading(): void {
+    if (this.overlay !== null) this.host.hideOverlay(this.overlay);
+    this.overlay = null;
+  }
+}

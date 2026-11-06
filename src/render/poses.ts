@@ -197,6 +197,9 @@ const BLOCK_IMPACT: JointAngles = {
   leftKnee: 1.0,
 };
 
+/** Every joint's name, worked out once, as blending runs several times a frame. */
+const JOINT_NAMES = Object.keys(GUARD) as ReadonlyArray<keyof JointAngles>;
+
 const GUARD_BROKEN: JointAngles = {
   ...GUARD,
   bodyPitch: 0.3,
@@ -256,7 +259,8 @@ const WALK_BOB_DOUBLING = 2;
 /** Blends every joint linearly from one pose to another. */
 export function blendPose(from: JointAngles, to: JointAngles, amount: number): JointAngles {
   const blended = { ...from };
-  for (const joint of Object.keys(from) as Array<keyof JointAngles>) {
+  for (let i = 0; i < JOINT_NAMES.length; i++) {
+    const joint = JOINT_NAMES[i] as keyof JointAngles;
     blended[joint] = from[joint] * (1 - amount) + to[joint] * amount;
   }
   return blended;

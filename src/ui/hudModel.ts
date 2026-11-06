@@ -67,27 +67,47 @@ function passiveText(fighter: FighterState, passive: PassiveId): string {
     : '';
 }
 
-/** Builds one fighter's HUD model. */
-function fighterModel(fighter: FighterState, wins: number, passive: PassiveId): FighterHudModel {
+/** A blank fighter model to be written into. */
+function blankFighterModel(): FighterHudModel {
   return {
-    healthPct: percentOf(fighter.health, fighter.maxHealth),
-    specialPct: percentOf(fighter.special, SPECIAL_MAX),
-    superPct: percentOf(fighter.super, SUPER_MAX),
-    specialReady: fighter.special >= SPECIAL_MAX,
-    superReady: fighter.super >= SUPER_MAX,
-    comboHits: fighter.comboHits,
-    roundWins: wins,
-    passiveText: passiveText(fighter, passive),
+    healthPct: 0,
+    specialPct: 0,
+    superPct: 0,
+    specialReady: false,
+    superReady: false,
+    comboHits: 0,
+    roundWins: 0,
+    passiveText: '',
   };
 }
 
-/** Works out everything the HUD shows from a match state. */
-export function hudModel(state: MatchState): HudModel {
-  return {
-    fighters: [
-      fighterModel(state.fighters[0], state.roundWins[0], state.defs[0].passive),
-      fighterModel(state.fighters[1], state.roundWins[1], state.defs[1].passive),
-    ],
-    timerSeconds: timerSeconds(state.roundTicksLeft),
-  };
+/** A blank model to be written into, frame after frame, so the HUD allocates nothing. */
+export function blankHudModel(): HudModel {
+  return { fighters: [blankFighterModel(), blankFighterModel()], timerSeconds: 0 };
+}
+
+/** Writes one fighter's HUD model. */
+function writeFighterModel(
+  out: FighterHudModel,
+  fighter: FighterState,
+  wins: number,
+  passive: PassiveId,
+): void {
+  out.healthPct = percentOf(fighter.health, fighter.maxHealth);
+  out.specialPct = percentOf(fighter.special, SPECIAL_MAX);
+  out.superPct = percentOf(fighter.super, SUPER_MAX);
+  out.specialReady = fighter.special >= SPECIAL_MAX;
+  out.superReady = fighter.super >= SUPER_MAX;
+  out.comboHits = fighter.comboHits;
+  out.roundWins = wins;
+  out.passiveText = passiveText(fighter, passive);
+}
+
+/** Works out everything the HUD shows from a match state, writing into out when given. */
+export function hudModel(state: MatchState, out: HudModel = blankHudModel()): HudModel {
+  const [first, second] = out.fighters;
+  writeFighterModel(first, state.fighters[0], state.roundWins[0], state.defs[0].passive);
+  writeFighterModel(second, state.fighters[1], state.roundWins[1], state.defs[1].passive);
+  out.timerSeconds = timerSeconds(state.roundTicksLeft);
+  return out;
 }
