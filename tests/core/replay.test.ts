@@ -8,7 +8,7 @@ const SCRIPT_STEP = 7;
 const HASH_MULTIPLIER = 31;
 const HASH_MODULUS = 4294967296;
 const GOLDEN_HASH = 'f0a89ca1';
-const DEPTH_GOLDEN_HASH = '15a1d985';
+const DEPTH_GOLDEN_HASH = '36996c72';
 const DEPTH_STEP = 5;
 
 /** Builds the scripted input for one fighter at a tick from fixed arithmetic, no randomness. */

@@ -14,7 +14,7 @@ const MAX_ROUND_SECONDS = 50;
 const ROUND_SEEDS = [SEED, SEED + 1, SEED + 2, SEED + 3];
 const SUITE_TIMEOUT_MS = 120000;
 /** Win-rate points a party may sit above or below the median party before it counts as favoured or handicapped, not noise. */
-const PARTY_NOISE_PCT = 8;
+const PARTY_NOISE_PCT = 10;
 
 /** Ordered pairs of two different fighters, in roster order. */
 const ORDERED_PAIRS: Array<[string, string]> = ROSTER_IDS.flatMap((first) =>

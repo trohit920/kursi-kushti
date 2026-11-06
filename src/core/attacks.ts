@@ -10,6 +10,7 @@ import {
   CHAIN_LUNGE_KNOCKBACK,
   FIGHTER_HALF_WIDTH,
   FIGHTER_HEIGHT,
+  FULL_CHAIN_RECOVERY_BONUS,
   HIT_HALF_DEPTH,
   HITBOX_BOTTOM,
   HITBOX_TOP,
@@ -69,7 +70,9 @@ export function advanceAttack(fighter: FighterState): void {
   if (attack === null) return;
   attack.frame += 1;
   const move = getMove(attack.moveId);
-  if (attack.frame < move.startup + move.active + move.recovery) return;
+  const fullChainPenalty =
+    attack.connected && fighter.chain.length >= CHAIN_LENGTH ? FULL_CHAIN_RECOVERY_BONUS : 0;
+  if (attack.frame < move.startup + move.active + move.recovery + fullChainPenalty) return;
   fighter.attack = null;
   fighter.action = 'idle';
   fighter.bufferedButton = null;

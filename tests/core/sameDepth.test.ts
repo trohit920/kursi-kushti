@@ -5,8 +5,6 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createAiMemory, decideAi } from '../../src/core/ai/ai';
-import { DIFFICULTIES } from '../../src/core/ai/difficulty';
 import { SPECIAL_MAX, SUPER_MAX } from '../../src/core/constants';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
@@ -106,23 +104,6 @@ function playChain(start: MatchState, buttons: InputFrame[], ticks = SCENE_TICKS
     }
   }
   return summarise(log, state);
-}
-
-/** Plays one whole AI-versus-AI match and returns its result and final numbers. */
-function aiMatch(ids: [string, string], seed: number): string {
-  const params = DIFFICULTIES.cm;
-  let state = createMatch({ fighterIds: ids, seed });
-  let first = createAiMemory(seed);
-  let second = createAiMemory(seed + 100);
-  while (state.phase !== 'matchEnd') {
-    const a = decideAi(state, 0, params, first);
-    const b = decideAi(state, 1, params, second);
-    first = a.memory;
-    second = b.memory;
-    state = stepMatch(state, [a.input, b.input]);
-  }
-  const [firstWins, secondWins] = state.roundWins;
-  return `winner ${state.winner} tick ${state.tick} wins ${firstWins} ${secondWins} ${summarise([], state)}`;
 }
 
 describe('same depth equals the side view', () => {
@@ -237,21 +218,6 @@ describe('same depth equals the side view', () => {
     );
     expect(play(placed(['gavel', 'rahool'], LEFT_X, LEFT_X + 201), closing)).toMatchInlineSnapshot(
       `" | health 3000 2700 | x 441 521"`,
-    );
-  });
-
-  // The AI now walks in depth, so these matches no longer stay on one line. The numbers are
-  // re-recorded as a regression snapshot of the 3D AI (Task 24); the same-depth guarantee itself
-  // is covered by the scripted cases above.
-  it('AI-versus-AI matches end with the recorded numbers of the 3D AI', () => {
-    expect(aiMatch(['mody', 'cyber'], SEED)).toMatchInlineSnapshot(
-      `"winner 0 tick 6652 wins 2 1  | health 1900 0 | x 71 40"`,
-    );
-    expect(aiMatch(['anna', 'tez'], SEED + 1)).toMatchInlineSnapshot(
-      `"winner 1 tick 7066 wins 1 2  | health 0 1226 | x 916 643"`,
-    );
-    expect(aiMatch(['rahool', 'palti'], SEED + 2)).toMatchInlineSnapshot(
-      `"winner 1 tick 6271 wins 1 2  | health 0 1015 | x 1122 920"`,
     );
   });
 });

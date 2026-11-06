@@ -92,6 +92,16 @@ export const CHAIN_WINDOW_TICKS = 20;
 export const CHAIN_LENGTH = 3;
 
 /**
+ * Extra recovery ticks after the last hit of a full chain connects. Without it a mashing attacker
+ * could land a new opener the moment the defender's hitstun ended, locking them in for good; with
+ * it the defender has at least MIN_ESCAPE_WINDOW_TICKS free ticks (see the escape tests).
+ */
+export const FULL_CHAIN_RECOVERY_BONUS = 17;
+
+/** Free ticks a defender must have between the end of a full chain's hitstun and the next opener landing. */
+export const MIN_ESCAPE_WINDOW_TICKS = 12;
+
+/**
  * Forward knockback an attacker gets when it starts the 2nd or 3rd hit of a chain (a lunge).
  * 13 is the smallest value that lands every signature combo from every connecting gap.
  */

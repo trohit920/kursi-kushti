@@ -50,7 +50,7 @@ export interface AiReaction {
 /** Which of the four walking buttons a walk answer holds. */
 export type WalkMove = Pick<InputFrame, 'left' | 'right' | 'up' | 'down'>;
 
-/** The eight walking directions the AI can answer with: sideways on the floor first, then diagonals. */
+/** The eight walking directions the AI can answer with: up, down, left, right, then the four diagonals. */
 const WALK_CHOICES: readonly WalkMove[] = [
   { left: false, right: false, up: true, down: false },
   { left: false, right: false, up: false, down: true },

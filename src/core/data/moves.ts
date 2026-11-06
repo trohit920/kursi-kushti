@@ -55,15 +55,17 @@ const BASE_DAMAGE: DamageTuning = { finisher: 110, special: 120, super: 750 };
  */
 const DAMAGE_TUNING: Readonly<Record<string, DamageTuning>> = {
   gavel: { finisher: 75, special: 85, super: 520 },
-  ribbon: { finisher: 70, special: 80, super: 480 },
-  tez: { finisher: 80, special: 90, super: 540 },
-  anna: { finisher: 110, special: 120, super: 750 },
+  ribbon: { finisher: 84, special: 94, super: 565 },
+  tez: { finisher: 77, special: 87, super: 520 },
+  anna: { finisher: 94, special: 104, super: 650 },
+  shaw: { finisher: 105, special: 115, super: 720 },
   rahool: { finisher: 165, special: 175, super: 1000 },
-  kejri: { finisher: 120, special: 130, super: 800 },
-  camera: { finisher: 135, special: 145, super: 880 },
-  cockroach: { finisher: 116, special: 126, super: 770 },
-  palti: { finisher: 130, special: 140, super: 850 },
-  maya: { finisher: 125, special: 135, super: 820 },
+  kejri: { finisher: 112, special: 122, super: 750 },
+  camera: { finisher: 128, special: 138, super: 840 },
+  cockroach: { finisher: 128, special: 138, super: 850 },
+  akhil: { finisher: 122, special: 132, super: 810 },
+  palti: { finisher: 120, special: 130, super: 800 },
+  maya: { finisher: 130, special: 140, super: 860 },
 };
 
 /** Damage of a move of the given kind for the fighter whose id starts the move id. */

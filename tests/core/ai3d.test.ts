@@ -155,18 +155,14 @@ describe('sidestepping a special', () => {
   });
 });
 
-/** True when the fighter is free to act yet touching a wall; a stunned fighter is not choosing to stay. */
+/** True when the fighter is touching a wall, whatever it is doing: every pinned tick counts. */
 function standsOnWall(fighter: FighterState): boolean {
-  const stunned =
-    fighter.action === 'hitstun' ||
-    fighter.action === 'blockstun' ||
-    fighter.action === 'guardBroken';
-  const touching =
+  return (
     fighter.x <= FIGHTER_HALF_WIDTH ||
     fighter.x >= ARENA_WIDTH - FIGHTER_HALF_WIDTH ||
     fighter.z <= FIGHTER_HALF_WIDTH ||
-    fighter.z >= ARENA_DEPTH - FIGHTER_HALF_WIDTH;
-  return touching && !stunned;
+    fighter.z >= ARENA_DEPTH - FIGHTER_HALF_WIDTH
+  );
 }
 
 /** True when the fighter is in the central part of the arena, away from every wall. */
@@ -225,7 +221,7 @@ function scanFloor(tier: DifficultyId): FloorStats {
 
 describe('staying off the walls', () => {
   it.each(TIERS)(
-    'never stands on a wall for more than 5 seconds when free to move at %s',
+    'never stands on a wall for more than 5 seconds at %s',
     (tier) => {
       expect(scanFloor(tier).longestWallRun).toBeLessThan(WALL_SECONDS * TICKS_PER_SECOND);
     },
@@ -242,4 +238,38 @@ describe('staying off the walls', () => {
     },
     SCAN_TIMEOUT_MS,
   );
+});
+
+/** Plays one whole cm AI-versus-AI match and returns its result and final numbers. */
+function aiMatch(ids: [string, string], seed: number): string {
+  const params = DIFFICULTIES.cm;
+  let state = createMatch({ fighterIds: ids, seed });
+  let first = createAiMemory(seed);
+  let second = createAiMemory(seed + SECOND_AI_SEED_OFFSET);
+  while (state.phase !== 'matchEnd') {
+    const a = decideAi(state, 0, params, first);
+    const b = decideAi(state, 1, params, second);
+    first = a.memory;
+    second = b.memory;
+    state = stepMatch(state, [a.input, b.input]);
+  }
+  const [one, two] = state.fighters;
+  const [firstWins, secondWins] = state.roundWins;
+  return `winner ${state.winner} tick ${state.tick} wins ${firstWins} ${secondWins} | health ${one.health} ${two.health} | x ${one.x} ${two.x} | z ${one.z} ${two.z}`;
+}
+
+// Regression snapshots of whole matches played by the 3D AI. They were recorded when the AI learned
+// to move in depth (Task 24); re-record them only for an intended change to AI or combat rules.
+describe('recorded 3D AI matches', () => {
+  it('end with the recorded numbers', () => {
+    expect(aiMatch(['mody', 'cyber'], SEED)).toMatchInlineSnapshot(
+      `"winner 0 tick 5471 wins 2 0 | health 910 0 | x 767 831 | z 675 754"`,
+    );
+    expect(aiMatch(['anna', 'tez'], SEED + 1)).toMatchInlineSnapshot(
+      `"winner 0 tick 6041 wins 2 0 | health 308 0 | x 247 179 | z 173 203"`,
+    );
+    expect(aiMatch(['rahool', 'palti'], SEED + 2)).toMatchInlineSnapshot(
+      `"winner 1 tick 3281 wins 0 2 | health 0 1820 | x 127 363 | z 552 253"`,
+    );
+  });
 });
