@@ -105,6 +105,7 @@ function endRound(state: MatchState, winner: Side | null): void {
   if (winner !== null) state.roundWins[winner] += 1;
   state.phase = 'roundEnd';
   state.phaseTicks = 0;
+  state.telegraphs = [];
   state.events.push({ type: 'roundEnd', winner });
 }
 

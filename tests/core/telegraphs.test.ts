@@ -394,6 +394,40 @@ describe('interrupting and armour', () => {
   });
 });
 
+describe('zone edge cases and round end', () => {
+  it('gives a mirrored super the span [x - 600, x + 100]', () => {
+    const state = readyFight(700);
+    state.fighters[0].x = 1000;
+    state.fighters[0].facing = -1;
+    const next = stepMatch(state, [SUPER, NO_INPUT]);
+    expect(next.telegraphs[0]).toMatchObject({ x0: 1000 - 600, x1: 1000 + 100 });
+  });
+
+  it('lands a clipped zone on a defender standing at the wall', () => {
+    const state = readyFight(1560);
+    state.fighters[0].x = 1500;
+    const { state: after } = playMove(state, SPECIAL, NEVER, ACTIVE_END(SPECIAL_MOVE) + 2);
+    expect(after.fighters[1].health).toBe(FIGHT_HEALTH - SPECIAL_MOVE.damage);
+  });
+
+  it('clears telegraphs when a zone hit knocks the defender out', () => {
+    const state = readyFight(IN_ZONE_X);
+    state.fighters[1].health = SPECIAL_MOVE.damage;
+    const { state: after } = playMove(state, SPECIAL, NEVER, ACTIVE_END(SPECIAL_MOVE) + 2);
+    expect(after.phase).toBe('roundEnd');
+    expect(after.telegraphs).toEqual([]);
+  });
+
+  it('clears telegraphs when the clock runs out with a zone live', () => {
+    let state = stepMatch(readyFight(IN_ZONE_X), [SPECIAL, NO_INPUT]);
+    expect(state.telegraphs).toHaveLength(1);
+    state.roundTicksLeft = 2;
+    state = run(state, [NO_INPUT, NO_INPUT], 2);
+    expect(state.phase).toBe('roundEnd');
+    expect(state.telegraphs).toEqual([]);
+  });
+});
+
 describe('purity and timing', () => {
   it('does not mutate a frozen input state and replays identically', () => {
     const frozen = deepFreeze(stepMatch(readyFight(IN_ZONE_X), [SPECIAL, NO_INPUT]));
