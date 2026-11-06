@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveChainMove } from '../../src/core/combos';
-import { CHAIN_WINDOW_TICKS } from '../../src/core/constants';
+import { CHAIN_LENGTH, CHAIN_WINDOW_TICKS } from '../../src/core/constants';
 import { getFighterDef } from '../../src/core/data/fighters';
 import { getMove } from '../../src/core/data/moves';
 import { createMatch, stepMatch } from '../../src/core/match';
@@ -19,13 +19,18 @@ const KICK: InputFrame = { ...NO_INPUT, kick: true };
 const NEAR: [number, number] = [500, 560];
 const FAR: [number, number] = [200, 1400];
 const MAX_TICKS = 120;
+const OPEN_CENTER = 800;
+const MIN_GAP = 80;
+const GAP_STEP = 10;
+const PUNCH_MAX_GAP = 149;
+const KICK_MAX_GAP = 169;
+const HALF_WIDTH = 40;
+const ARENA_RIGHT = 1600;
 const FINISHER_HITSTUN = 30;
 const FINISHER_DAMAGE = 110;
 const PUNCH_FIRST_RECOVERY_FRAME = 8;
 const PUNCH_HIT_TICK = 6;
 const PUNCH_TICKS_TO_RECOVERY = 8;
-const CHAIN_LENGTH = 3;
-const DEFENDER_GAP = 70;
 
 /** Fresh fight with fighters placed at the given x positions. */
 function placed([x0, x1]: [number, number]): MatchState {
@@ -40,10 +45,25 @@ function frameFor(button: AttackButton): InputFrame {
   return button === 'punch' ? PUNCH : KICK;
 }
 
-/** Plays a button sequence with the defender held in reach, pressing each next button once. */
-function playChain(buttons: AttackButton[]): { state: MatchState; moves: string[] } {
-  let state = stepMatch(placed(NEAR), [frameFor(buttons[0] as AttackButton), NO_INPUT]);
+/** Where a combo test puts the pair: attacker x, defender x and the attacker's facing. */
+interface Placement {
+  attackerX: number;
+  defenderX: number;
+}
+
+/** Plays a button sequence in real physics, pressing each next button once after a connect. */
+function playChain(
+  buttons: AttackButton[],
+  placement: Placement,
+  attackerId = 'bhashan',
+): { state: MatchState; moves: string[]; minGap: number } {
+  const start = skipIntro(createMatch({ fighterIds: [attackerId, 'dashboard'], seed: SEED }));
+  start.fighters[0].x = placement.attackerX;
+  start.fighters[1].x = placement.defenderX;
+  start.fighters[0].facing = placement.defenderX > placement.attackerX ? 1 : -1;
+  let state = stepMatch(start, [frameFor(buttons[0] as AttackButton), NO_INPUT]);
   const moves: string[] = [];
+  let minGap = Number.POSITIVE_INFINITY;
   for (let tick = 0; tick < MAX_TICKS && moves.length < buttons.length; tick++) {
     const fighter = state.fighters[0];
     const nextButton = buttons[fighter.chain.length];
@@ -53,12 +73,17 @@ function playChain(buttons: AttackButton[]): { state: MatchState; moves: string[
       nextButton !== undefined &&
       tick % 2 === 0;
     const input = ready && nextButton !== undefined ? frameFor(nextButton) : NO_INPUT;
-    state.fighters[1].x = fighter.x + DEFENDER_GAP;
-    state.fighters[1].knockbackX = 0;
     state = stepMatch(state, [input, NO_INPUT]);
+    minGap = Math.min(minGap, Math.abs(state.fighters[0].x - state.fighters[1].x));
     for (const event of state.events) if (event.type === 'hit') moves.push(event.moveId);
   }
-  return { state, moves };
+  return { state, moves, minGap };
+}
+
+/** Centre-of-arena placement with the attacker on the left or right of the defender. */
+function inOpenSpace(gap: number, side: 'left' | 'right'): Placement {
+  const sign = side === 'left' ? 1 : -1;
+  return { attackerX: OPEN_CENTER - (sign * gap) / 2, defenderX: OPEN_CENTER + (sign * gap) / 2 };
 }
 
 describe('finisher data', () => {
@@ -139,12 +164,12 @@ describe('chain cancel', () => {
     [['kick', 'punch', 'kick'], 'bhashan_finisher_b'],
     [['punch', 'kick', 'punch'], 'punch'],
   ] as [AttackButton[], string][])('plays %j into %s as the third hit', (buttons, third) => {
-    const { moves } = playChain(buttons);
+    const { moves } = playChain(buttons, { attackerX: 500, defenderX: 570 });
     expect(moves).toEqual([buttons[0], buttons[1], third]);
   });
 
   it('clears the chain after the third hit ends', () => {
-    const { state } = playChain(['punch', 'punch', 'kick']);
+    const { state } = playChain(['punch', 'punch', 'kick'], { attackerX: 500, defenderX: 570 });
     expect(state.fighters[0].chain.length).toBe(CHAIN_LENGTH);
     expect(run(state, IDLE, MAX_TICKS).fighters[0].chain).toEqual([]);
   });
@@ -168,11 +193,52 @@ describe('chain cancel', () => {
 
 describe('combo hits', () => {
   it('counts connected hits and resets when the defender leaves hitstun', () => {
-    const { state } = playChain(['punch', 'punch', 'kick']);
+    const { state } = playChain(['punch', 'punch', 'kick'], { attackerX: 500, defenderX: 570 });
     expect(state.fighters[0].comboHits).toBe(CHAIN_LENGTH);
     expect(state.fighters[1].action).toBe('hitstun');
     const mid = run(state, IDLE, FINISHER_HITSTUN - 1);
     expect(mid.fighters[0].comboHits).toBe(CHAIN_LENGTH);
     expect(stepMatch(mid, IDLE).fighters[0].comboHits).toBe(0);
+  });
+});
+
+/** Gaps to try for an opener: 80 up by 10, then the exact maximum connecting gap. */
+function gapsUpTo(maxGap: number): number[] {
+  const gaps: number[] = [];
+  for (let gap = MIN_GAP; gap < maxGap; gap += GAP_STEP) gaps.push(gap);
+  return [...gaps, maxGap];
+}
+
+const SIGNATURES: [string, AttackButton[], string][] = [
+  ['bhashan', ['punch', 'punch', 'kick'], 'bhashan_finisher_a'],
+  ['bhashan', ['kick', 'punch', 'kick'], 'bhashan_finisher_b'],
+  ['dashboard', ['punch', 'kick', 'kick'], 'dashboard_finisher_a'],
+  ['dashboard', ['kick', 'kick', 'punch'], 'dashboard_finisher_b'],
+];
+
+describe('signature combos in real physics', () => {
+  describe.each(SIGNATURES)('%s %j', (fighterId, buttons, finisherId) => {
+    const maxGap = buttons[0] === 'punch' ? PUNCH_MAX_GAP : KICK_MAX_GAP;
+    it.each(
+      gapsUpTo(maxGap).flatMap((gap) => [
+        [gap, 'left'],
+        [gap, 'right'],
+      ]) as [number, 'left' | 'right'][],
+    )('lands all three hits from gap %i with the attacker on the %s', (gap, side) => {
+      const { moves, minGap } = playChain(buttons, inOpenSpace(gap, side), fighterId);
+      expect(moves).toEqual([buttons[0], buttons[1], finisherId]);
+      expect(minGap).toBeGreaterThanOrEqual(2 * HALF_WIDTH);
+    });
+  });
+
+  it('lands against a cornered defender without overlap or leaving the arena', () => {
+    const cornered: Placement = { attackerX: HALF_WIDTH + MIN_GAP, defenderX: HALF_WIDTH };
+    const { state, moves, minGap } = playChain(['punch', 'punch', 'kick'], cornered);
+    expect(moves).toEqual(['punch', 'punch', 'bhashan_finisher_a']);
+    expect(minGap).toBeGreaterThanOrEqual(2 * HALF_WIDTH);
+    for (const fighter of state.fighters) {
+      expect(fighter.x).toBeGreaterThanOrEqual(HALF_WIDTH);
+      expect(fighter.x).toBeLessThanOrEqual(ARENA_RIGHT - HALF_WIDTH);
+    }
   });
 });

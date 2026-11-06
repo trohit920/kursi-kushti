@@ -5,7 +5,13 @@
  */
 
 import { clearChain, openChainWindow, resolveChainMove } from './combos';
-import { ARENA_WIDTH, CHAIN_LENGTH, FIGHTER_HALF_WIDTH, FIGHTER_HEIGHT } from './constants';
+import {
+  ARENA_WIDTH,
+  CHAIN_LENGTH,
+  CHAIN_LUNGE_KNOCKBACK,
+  FIGHTER_HALF_WIDTH,
+  FIGHTER_HEIGHT,
+} from './constants';
 import { getFighterDef } from './data/fighters';
 import { getMove } from './data/moves';
 import { gainSuper } from './meters';
@@ -71,6 +77,7 @@ function pressedButton(fighter: FighterState, input: InputFrame): AttackButton |
 /** Starts the attack a button becomes given the current chain, and adds it to the chain. */
 function beginAttack(fighter: FighterState, button: AttackButton): void {
   const moveId = resolveChainMove(getFighterDef(fighter.id), fighter.chain, button);
+  if (fighter.chain.length > 0) fighter.knockbackX = fighter.facing * CHAIN_LUNGE_KNOCKBACK;
   fighter.chain = [...fighter.chain, button];
   fighter.bufferedButton = null;
   fighter.attack = { moveId, frame: 0, hasHit: false, connected: false };

@@ -1,6 +1,7 @@
 /**
  * Combo chain rules as pure helpers: which move a button press becomes given the chain so far,
- * and how the chain grows, expires and clears. Fighter state is changed in place by the callers' copies.
+ * and how the chain is opened, counted down and cleared. They mutate the fighter they are given,
+ * which the step function has already copied.
  */
 
 import { CHAIN_LENGTH, CHAIN_WINDOW_TICKS } from './constants';

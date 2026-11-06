@@ -63,5 +63,11 @@ export const CHAIN_WINDOW_TICKS = 20;
 /** Hits in a full chain; the last one may be a finisher. */
 export const CHAIN_LENGTH = 3;
 
+/**
+ * Forward knockback an attacker gets when it starts the 2nd or 3rd hit of a chain (a lunge).
+ * 13 is the smallest value that lands every signature combo from every connecting gap.
+ */
+export const CHAIN_LUNGE_KNOCKBACK = 13;
+
 /** Damage taken is divided by this to get the super meter it fills. */
 export const SUPER_GAIN_DIVISOR_TAKEN = 2;
