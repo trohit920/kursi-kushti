@@ -7,15 +7,7 @@
 import * as THREE from 'three';
 import { addBulbs, place, type ToonMaker } from '../arenaProps';
 import { type CrowdLayout, seatAt } from '../crowd';
-import {
-  type ArenaRecipe,
-  addFightFloor,
-  boxOn,
-  createBannerTexture,
-  HALF,
-  type LiveProp,
-  postOn,
-} from './kit';
+import { type ArenaRecipe, boxOn, createBannerTexture, HALF, type LiveProp, postOn } from './kit';
 import { RAIN_CEILING, rainDropHeight } from './rainMath';
 
 const SKY_STOPS: ArenaRecipe['skyStops'] = [
@@ -35,14 +27,15 @@ const PUDDLE_Y = 0.016;
 const PUDDLE_SEGMENTS = 20;
 /** Puddles as x, z and radii, in scene units; they are flat, so they may sit on the floor. */
 const PUDDLES: ReadonlyArray<readonly [number, number, number, number]> = [
-  [-5.6, -0.7, 0.95, 0.34],
-  [3.4, 0.9, 1.25, 0.38],
-  [6.7, -1, 0.7, 0.24],
-  [-2.2, 1.25, 0.6, 0.2],
-  [-10.5, -2.6, 2, 0.5],
-  [10.8, 1.8, 2.3, 0.6],
-  [-12, 2.6, 2.4, 0.7],
-  [1.5, -2.7, 1.6, 0.34],
+  [-5.6, -0.7, 0.95, 0.5],
+  [3.4, 0.9, 1.25, 0.6],
+  [6.7, -2.4, 0.7, 0.4],
+  [-2.2, 3.1, 0.8, 0.45],
+  [-6.4, 3.4, 1, 0.5],
+  [5.6, 3.6, 1.2, 0.5],
+  [1.5, -3.5, 1.6, 0.5],
+  [-11.5, 5.5, 2, 0.9],
+  [12, 6, 2.3, 1],
 ];
 
 const STAGE_Z = -7;
@@ -106,14 +99,14 @@ const STALK_COLOR = 0x22282e;
 const STALK_DROP = 0.5;
 const UMBRELLA_COLORS: readonly number[] = [0x1e2733, 0x9c3540, 0xc8a02f, 0x2e7f86, 0x31507a];
 
-const RAIN_DROPS = 420;
+const RAIN_DROPS = 560;
 const RAIN_COLOR = 0xd2e8f4;
 const RAIN_OPACITY = 0.36;
 const RAIN_LENGTH = 0.5;
 const RAIN_SLANT = 0.08;
 const RAIN_SPREAD_X = 42;
-const RAIN_SPREAD_Z = 15;
-const RAIN_FRONT_Z = 5;
+const RAIN_SPREAD_Z = 22;
+const RAIN_FRONT_Z = 8;
 const POINTS_PER_DROP = 2;
 const COORDS_PER_POINT = 3;
 /** Irrational steps scatter the drops evenly with no random generator. */
@@ -319,14 +312,14 @@ export const MONSOON_STAGE: ArenaRecipe = {
   },
   crowd: CROWD,
   live: createRain,
+  floor: (toon) => ({
+    ground: toon(GROUND_COLOR),
+    mat: MAT_COLOR,
+    edgeBack: MAT_EDGE_COLOR,
+    edgeFront: MAT_EDGE_COLOR,
+  }),
+  onFloor: (group) => addPuddles(group),
   dress: (group, toon) => {
-    addFightFloor(group, toon, {
-      ground: toon(GROUND_COLOR),
-      mat: MAT_COLOR,
-      edgeBack: MAT_EDGE_COLOR,
-      edgeFront: MAT_EDGE_COLOR,
-    });
-    addPuddles(group);
     addStage(group, toon);
     addTarp(group, toon, TARP_MAIN);
     for (const spec of TARP_SIDES) addTarp(group, toon, spec);

@@ -17,6 +17,7 @@ import { AppFlow } from './app/flow';
 import type { AudioManager } from './audio/audioManager';
 import type { ArenaId } from './core/matchTypes';
 import type { GameEvent, MatchState } from './core/types';
+import type { SeenPoint } from './render/cameraFraming';
 import type { ShakeOffset } from './render/fx';
 import { webGlAvailable } from './render/webgl';
 import { DISCLAIMER } from './ui/copy';
@@ -38,6 +39,8 @@ declare global {
       eventLog(): GameEvent[];
       /** Current camera shake offset in scene units. */
       shake(): ShakeOffset | null;
+      /** Where each fighter's feet land on screen, from -1 to 1. */
+      feetOnScreen(): SeenPoint[];
       /** Replaces the match state, to set up a situation quickly. */
       setState(state: MatchState): void;
       /** The sound system, to trigger and measure sounds. */
@@ -81,6 +84,7 @@ function exposeDevHooks(flow: AppFlow): void {
     stageRenderer: () => flow.stageRenderer(),
     eventLog: () => flow.liveSession()?.eventLog ?? [],
     shake: () => flow.liveSession()?.matchView.shakeOffset() ?? null,
+    feetOnScreen: () => flow.liveSession()?.matchView.debugFeetOnScreen() ?? [],
     setState: (state) => flow.game.debugReplaceState(state),
     audio: () => flow.audio,
     startIn: (arena, fighterIds) => flow.debugStartIn(arena, fighterIds),

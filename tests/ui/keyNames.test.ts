@@ -31,14 +31,15 @@ describe('controlsRows', () => {
       'Super',
       'Parry',
     ]);
-    expect(rows[0]?.keys).toBe('A / D');
-    expect(rows[1]?.keys).toBe('W / Space');
+    expect(rows[0]?.keys).toBe('W / A / S / D');
+    expect(rows[1]?.keys).toBe('Space');
     expect(rows[6]?.keys).toBe('Left Shift');
   });
 
   it('reads the player 2 layout from its real bindings', () => {
     const rows = controlsRows(KEY_LAYOUTS[1]);
-    expect(rows[0]?.keys).toBe('Left arrow / Right arrow');
+    expect(rows[0]?.keys).toBe('Up arrow / Left arrow / Down arrow / Right arrow');
+    expect(rows[1]?.keys).toBe('Enter');
     expect(rows[2]?.keys).toBe(',');
     expect(rows[6]?.keys).toBe('Right Shift');
   });

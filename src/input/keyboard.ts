@@ -11,14 +11,18 @@ export type KeyLayout = Readonly<Record<keyof InputFrame, readonly string[]>>;
 
 const BUTTONS = Object.keys(NO_INPUT) as ReadonlyArray<keyof InputFrame>;
 
-/** Key layouts of player 1 and player 2. */
+/**
+ * Key layouts of player 1 and player 2. Directions are world axes: up walks away from the camera.
+ * Player 2 does not jump on Right Ctrl, the other key offered for it: with it held, player 1 pressing
+ * W is Ctrl+W, which closes the tab, and a page cannot stop that.
+ */
 export const KEY_LAYOUTS: readonly [KeyLayout, KeyLayout] = [
   {
     left: ['KeyA'],
     right: ['KeyD'],
-    up: [],
-    down: [],
-    jump: ['KeyW', 'Space'],
+    up: ['KeyW'],
+    down: ['KeyS'],
+    jump: ['Space'],
     punch: ['KeyJ'],
     kick: ['KeyK'],
     special: ['KeyL'],
@@ -28,9 +32,9 @@ export const KEY_LAYOUTS: readonly [KeyLayout, KeyLayout] = [
   {
     left: ['ArrowLeft'],
     right: ['ArrowRight'],
-    up: [],
-    down: [],
-    jump: ['ArrowUp'],
+    up: ['ArrowUp'],
+    down: ['ArrowDown'],
+    jump: ['Enter'],
     punch: ['Comma'],
     kick: ['Period'],
     special: ['Slash'],

@@ -33,7 +33,7 @@ export function createMatchSession(
   const visuals = [setup.defs[0].visual, setup.defs[1].visual] as const;
   let matchView: MatchView;
   try {
-    matchView = new MatchView(canvas, visuals, setup.arena);
+    matchView = new MatchView(canvas, visuals, setup.arena, setup.mode === 'ai');
   } catch (error) {
     canvas.remove();
     throw error;

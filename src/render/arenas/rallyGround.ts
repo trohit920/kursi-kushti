@@ -23,7 +23,7 @@ import {
 } from '../arenaProps';
 import { DEFAULT_CROWD } from '../crowd';
 import { addStageDressing } from '../stageDressing';
-import { type ArenaRecipe, addFightFloor, createBannerTexture, HALF } from './kit';
+import { type ArenaRecipe, createBannerTexture, HALF } from './kit';
 
 const SKY_STOPS: ArenaRecipe['skyStops'] = [
   [0, '#2a1650'],
@@ -146,13 +146,13 @@ export const RALLY_GROUND: ArenaRecipe = {
     keyPosition: [-5, 8, 9],
   },
   crowd: DEFAULT_CROWD,
+  floor: (toon) => ({
+    ground: toon(GROUND_COLOR),
+    mat: MAT_COLOR,
+    edgeBack: MAGENTA,
+    edgeFront: MARIGOLD,
+  }),
   dress: (group, toon) => {
-    addFightFloor(group, toon, {
-      ground: toon(GROUND_COLOR),
-      mat: MAT_COLOR,
-      edgeBack: MAGENTA,
-      edgeFront: MARIGOLD,
-    });
     addStage(group, toon);
     addPodium(group, toon);
     addBanner(group, toon);

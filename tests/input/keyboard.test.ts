@@ -11,7 +11,8 @@ import {
 const PLAYER_ONE_KEYS: ReadonlyArray<[string, keyof InputFrame]> = [
   ['KeyA', 'left'],
   ['KeyD', 'right'],
-  ['KeyW', 'jump'],
+  ['KeyW', 'up'],
+  ['KeyS', 'down'],
   ['Space', 'jump'],
   ['KeyJ', 'punch'],
   ['KeyK', 'kick'],
@@ -23,7 +24,9 @@ const PLAYER_ONE_KEYS: ReadonlyArray<[string, keyof InputFrame]> = [
 const PLAYER_TWO_KEYS: ReadonlyArray<[string, keyof InputFrame]> = [
   ['ArrowLeft', 'left'],
   ['ArrowRight', 'right'],
-  ['ArrowUp', 'jump'],
+  ['ArrowUp', 'up'],
+  ['ArrowDown', 'down'],
+  ['Enter', 'jump'],
   ['Comma', 'punch'],
   ['Period', 'kick'],
   ['Slash', 'special'],
@@ -54,6 +57,28 @@ describe('framesFromHeld', () => {
   it('reports several buttons held together', () => {
     const frame = framesFromHeld(new Set(['KeyD', 'KeyJ']), KEY_LAYOUTS[0]);
     expect(frame).toEqual({ ...NO_INPUT, right: true, punch: true });
+  });
+});
+
+describe('KEY_LAYOUTS', () => {
+  const codes = KEY_LAYOUTS.flatMap((layout) => Object.values(layout).flat());
+
+  it('never binds two actions, or two players, to one key', () => {
+    expect(new Set(codes).size).toBe(codes.length);
+  });
+
+  it('binds W to walking only, so it no longer jumps', () => {
+    const frame = framesFromHeld(new Set(['KeyW']), KEY_LAYOUTS[0]);
+    expect(frame).toEqual({ ...NO_INPUT, up: true });
+  });
+
+  it('binds no Ctrl, Alt or Meta key: Ctrl held with the other player on W closes the tab', () => {
+    for (const code of codes) expect(code).not.toMatch(/^(Control|Alt|Meta|OS)/);
+  });
+
+  it('reports a diagonal as two directions', () => {
+    const frame = framesFromHeld(new Set(['KeyW', 'KeyD']), KEY_LAYOUTS[0]);
+    expect(frame).toEqual({ ...NO_INPUT, up: true, right: true });
   });
 });
 

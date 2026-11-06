@@ -51,7 +51,7 @@ describe('fxPlanFor', () => {
 
   it('anchors events that carry no position to the defender', () => {
     expect(fxPlanFor({ type: 'guardBreak', defender: 1 })?.anchor).toEqual({ fighter: 1 });
-    expect(fxPlanFor(hit(40))?.anchor).toEqual({ world: { x: 800, y: 110 } });
+    expect(fxPlanFor(hit(40))?.anchor).toEqual({ world: { x: 800, y: 110, z: 450 } });
   });
 
   it('plans nothing for events without an effect', () => {

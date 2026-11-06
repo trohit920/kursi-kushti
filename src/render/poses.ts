@@ -11,7 +11,7 @@ import type { FighterState, MatchPhase, MoveDef } from '../core/types';
 export interface JointAngles {
   /** Whole-body tilt about the pelvis; positive leans forward, -PI/2 lies on the back. */
   bodyPitch: number;
-  /** Extra turn away from the camera, toward a pure side view. */
+  /** Extra turn toward where the fighter faces, on top of its turn to show its face. */
   bodyTurn: number;
   spineBend: number;
   torsoTwist: number;

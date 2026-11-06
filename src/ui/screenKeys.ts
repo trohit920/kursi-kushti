@@ -7,11 +7,13 @@
 import type { InputFrame } from '../core/types';
 import type { KeyboardInput, KeyLayout } from '../input/keyboard';
 
-/** Where a key sits: a D-pad diamond slot, a face-button diamond slot, or the shoulder pill. */
+/** Where a key sits: a D-pad diamond slot, a face-button diamond slot, jump, or the shoulder pill. */
 export type ScreenKeySlot =
   | 'dpadTop'
   | 'dpadLeft'
   | 'dpadRight'
+  | 'dpadBottom'
+  | 'jumpButton'
   | 'faceTop'
   | 'faceLeft'
   | 'faceRight'
@@ -33,14 +35,20 @@ export interface ScreenKeyDef {
   slot: ScreenKeySlot;
 }
 
-/** Actions with an on-screen key; walking in depth has none until the 3D controls arrive. */
-export type ScreenAction = Exclude<keyof InputFrame, 'up' | 'down'>;
+/** Actions with an on-screen key, which is all of them. */
+export type ScreenAction = keyof InputFrame;
 
-/** Slot per action: movement on the D-pad, attacks on the face diamond, parry on the shoulder. */
+/**
+ * Slot per action: walking on the D-pad under the left thumb; attacks on the face diamond and jump
+ * in its lower left corner under the right thumb, so a fighter can walk and jump together; parry on
+ * the shoulder.
+ */
 const SLOTS: Readonly<Record<ScreenAction, ScreenKeySlot>> = {
-  jump: 'dpadTop',
+  up: 'dpadTop',
   left: 'dpadLeft',
   right: 'dpadRight',
+  down: 'dpadBottom',
+  jump: 'jumpButton',
   super: 'faceTop',
   punch: 'faceLeft',
   special: 'faceRight',
@@ -48,15 +56,23 @@ const SLOTS: Readonly<Record<ScreenAction, ScreenKeySlot>> = {
   parry: 'shoulder',
 };
 /** Slots that belong to the left D-pad cluster. */
-const DPAD_SLOTS: ReadonlySet<ScreenKeySlot> = new Set(['dpadTop', 'dpadLeft', 'dpadRight']);
-/** Slots that form the right-hand face-button diamond. */
+const DPAD_SLOTS: ReadonlySet<ScreenKeySlot> = new Set([
+  'dpadTop',
+  'dpadLeft',
+  'dpadRight',
+  'dpadBottom',
+]);
+/** Slots of the right-hand cluster: the face-button diamond and the jump key in its corner. */
 const FACE_SLOTS: ReadonlySet<ScreenKeySlot> = new Set([
+  'jumpButton',
   'faceTop',
   'faceLeft',
   'faceRight',
   'faceBottom',
 ]);
 const CAPTIONS: Readonly<Record<ScreenAction, string>> = {
+  up: 'Up',
+  down: 'Down',
   left: 'Left',
   right: 'Right',
   jump: 'Jump',

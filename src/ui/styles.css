@@ -209,10 +209,10 @@ body.no-webgl footer {
 .controls-hint {
   position: absolute;
   right: 0;
-  bottom: calc(var(--screen-key-size) + 34px);
+  bottom: 14px;
   left: 0;
   margin: 0;
-  font-size: 17px;
+  font-size: clamp(11px, 1.35vw, 17px);
   font-weight: 700;
   text-align: center;
   text-shadow: 1px 2px 0 var(--ink);
@@ -258,7 +258,7 @@ body.no-webgl footer {
 }
 
 .screen-keys-cluster.dpad {
-  grid-template-rows: repeat(2, var(--screen-key-size));
+  grid-template-rows: repeat(3, var(--screen-key-size));
 }
 
 .screen-keys-cluster.face {
@@ -307,6 +307,15 @@ body.no-webgl footer {
 
 .screen-key[data-slot="dpadRight"] {
   grid-area: 2 / 3;
+}
+
+.screen-key[data-slot="dpadBottom"] {
+  grid-area: 3 / 2;
+}
+
+.screen-key[data-slot="jumpButton"] {
+  grid-area: 3 / 1;
+  background: #ffe39a;
 }
 
 .screen-key[data-slot^="face"] {

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { place, SPHERE_SEGMENTS, type ToonMaker } from '../arenaProps';
 import type { CrowdLayout } from '../crowd';
-import { type ArenaRecipe, addFightFloor, boxOn, flatAt, HALF, postOn } from './kit';
+import { type ArenaRecipe, boxOn, flatAt, HALF, postOn } from './kit';
 
 const SKY_STOPS: ArenaRecipe['skyStops'] = [
   [0, '#2b1a10'],
@@ -19,7 +19,7 @@ const MAT_COLOR = 0x28385f;
 const MAT_EDGE_COLOR = 0xe0b040;
 
 const WALL_Z = -10.2;
-const WALL_WIDTH = 72;
+const WALL_WIDTH = 130;
 const WALL_HEIGHT = 16;
 const WALL_COLOR = 0x5d3c20;
 const WALL_THICKNESS = 0.2;
@@ -31,7 +31,7 @@ const PANEL_FORWARD = 0.2;
 const RIB_COLOR = 0x44291a;
 const RIB_SIZE: readonly [number, number, number] = [0.3, 16, 0.2];
 const RIB_STEP = 1.9;
-const RIB_COUNT = 34;
+const RIB_COUNT = 68;
 const RAIL_HEIGHTS: readonly number[] = [1.6, 6.4];
 const RAIL_COLOR = 0xb78a4a;
 
@@ -39,7 +39,7 @@ const LIGHT_PANEL_COLOR = 0xffe4ac;
 const LIGHT_PANEL_SIZE: readonly [number, number, number] = [2.6, 1.3, 0.1];
 const LIGHT_PANEL_Y = 7.1;
 const LIGHT_PANEL_STEP = 3.8;
-const LIGHT_PANEL_COUNT = 11;
+const LIGHT_PANEL_COUNT = 21;
 
 const LAMP_COLOR = 0xfff0c8;
 const LAMP_RADIUS = 0.34;
@@ -109,11 +109,11 @@ const DAIS_DESK_FORWARD = 0.6;
 
 const PAPER_COLOR = 0xf4efe0;
 const PAPER_SIZE: readonly [number, number] = [0.36, 0.26];
-const PAPER_COUNT = 46;
+const PAPER_COUNT = 22;
 const PAPER_Y = 0.02;
-const PAPER_BOUND_X = 15;
-const PAPER_FRONT_Z = 2.8;
-const PAPER_DEPTH = 6.2;
+const PAPER_BOUND_X = 8;
+const PAPER_FRONT_Z = 4.3;
+const PAPER_DEPTH = 8.6;
 /** Prime steps scatter the papers with no random generator. */
 const PAPER_PRIME_X = 37;
 const PAPER_PRIME_Z = 23;
@@ -243,14 +243,14 @@ export const ASSEMBLY_HALL: ArenaRecipe = {
     keyPosition: [-3, 9, 9],
   },
   crowd: CROWD,
+  floor: (toon) => ({
+    ground: toon(FLOOR_COLOR),
+    mat: MAT_COLOR,
+    edgeBack: MAT_EDGE_COLOR,
+    edgeFront: MAT_EDGE_COLOR,
+  }),
+  onFloor: addPapers,
   dress: (group, toon) => {
-    addFightFloor(group, toon, {
-      ground: toon(FLOOR_COLOR),
-      mat: MAT_COLOR,
-      edgeBack: MAT_EDGE_COLOR,
-      edgeFront: MAT_EDGE_COLOR,
-    });
-    addPapers(group, toon);
     addWall(group, toon);
     addLamps(group, toon);
     addBenches(group, toon);

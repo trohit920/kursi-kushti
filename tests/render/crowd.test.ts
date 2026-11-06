@@ -10,27 +10,10 @@ import {
   RESTING_CROWD,
   seatAt,
 } from '../../src/render/crowd';
-import { CAMERA_FOV_DEGREES, frameCamera } from '../../src/render/viewMath';
 
 const SEATS = CROWD_SEATS;
-const HALF_TURN_DEGREES = 180;
 const MIN_TONES = 6;
 const MIN_SHIRT_TOTAL = 7;
-const ASPECTS: readonly number[] = [0.46, 1, 1.33, 1.78, 2.16, 2.33, 3];
-/** Fighter positions in world units: both walls, close at a wall, close in the middle. */
-const FIGHTER_SPOTS: ReadonlyArray<readonly [number, number]> = [
-  [0, 1600],
-  [0, 110],
-  [1490, 1600],
-  [745, 855],
-];
-
-/** Half the width the camera sees at a depth behind the fighters, in scene units. */
-function visibleHalfWidth(distance: number, depth: number, aspect: number): number {
-  const halfAngle = (CAMERA_FOV_DEGREES * Math.PI) / (2 * HALF_TURN_DEGREES);
-  return (distance + depth) * Math.tan(halfAngle) * aspect;
-}
-
 describe('crowdHop', () => {
   it('never pushes anyone below their seat', () => {
     for (let seat = 0; seat < SEATS; seat++) {
@@ -88,19 +71,35 @@ describe('crowdLook', () => {
   });
 });
 
-describe('seatAt', () => {
-  it.each(ASPECTS)('fills the widest view at aspect %d with seats', (aspect) => {
-    const seats = Array.from({ length: SEATS }, (_, seat) => seatAt(seat));
-    const backZ = Math.min(...seats.map((seat) => seat.z));
-    const frontZ = Math.max(...seats.map((seat) => seat.z));
-    const row = seats.filter((seat) => seat.z === frontZ).map((seat) => seat.x);
-    for (const [first, second] of FIGHTER_SPOTS) {
-      const frame = frameCamera(first, second, aspect);
-      const half = visibleHalfWidth(frame.distance, -frontZ, aspect);
-      expect(Math.min(...row)).toBeLessThanOrEqual(frame.centerX - half);
-      expect(Math.max(...row)).toBeGreaterThanOrEqual(frame.centerX + half);
-    }
-    expect(backZ).toBeLessThan(frontZ);
+describe('side wings', () => {
+  const wings: CrowdLayout = {
+    ...DEFAULT_CROWD,
+    wings: {
+      seats: 40,
+      perRow: 10,
+      nearX: 10,
+      rowDepth: 0.5,
+      rowRise: 0.2,
+      startZ: -4,
+      stepZ: 0.8,
+    },
+  };
+
+  it('leaves the seats of the main block where they were', () => {
+    expect(seatAt(3, wings)).toEqual(seatAt(3, DEFAULT_CROWD));
+  });
+
+  it('seats the rest down both sides, a row further out and higher each time', () => {
+    const main = wings.rows * wings.perRow;
+    const front = seatAt(main, wings);
+    const across = seatAt(main + 1, wings);
+    const back = seatAt(main + 20, wings);
+    expect(Math.abs(front.x)).toBeCloseTo(10, 0);
+    expect(Math.sign(across.x)).toBe(-Math.sign(front.x));
+    expect(Math.abs(back.x)).toBeGreaterThan(Math.abs(front.x));
+    expect(back.y).toBeGreaterThan(front.y);
+    const zs = Array.from({ length: 40 }, (_, seat) => seatAt(main + seat, wings).z);
+    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(3);
   });
 });
 

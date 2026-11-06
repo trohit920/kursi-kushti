@@ -7,15 +7,7 @@
 import * as THREE from 'three';
 import { place, type ToonMaker } from '../arenaProps';
 import { type CrowdLayout, seatAt } from '../crowd';
-import {
-  type ArenaRecipe,
-  addFightFloor,
-  boxOn,
-  createBannerTexture,
-  flatAt,
-  HALF,
-  postOn,
-} from './kit';
+import { type ArenaRecipe, boxOn, createBannerTexture, flatAt, HALF, postOn } from './kit';
 
 const SKY_STOPS: ArenaRecipe['skyStops'] = [
   [0, '#2a86d1'],
@@ -240,13 +232,13 @@ export const PACKED_RALLY: ArenaRecipe = {
     keyPosition: [4, 10, 8],
   },
   crowd: CROWD,
+  floor: (toon) => ({
+    ground: toon(GROUND_COLOR),
+    mat: MAT_COLOR,
+    edgeBack: MAT_EDGE_BACK,
+    edgeFront: MAT_EDGE_FRONT,
+  }),
   dress: (group, toon) => {
-    addFightFloor(group, toon, {
-      ground: toon(GROUND_COLOR),
-      mat: MAT_COLOR,
-      edgeBack: MAT_EDGE_BACK,
-      edgeFront: MAT_EDGE_FRONT,
-    });
     flatAt(
       group,
       toon(FOOT_PATH_COLOR),

@@ -7,7 +7,16 @@
 import * as THREE from 'three';
 import { paintedTexture, place, type ToonMaker } from '../arenaProps';
 import type { CrowdLayout } from '../crowd';
-import { type ArenaRecipe, addBeam, addFightFloor, boxOn, HALF, postOn, tiledTexture } from './kit';
+import {
+  type ArenaRecipe,
+  addBeam,
+  boxOn,
+  GROUND_DEPTH,
+  GROUND_WIDTH,
+  HALF,
+  postOn,
+  tiledTexture,
+} from './kit';
 
 const SKY_STOPS: ArenaRecipe['skyStops'] = [
   [0, '#060914'],
@@ -15,8 +24,7 @@ const SKY_STOPS: ArenaRecipe['skyStops'] = [
 ];
 
 const GRID_SIZE = 64;
-const GRID_REPEAT_X = 45;
-const GRID_REPEAT_Y = 25;
+const GRID_PER_UNIT = 0.5;
 const GRID_FLOOR = '#141c40';
 const GRID_LINE = '#2f4fa0';
 const GRID_LINE_WIDTH = 2;
@@ -25,7 +33,7 @@ const EDGE_CYAN = 0x38e0f0;
 const EDGE_PINK = 0xf048a8;
 
 const WALL_Z = -10.5;
-const WALL_SIZE: readonly [number, number, number] = [78, 18, 0.2];
+const WALL_SIZE: readonly [number, number, number] = [130, 18, 0.2];
 const WALL_COLOR = 0x0a1024;
 
 /** Screens as x, base y, width and height, in scene units. */
@@ -276,14 +284,21 @@ export const DEBATE_STUDIO: ArenaRecipe = {
     keyPosition: [2, 9, 10],
   },
   crowd: CROWD,
+  floor: (toon) => ({
+    ground: toon(
+      NO_TINT,
+      tiledTexture(
+        GRID_SIZE,
+        GROUND_WIDTH * GRID_PER_UNIT,
+        GROUND_DEPTH * GRID_PER_UNIT,
+        paintGrid,
+      ),
+    ),
+    mat: MAT_COLOR,
+    edgeBack: EDGE_CYAN,
+    edgeFront: EDGE_PINK,
+  }),
   dress: (group, toon) => {
-    const grid = tiledTexture(GRID_SIZE, GRID_REPEAT_X, GRID_REPEAT_Y, paintGrid);
-    addFightFloor(group, toon, {
-      ground: toon(NO_TINT, grid),
-      mat: MAT_COLOR,
-      edgeBack: EDGE_CYAN,
-      edgeFront: EDGE_PINK,
-    });
     addScreens(group, toon);
     addDesk(group, toon, -1, EDGE_CYAN);
     addDesk(group, toon, 1, EDGE_PINK);

@@ -17,48 +17,65 @@ import {
   motionFrame,
 } from './animations';
 import { type Arena, createArena } from './arena';
+import {
+  CAMERA_RATE,
+  CAMERA_REDUCED_RATE,
+  type CameraPose,
+  cameraPitch,
+  cameraPosition,
+  FrameSubjects,
+  followPose,
+  frameCamera,
+  holdInFrame,
+  projectPoint,
+  type SafeFrame,
+  type SeenPoint,
+  safeFrameFor,
+} from './cameraFraming';
 import { Fx, type ShakeOffset } from './fx';
 import { fighterAtRest } from './poses';
 import { createRig, type FighterRig } from './rig';
 import { TelegraphView } from './telegraphView';
 import { disposeTree } from './toon';
 import {
+  bodyYaw,
   CAMERA_FOV_DEGREES,
-  type CameraFrame,
-  frameCamera,
+  headingOf,
   interpolatePosition,
   lerp,
+  lerpAngle,
   smoothingFactor,
   worldToSceneX,
   worldToSceneY,
+  worldToSceneZ,
 } from './viewMath';
 import { createWebGlRenderer, MAX_PIXEL_RATIO, releaseWebGlRenderer } from './webgl';
 
-const CAMERA_NEAR = 0.1;
-const CAMERA_FAR = 120;
-/** Height of the camera above where it looks, in scene units, which gives the slight tilt. */
-const CAMERA_TILT_HEIGHT = 0.9;
-/** Share of the gap the camera closes per tick. */
-const CAMERA_RATE = 0.09;
+const CAMERA_NEAR = 1;
+const CAMERA_FAR = 320;
+/** Three.js applies the camera's turn in this order: yaw first, then pitch. */
+const CAMERA_TURN_ORDER = 'YXZ';
 /** Share of the gap a pose closes per tick; keyed tracks already ease, so this only softens joins. */
 const POSE_RATE = 0.7;
-/** Share of the gap the facing turn closes per tick. */
+/** Share of the gap the turn toward a facing closes per tick. */
 const FACING_RATE = 0.3;
-/** Yaw of a fighter away from facing the camera, in radians: a three-quarter view. */
-const BASE_YAW = 0.95;
 const FLASH_TICKS = 9;
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const FLASH_STRENGTH = 0.42;
 
-const SHADOW_RADIUS = 0.85;
-const SHADOW_Y = 0.02;
+const SHADOW_RADIUS = 0.8;
+/** Above the zones, which lie lower on the floor. */
+const SHADOW_Y = 0.07;
 const SHADOW_SEGMENTS = 24;
-const SHADOW_OPACITY = 0.5;
+const SHADOW_OPACITY = 0.72;
 const SHADOW_TEXTURE_SIZE = 128;
-const SHADOW_DEPTH_SCALE = 0.6;
 /** Height above the ground at which the shadow reaches its smallest, in scene units. */
-const SHADOW_FADE_HEIGHT = 3;
-const SHADOW_MIN_SCALE = 0.45;
+const SHADOW_FADE_HEIGHT = 2.2;
+const SHADOW_MIN_SCALE = 0.6;
+/** A jumping fighter's shadow keeps most of its strength, so the landing spot is clear. */
+const SHADOW_MIN_OPACITY_SHARE = 0.72;
+/** Draw order after the zones, so a shadow always shows on top of a warning. */
+const SHADOW_RENDER_ORDER = 5;
 const SHADOW_COLOR_STOPS: ReadonlyArray<[number, string]> = [
   [0, 'rgba(23,18,31,1)'],
   [0.55, 'rgba(23,18,31,0.75)'],
@@ -104,9 +121,11 @@ interface FighterSlot {
   frame: AnimationFrame | null;
   /** Ticks since a hit last landed, a KO began and a win began; null when none is running. */
   ages: AnimationContext;
-  /** Interpolated x of the fighter, in world units. */
+  /** Interpolated x and z of the fighter, in world units. */
   worldX: number;
-  facing: number;
+  worldZ: number;
+  /** Smoothed direction the fighter faces, as a yaw in radians. */
+  heading: number;
   flashTicksLeft: number;
 }
 
@@ -141,6 +160,7 @@ function createSlot(scene: THREE.Scene, visual: FighterVisual): FighterSlot {
   );
   shadow.rotation.x = -Math.PI * HALF;
   shadow.position.y = SHADOW_Y;
+  shadow.renderOrder = SHADOW_RENDER_ORDER;
   scene.add(rig.root, shadow);
   return {
     rig,
@@ -149,7 +169,8 @@ function createSlot(scene: THREE.Scene, visual: FighterVisual): FighterSlot {
     frame: null,
     ages: { impactAge: null, koAge: null, winAge: null },
     worldX: 0,
-    facing: 0,
+    worldZ: 0,
+    heading: 0,
     flashTicksLeft: 0,
   };
 }
@@ -165,7 +186,10 @@ export class MatchView {
   private previous: MatchState | null = null;
   private current: MatchState | null = null;
   private renderTime = 0;
-  private frame: CameraFrame | null = null;
+  private pose: CameraPose | null = null;
+  private readonly subjects = new FrameSubjects();
+  private readonly hasScreenKeys: boolean;
+  private safe: SafeFrame = safeFrameFor(1, 1, false);
   private readonly fx: Fx;
   private readonly telegraphs: TelegraphView;
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
@@ -174,17 +198,21 @@ export class MatchView {
     canvas: HTMLCanvasElement,
     visuals: readonly [FighterVisual, FighterVisual],
     arenaId: ArenaId,
+    hasScreenKeys: boolean,
   ) {
+    this.hasScreenKeys = hasScreenKeys;
     this.renderer = createWebGlRenderer({ canvas, antialias: true });
+    this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, 1, CAMERA_NEAR, CAMERA_FAR);
+    this.camera.rotation.order = CAMERA_TURN_ORDER;
     this.arena = createArena(arenaId);
     this.scene.background = this.arena.background;
     this.scene.add(this.arena.group);
     this.slots = [createSlot(this.scene, visuals[0]), createSlot(this.scene, visuals[1])];
     const reduceMotion = (): boolean => this.reducedMotion.matches;
     this.fx = new Fx(this.scene, {
-      fighterPoint: (side) => ({ x: this.slots[side].worldX, y: 0 }),
+      fighterPoint: (side) => ({ x: this.slots[side].worldX, z: this.slots[side].worldZ }),
       flash: (side) => {
         this.slots[side].flashTicksLeft = FLASH_TICKS;
       },
@@ -210,15 +238,30 @@ export class MatchView {
     const previous = this.previous ?? state;
     for (const side of FIGHTER_SIDES) this.syncFighter(side, previous, state, alpha, elapsedTicks);
     this.telegraphs.sync(state.telegraphs, state.tick + alpha);
-    this.fx.update(Math.max(0, elapsedTicks));
     this.arena.update(Math.max(0, elapsedTicks), this.reducedMotion.matches);
-    this.syncCamera(elapsedTicks);
+    this.syncCamera(state, elapsedTicks);
+    this.fx.update(Math.max(0, elapsedTicks), this.camera.quaternion);
     this.renderer.render(this.scene, this.camera);
   }
 
   /** Current camera shake offset in scene units, zero under reduced motion. */
   shakeOffset(): ShakeOffset {
     return this.fx.shakeOffset();
+  }
+
+  /** Where each fighter's feet land on screen, from -1 to 1, for browser checks. */
+  debugFeetOnScreen(): SeenPoint[] {
+    const pose = this.pose;
+    if (pose === null) return [];
+    return this.slots.map((slot) =>
+      projectPoint(
+        pose,
+        worldToSceneX(slot.worldX),
+        0,
+        worldToSceneZ(slot.worldZ),
+        this.camera.aspect,
+      ),
+    );
   }
 
   /** Releases all GPU resources and listeners. */
@@ -241,7 +284,7 @@ export class MatchView {
       this.previous = state;
       this.current = state;
       this.renderTime = state.tick + alpha;
-      this.frame = null;
+      this.pose = null;
       for (const slot of this.slots) {
         slot.frame = null;
         slot.ages = { impactAge: null, koAge: null, winAge: null };
@@ -288,14 +331,21 @@ export class MatchView {
     slot.frame = frame;
     slot.rig.applyFrame(frame, state.tick + alpha);
 
-    slot.facing = isFirstFrame
-      ? after.facing
-      : lerp(slot.facing, after.facing, smoothingFactor(FACING_RATE, elapsedTicks));
+    const heading = lerpAngle(
+      headingOf(before.facingX, before.facingZ),
+      headingOf(after.facingX, after.facingZ),
+      alpha,
+    );
+    slot.heading = isFirstFrame
+      ? heading
+      : lerpAngle(slot.heading, heading, smoothingFactor(FACING_RATE, elapsedTicks));
     slot.worldX = position.x;
+    slot.worldZ = position.z;
     const sceneX = worldToSceneX(position.x);
     const sceneY = worldToSceneY(position.y);
-    slot.rig.root.position.set(sceneX, sceneY, 0);
-    slot.rig.root.rotation.y = slot.facing * (BASE_YAW + frame.pose.bodyTurn);
+    const sceneZ = worldToSceneZ(position.z);
+    slot.rig.root.position.set(sceneX, sceneY, sceneZ);
+    slot.rig.root.rotation.y = bodyYaw(slot.heading, frame.pose.bodyTurn);
 
     slot.flashTicksLeft = Math.max(0, slot.flashTicksLeft - elapsedTicks);
     slot.rig.setFlash((slot.flashTicksLeft / FLASH_TICKS) * FLASH_STRENGTH);
@@ -305,8 +355,9 @@ export class MatchView {
     const lift = Math.min(1, sceneY / SHADOW_FADE_HEIGHT);
     const scale = lerp(1, SHADOW_MIN_SCALE, lift);
     slot.shadow.position.x = sceneX;
-    slot.shadow.scale.set(scale, scale * SHADOW_DEPTH_SCALE, 1);
-    slot.shadowMaterial.opacity = SHADOW_OPACITY * scale;
+    slot.shadow.position.z = sceneZ;
+    slot.shadow.scale.set(scale, scale, 1);
+    slot.shadowMaterial.opacity = SHADOW_OPACITY * lerp(1, SHADOW_MIN_OPACITY_SHARE, lift);
   }
 
   /** Starts the clocks an event sets off. */
@@ -339,27 +390,28 @@ export class MatchView {
     return motionContext(showing, this.reducedMotion.matches);
   }
 
-  /** Eases the camera toward the framing of both fighters. */
-  private syncCamera(elapsedTicks: number): void {
-    const [first, second] = this.slots;
-    const target = frameCamera(first.worldX, second.worldX, this.camera.aspect);
-    const amount = smoothingFactor(CAMERA_RATE, elapsedTicks);
-    const frame: CameraFrame =
-      this.frame === null
-        ? target
-        : {
-            centerX: lerp(this.frame.centerX, target.centerX, amount),
-            distance: lerp(this.frame.distance, target.distance, amount),
-            lookY: lerp(this.frame.lookY, target.lookY, amount),
-          };
-    this.frame = frame;
+  /** Eases the camera toward the framing of the fighters and live zones, then holds them in it. */
+  private syncCamera(state: MatchState, elapsedTicks: number): void {
+    const { subjects } = this;
+    subjects.clear();
+    for (const slot of this.slots) {
+      subjects.addFighter(worldToSceneX(slot.worldX), worldToSceneZ(slot.worldZ));
+    }
+    for (const telegraph of state.telegraphs) subjects.addZone(telegraph);
+    const { aspect } = this.camera;
+    const target = frameCamera(subjects, aspect, this.safe);
+    if (this.pose === null) {
+      this.pose = target;
+    } else {
+      const rate = this.reducedMotion.matches ? CAMERA_REDUCED_RATE : CAMERA_RATE;
+      followPose(this.pose, target, smoothingFactor(rate, elapsedTicks));
+      holdInFrame(this.pose, subjects, aspect, this.safe);
+    }
+    const position = cameraPosition(this.pose);
     const shake = this.fx.shakeOffset();
-    this.camera.position.set(
-      frame.centerX + shake.x,
-      frame.lookY + CAMERA_TILT_HEIGHT + shake.y,
-      frame.distance,
-    );
-    this.camera.lookAt(frame.centerX, frame.lookY, 0);
+    this.camera.position.set(position.x + shake.x, position.y + shake.y, position.z);
+    this.camera.rotation.set(cameraPitch(), this.pose.yaw, 0);
+    this.camera.updateMatrixWorld();
   }
 
   /** Matches renderer and camera to the window size; redraws, as resizing blanks a paused canvas. */
@@ -369,6 +421,7 @@ export class MatchView {
     this.renderer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.safe = safeFrameFor(width, height, this.hasScreenKeys);
     if (this.current !== null) this.renderer.render(this.scene, this.camera);
   }
 }

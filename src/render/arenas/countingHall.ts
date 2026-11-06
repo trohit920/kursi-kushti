@@ -7,7 +7,15 @@
 import * as THREE from 'three';
 import { paintedTexture, place, type ToonMaker } from '../arenaProps';
 import type { CrowdLayout } from '../crowd';
-import { type ArenaRecipe, addFightFloor, boxOn, HALF, postOn, tiledTexture } from './kit';
+import {
+  type ArenaRecipe,
+  boxOn,
+  GROUND_DEPTH,
+  GROUND_WIDTH,
+  HALF,
+  postOn,
+  tiledTexture,
+} from './kit';
 
 const SKY_STOPS: ArenaRecipe['skyStops'] = [
   [0, '#232d35'],
@@ -17,15 +25,14 @@ const SKY_STOPS: ArenaRecipe['skyStops'] = [
 const TILE_LIGHT = '#aebbbd';
 const TILE_DARK = '#94a3a7';
 const TILE_TEXTURE_SIZE = 64;
-const TILE_REPEAT_X = 60;
-const TILE_REPEAT_Y = 34;
+const TILES_PER_UNIT = 0.67;
 /** Leaves the painted tile's colours untinted. */
 const NO_TINT = 0xffffff;
 const MAT_COLOR = 0x35485a;
 const TAPE_COLOR = 0xe6c13d;
 
 const WALL_Z = -10;
-const WALL_WIDTH = 70;
+const WALL_WIDTH = 130;
 const WALL_HEIGHT = 16;
 const WALL_COLOR = 0x71899a;
 const WALL_THICKNESS = 0.2;
@@ -81,7 +88,7 @@ const BOX_EVERY_TABLE = [-0.8, 0.8];
 const RAIL_Z = -3.5;
 const RAIL_HEIGHT = 1.05;
 const RAIL_POST_STEP = 2.4;
-const RAIL_POSTS = 22;
+const RAIL_POSTS = 30;
 const RAIL_COLOR = 0x2c3841;
 const RAIL_RADIUS = 0.035;
 const RAIL_TOP_THICKNESS = 0.05;
@@ -323,14 +330,21 @@ export const COUNTING_HALL: ArenaRecipe = {
     keyPosition: [-2, 10, 8],
   },
   crowd: CROWD,
+  floor: (toon) => ({
+    ground: toon(
+      NO_TINT,
+      tiledTexture(
+        TILE_TEXTURE_SIZE,
+        GROUND_WIDTH * TILES_PER_UNIT,
+        GROUND_DEPTH * TILES_PER_UNIT,
+        paintTile,
+      ),
+    ),
+    mat: MAT_COLOR,
+    edgeBack: TAPE_COLOR,
+    edgeFront: TAPE_COLOR,
+  }),
   dress: (group, toon) => {
-    const tile = tiledTexture(TILE_TEXTURE_SIZE, TILE_REPEAT_X, TILE_REPEAT_Y, paintTile);
-    addFightFloor(group, toon, {
-      ground: toon(NO_TINT, tile),
-      mat: MAT_COLOR,
-      edgeBack: TAPE_COLOR,
-      edgeFront: TAPE_COLOR,
-    });
     addWall(group, toon);
     addTubes(group, toon);
     for (const row of TABLE_ROWS) {

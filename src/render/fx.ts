@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { GameEvent } from '../core/types';
 import { type FxAnchor, type FxPlan, fxPlanFor } from './fxPlan';
-import { worldToSceneX, worldToSceneY } from './viewMath';
+import { worldToSceneX, worldToSceneY, worldToSceneZ } from './viewMath';
 
 const PARTICLE_POOL = 96;
 const RING_POOL = 8;
@@ -20,7 +20,8 @@ const SPARK_SPEED_VARIATION = 0.6;
 const SPARK_GRAVITY = 0.006;
 const SPEED_STEPS = 5;
 const GOLDEN_ANGLE = 2.399963;
-const FX_Z = 0.8;
+/** Effects draw over everything else, whatever stands in front of them. */
+const FX_RENDER_ORDER = 10;
 const RING_LIFE_TICKS = 24;
 const RING_INNER = 0.86;
 const RING_SEGMENTS = 40;
@@ -53,7 +54,7 @@ interface Ring {
 /** What Fx needs from the rest of the view. */
 export interface FxHooks {
   /** Where a fighter currently stands, in world units. */
-  fighterPoint(side: 0 | 1): { x: number; y: number };
+  fighterPoint(side: 0 | 1): { x: number; z: number };
   /** Lights a fighter's body for a moment. */
   flash(side: 0 | 1): void;
   /** True when the player prefers reduced motion: no shake and no body flashes. */
@@ -72,6 +73,8 @@ export class Fx {
   private readonly sparks: Spark[] = [];
   private readonly sparkMesh: THREE.InstancedMesh;
   private readonly sparkTransform = new THREE.Object3D();
+  private readonly sparkTurn = new THREE.Quaternion();
+  private readonly viewAxis = new THREE.Vector3(0, 0, 1);
   private readonly tint = new THREE.Color();
   private readonly rings: Ring[] = [];
   private readonly sparkGeometry = new THREE.PlaneGeometry(SPARK_LENGTH, SPARK_THICKNESS);
@@ -86,10 +89,11 @@ export class Fx {
     this.hooks = hooks;
     this.sparkMesh = new THREE.InstancedMesh(
       this.sparkGeometry,
-      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false }),
       PARTICLE_POOL,
     );
     this.sparkMesh.frustumCulled = false;
+    this.sparkMesh.renderOrder = FX_RENDER_ORDER;
     this.sparkMesh.visible = false;
     this.group.add(this.sparkMesh);
     for (let i = 0; i < PARTICLE_POOL; i++) {
@@ -114,16 +118,19 @@ export class Fx {
     }
   }
 
-  /** Advances sparks, rings and shake by the ticks elapsed since the last frame. */
-  update(elapsedTicks: number): void {
+  /** Advances sparks, rings and shake by the ticks since the last frame; all face the viewer. */
+  update(elapsedTicks: number, view: THREE.Quaternion): void {
     this.clockTicks += elapsedTicks;
     this.shakeTicksLeft = Math.max(0, this.shakeTicksLeft - elapsedTicks);
     this.sparks.forEach((spark, index) => {
-      this.advanceSpark(spark, index, elapsedTicks);
+      this.advanceSpark(spark, index, elapsedTicks, view);
     });
     this.sparkMesh.instanceMatrix.needsUpdate = true;
     this.sparkMesh.visible = this.sparks.some((spark) => spark.ticksLeft > 0);
-    for (const ring of this.rings) this.advanceRing(ring, elapsedTicks);
+    for (const ring of this.rings) {
+      this.advanceRing(ring, elapsedTicks);
+      ring.mesh.quaternion.copy(view);
+    }
   }
 
   /** Current camera shake offset; zero when idle or when reduced motion is on. */
@@ -176,10 +183,11 @@ export class Fx {
   /** Scene position of an anchor. */
   private pointOf(anchor: FxAnchor): THREE.Vector3 {
     if ('fighter' in anchor) {
-      const { x } = this.hooks.fighterPoint(anchor.fighter);
-      return new THREE.Vector3(worldToSceneX(x), worldToSceneY(FIGHTER_CHEST_Y), FX_Z);
+      const { x, z } = this.hooks.fighterPoint(anchor.fighter);
+      return new THREE.Vector3(worldToSceneX(x), worldToSceneY(FIGHTER_CHEST_Y), worldToSceneZ(z));
     }
-    return new THREE.Vector3(worldToSceneX(anchor.world.x), worldToSceneY(anchor.world.y), FX_Z);
+    const { x, y, z } = anchor.world;
+    return new THREE.Vector3(worldToSceneX(x), worldToSceneY(y), worldToSceneZ(z));
   }
 
   /** Builds one hidden ring. */
@@ -187,10 +195,12 @@ export class Fx {
     const material = new THREE.MeshBasicMaterial({
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       side: THREE.DoubleSide,
     });
     const mesh = new THREE.Mesh(this.ringGeometry, material);
     mesh.visible = false;
+    mesh.renderOrder = FX_RENDER_ORDER;
     this.group.add(mesh);
     return { mesh, material, size: 1, ticksLeft: 0 };
   }
@@ -226,7 +236,12 @@ export class Fx {
   }
 
   /** Moves, shrinks and retires one spark. */
-  private advanceSpark(spark: Spark, index: number, elapsedTicks: number): void {
+  private advanceSpark(
+    spark: Spark,
+    index: number,
+    elapsedTicks: number,
+    view: THREE.Quaternion,
+  ): void {
     const transform = this.sparkTransform;
     if (spark.ticksLeft > 0) {
       spark.ticksLeft = Math.max(0, spark.ticksLeft - elapsedTicks);
@@ -235,7 +250,8 @@ export class Fx {
       spark.position.y += spark.velocityY * elapsedTicks;
     }
     transform.position.copy(spark.position);
-    transform.rotation.z = spark.angle;
+    this.sparkTurn.setFromAxisAngle(this.viewAxis, spark.angle);
+    transform.quaternion.copy(view).multiply(this.sparkTurn);
     const life = spark.ticksLeft / SPARK_LIFE_TICKS;
     transform.scale.setScalar(Math.min(1, life / FADE_START));
     transform.updateMatrix();

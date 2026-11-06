@@ -52,7 +52,7 @@ describe('controlsSections', () => {
     expect(sections.map((section) => section.title)).toEqual(['Player 1', 'Player 2', 'Menus']);
     const first = sections[0]?.rows ?? [];
     expect(first.find((row) => row.action === 'Punch')?.keys).toBe('J');
-    expect(first.find((row) => row.action === 'Move')?.keys).toBe('A / D');
+    expect(first.find((row) => row.action === 'Move')?.keys).toBe('W / A / S / D');
   });
 
   it('follows a changed layout, so the reference cannot drift', () => {

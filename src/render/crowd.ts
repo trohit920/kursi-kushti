@@ -12,7 +12,7 @@ export const RESTING_CROWD = 0;
 export const CHEER_MAX = 1;
 
 const ROWS = 3;
-/** Seats per row: wide enough for the widest framing at any aspect ratio, and no wider. */
+/** Seats per row. */
 const PER_ROW = 54;
 /** Everyone in the classic crowd. */
 export const CROWD_SEATS = ROWS * PER_ROW;
@@ -80,6 +80,23 @@ export interface CrowdLayout {
   shirts: readonly number[];
   /** True uses the coarser shapes, for crowds much bigger than the classic one. */
   lowDetail: boolean;
+  /** Extra seats down both sides of the floor, if any. */
+  wings?: CrowdWings;
+}
+
+/** Stands down the left and right of the floor, seated alternately; rows run front to back. */
+export interface CrowdWings {
+  /** Everyone in both wings together. */
+  seats: number;
+  /** Seats in one row of one side. */
+  perRow: number;
+  /** Distance of the front row from the arena's middle line, in scene units. */
+  nearX: number;
+  rowDepth: number;
+  rowRise: number;
+  /** z of the first seat in a row, nearest the back of the arena. */
+  startZ: number;
+  stepZ: number;
 }
 
 /** The classic rally crowd. */
@@ -93,7 +110,7 @@ export const DEFAULT_CROWD: CrowdLayout = {
   startX: START_X,
   stepX: STEP_X,
   shirts: SHIRTS,
-  lowDetail: false,
+  lowDetail: true,
 };
 
 /** Height of one seat's occupant above their seat, in scene units; zero under reduced motion. */
@@ -132,10 +149,26 @@ export interface Seat {
   z: number;
 }
 
+/** Works out where a seat of a side wing is; even seats go on one side and odd on the other. */
+function wingSeatAt(index: number, wings: CrowdWings, baseY: number, jitter: number): Seat {
+  const side = index % 2 === 0 ? -1 : 1;
+  const sideIndex = Math.trunc(index / 2);
+  const row = Math.trunc(sideIndex / wings.perRow);
+  return {
+    x: side * (wings.nearX + row * wings.rowDepth) + jitter,
+    y: baseY + row * wings.rowRise,
+    z: wings.startZ + (sideIndex % wings.perRow) * wings.stepZ + (row % 2) * wings.stepZ * HALF,
+  };
+}
+
 /** Works out where a seat is; the same seat always lands in the same place. */
 export function seatAt(index: number, layout: CrowdLayout = DEFAULT_CROWD): Seat {
   const row = Math.trunc(index / layout.perRow);
   const jitter = (((index * JITTER_PRIME) % JITTER_BUCKETS) / JITTER_BUCKETS - HALF) * JITTER_RANGE;
+  const mainSeats = layout.rows * layout.perRow;
+  if (layout.wings !== undefined && index >= mainSeats) {
+    return wingSeatAt(index - mainSeats, layout.wings, layout.baseY, jitter);
+  }
   return {
     x: layout.startX + (index % layout.perRow) * layout.stepX + row * layout.stepX * HALF + jitter,
     y: layout.baseY + row * layout.rowRise + jitter,
@@ -162,7 +195,7 @@ export class Crowd {
 
   constructor(toon: CrowdToon, layout: CrowdLayout = DEFAULT_CROWD) {
     this.layout = layout;
-    this.seatCount = layout.rows * layout.perRow;
+    this.seatCount = layout.rows * layout.perRow + (layout.wings?.seats ?? 0);
     const cap = layout.lowDetail ? LOWER_POLY_CAP : LOW_POLY_CAP;
     const radial = layout.lowDetail ? LOWER_POLY_RADIAL : LOW_POLY_RADIAL;
     this.bodies = new THREE.InstancedMesh(

@@ -38,7 +38,7 @@ const SUPER_RING_SIZE = 2.2;
 const NO_SHAKE = 0;
 
 /** Where an effect appears: a world point, or on a fighter wherever it stands. */
-export type FxAnchor = { world: { x: number; y: number } } | { fighter: 0 | 1 };
+export type FxAnchor = { world: { x: number; y: number; z: number } } | { fighter: 0 | 1 };
 
 /** A ring that expands from the anchor and fades. */
 export interface FxRing {
@@ -64,7 +64,7 @@ export interface FxPlan {
 function hitPlan(event: Extract<GameEvent, { type: 'hit' }>): FxPlan {
   const extra = Math.min(HIT_MAX_EXTRA_PARTICLES, Math.trunc(event.damage / DAMAGE_PER_SPARK));
   return {
-    anchor: { world: { x: event.x, y: event.y } },
+    anchor: { world: { x: event.x, y: event.y, z: event.z } },
     particles: HIT_BASE_PARTICLES + extra,
     color: HIT_COLOR,
     ring: null,
@@ -80,7 +80,7 @@ export function fxPlanFor(event: GameEvent): FxPlan | null {
       return hitPlan(event);
     case 'block':
       return {
-        anchor: { world: { x: event.x, y: event.y } },
+        anchor: { world: { x: event.x, y: event.y, z: event.z } },
         particles: BLOCK_PARTICLES,
         color: BLOCK_COLOR,
         ring: { color: BLOCK_COLOR, size: BLOCK_RING_SIZE },

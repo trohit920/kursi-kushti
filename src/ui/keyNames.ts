@@ -53,7 +53,7 @@ function keysText(codes: readonly string[]): string {
   return codes.map(keyName).join(KEY_SEPARATOR);
 }
 
-/** One line of the in-match hint, such as "A / D move   W / Space jump", built from a real layout. */
+/** One line of the in-match hint, such as "W / A / S / D move   Space jump", from a real layout. */
 export function controlsHint(layout: KeyLayout): string {
   return controlsRows(layout)
     .map((row) => `${row.keys} ${row.action.toLowerCase()}`)
@@ -63,7 +63,10 @@ export function controlsHint(layout: KeyLayout): string {
 /** Lists a layout as rows for the screen: Move first, then each other action. */
 export function controlsRows(layout: KeyLayout): ControlsRow[] {
   return [
-    { action: 'Move', keys: keysText([...layout.left, ...layout.right]) },
+    {
+      action: 'Move',
+      keys: keysText([...layout.up, ...layout.left, ...layout.down, ...layout.right]),
+    },
     ...SINGLE_ACTIONS.map(([action, button]) => ({ action, keys: keysText(layout[button]) })),
   ];
 }
