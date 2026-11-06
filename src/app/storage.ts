@@ -1,6 +1,7 @@
 /**
- * Browser adapter that loads and writes the save through localStorage. Storage can be blocked or full,
- * so every access is guarded against DOM exceptions and reports whether storage worked.
+ * Browser adapter that loads and writes the save through localStorage. Storage can be blocked, full
+ * or replaced by something odd (an extension stub, a missing window), so any store failure at all
+ * means "storage is unavailable" and the game carries on from memory.
  */
 
 import { defaultSave, parseSave, type SaveData } from '../core/progression';
@@ -23,31 +24,28 @@ export interface LoadResult extends StorageResult {
 export function browserStore(): SaveStore | null {
   try {
     return window.localStorage;
-  } catch (error) {
-    if (!(error instanceof DOMException)) throw error;
+  } catch {
     return null;
   }
 }
 
-/** Loads and sanitises the save; falls back to defaults when storage is missing or blocked. */
+/** Loads and sanitises the save; never throws, and falls back to defaults on any store failure. */
 export function loadSave(store: SaveStore | null = browserStore()): LoadResult {
   if (store === null) return { save: defaultSave(), storageAvailable: false };
   try {
     return { save: parseSave(store.getItem(SAVE_KEY)), storageAvailable: true };
-  } catch (error) {
-    if (!(error instanceof DOMException)) throw error;
+  } catch {
     return { save: defaultSave(), storageAvailable: false };
   }
 }
 
-/** Writes the save; never throws, and reports false when the write was refused. */
+/** Writes the save; never throws, and reports false on any store failure. */
 export function writeSave(store: SaveStore | null, save: SaveData): StorageResult {
   if (store === null) return { storageAvailable: false };
   try {
     store.setItem(SAVE_KEY, JSON.stringify(save));
     return { storageAvailable: true };
-  } catch (error) {
-    if (!(error instanceof DOMException)) throw error;
+  } catch {
     return { storageAvailable: false };
   }
 }

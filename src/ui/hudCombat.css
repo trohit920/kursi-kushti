@@ -1,4 +1,4 @@
-/* Combat HUD: meters, passive text, event callouts, ready keys and the disabled Rematch state. */
+/* Combat HUD: meters, passive text, event callouts and ready keys. */
 
 .meters {
   display: grid;
@@ -218,12 +218,6 @@
   to {
     transform: scale(1.09);
   }
-}
-
-.rematch:disabled {
-  cursor: default;
-  filter: saturate(0.4);
-  opacity: 0.55;
 }
 
 @media (prefers-reduced-motion: reduce) {

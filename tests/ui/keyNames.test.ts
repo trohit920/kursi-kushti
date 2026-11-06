@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { KEY_LAYOUTS } from '../../src/input/keyboard';
+import { controlsRows, keyName } from '../../src/ui/keyNames';
+
+describe('keyName', () => {
+  it.each([
+    ['KeyJ', 'J'],
+    ['Comma', ','],
+    ['Period', '.'],
+    ['Slash', '/'],
+    ['Semicolon', ';'],
+    ['ArrowLeft', 'Left arrow'],
+    ['ArrowUp', 'Up arrow'],
+    ['ShiftLeft', 'Left Shift'],
+    ['ShiftRight', 'Right Shift'],
+    ['Space', 'Space'],
+  ])('names %s as %s', (code, name) => {
+    expect(keyName(code)).toBe(name);
+  });
+});
+
+describe('controlsRows', () => {
+  it('lists every action of a layout with all its keys', () => {
+    const rows = controlsRows(KEY_LAYOUTS[0]);
+    expect(rows.map((row) => row.action)).toEqual([
+      'Move',
+      'Jump',
+      'Punch',
+      'Kick',
+      'Special',
+      'Super',
+      'Parry',
+    ]);
+    expect(rows[0]?.keys).toBe('A / D');
+    expect(rows[1]?.keys).toBe('W / Space');
+    expect(rows[6]?.keys).toBe('Left Shift');
+  });
+
+  it('reads the player 2 layout from its real bindings', () => {
+    const rows = controlsRows(KEY_LAYOUTS[1]);
+    expect(rows[0]?.keys).toBe('Left arrow / Right arrow');
+    expect(rows[2]?.keys).toBe(',');
+    expect(rows[6]?.keys).toBe('Right Shift');
+  });
+});

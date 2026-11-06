@@ -1,7 +1,7 @@
 /**
- * DOM heads-up display: health and meter bars, round pips, timer, round and event callouts and the
- * end-of-match panel. The pure modules decide what to show from the match state and events, and
- * the Hud class only writes the result into the page, touching the DOM when a value changes.
+ * DOM heads-up display: health and meter bars, round pips, timer, and round and event callouts.
+ * The pure modules decide what to show from the match state and events, and the Hud class only
+ * writes the result into the page, touching the DOM when a value changes.
  */
 
 import { ROUND_TICKS, ROUNDS_TO_WIN } from '../core/constants';
@@ -14,13 +14,8 @@ import {
   hudModel,
   timerSeconds,
 } from './hudModel';
-import { REMATCH_ARM_DELAY_MS, rematchArmed } from './rematchGuard';
 
 export { healthFraction, timerSeconds };
-
-/** The disclaimer copy, verbatim from the spec. */
-export const DISCLAIMER =
-  'Fictional satire. Names, characters and events do not represent real people, parties, opinions, or facts.';
 
 /** Ticks at the start of a fight during which the FIGHT callout shows. */
 const FIGHT_CALLOUT_TICKS = 50;
@@ -47,26 +42,12 @@ export function calloutFor(state: MatchState): string | null {
   return knockedOut > 0 ? 'KO!' : 'TIME!';
 }
 
-/** Headline of the end-of-match panel. */
-export function matchResultText(state: MatchState, names: readonly [string, string]): string {
-  return state.winner === null ? "It's a draw!" : `${names[state.winner]} wins!`;
-}
-
 /** Creates an element with a class name and optional text. */
 function element(tag: string, className: string, text = ''): HTMLElement {
   const node = document.createElement(tag);
   node.className = className;
   node.textContent = text;
   return node;
-}
-
-/** Builds the Rematch button. */
-function buildRematchButton(): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.className = 'rematch';
-  button.textContent = 'Rematch';
-  button.type = 'button';
-  return button;
 }
 
 /** One thin meter bar with a label; its fill is scaled by CSS. */
@@ -163,7 +144,6 @@ function replayAnimation(node: HTMLElement): void {
 
 /** The whole HUD, built inside a root element. */
 export class Hud {
-  private readonly names: readonly [string, string];
   private readonly bars: [FighterBar, FighterBar];
   private readonly timer = element('div', 'timer');
   private readonly callout = element('div', 'callout');
@@ -172,30 +152,22 @@ export class Hud {
   private readonly comboTimers: [number | null, number | null] = [null, null];
   private readonly calloutTimers = new Set<number>();
   private readonly hint = element('p', 'controls-hint', CONTROLS_HINT);
-  private readonly panel = element('section', 'end-panel');
-  private readonly result = element('h2', 'result');
-  private readonly rematchButton = buildRematchButton();
   private lastSeconds = -1;
   private lastCallout: string | null = null;
-  private panelShown = false;
-  private rematchShownAtMs: number | null = null;
-  private rematchTimer: number | null = null;
+  private readonly showControlsHint: boolean;
+  private readonly nodes: HTMLElement[];
 
-  constructor(root: HTMLElement, names: readonly [string, string], onRematch: () => void) {
-    this.names = names;
+  /** Builds the HUD in the root; showControlsHint is the player 1 key list during round 1's intro. */
+  constructor(root: HTMLElement, names: readonly [string, string], showControlsHint: boolean) {
+    this.showControlsHint = showControlsHint;
     this.bars = [new FighterBar(names[0], 'left'), new FighterBar(names[1], 'right')];
     this.comboNodes = [this.buildComboNode(0), this.buildComboNode(1)];
     const top = element('header', 'hud-top');
     top.append(this.bars[0].node, this.timer, this.bars[1].node);
     this.callout.setAttribute('aria-live', 'polite');
-    this.panel.hidden = true;
-    this.rematchButton.addEventListener('click', () => {
-      if (!rematchArmed(this.rematchShownAtMs, performance.now())) return;
-      this.reset();
-      onRematch();
-    });
-    this.panel.append(this.result, this.rematchButton, element('p', 'disclaimer', DISCLAIMER));
-    root.append(top, this.callout, this.eventLayer, this.hint, this.panel);
+    this.hint.hidden = true;
+    this.nodes = [top, this.callout, this.eventLayer, this.hint];
+    root.append(...this.nodes);
   }
 
   /** Writes the current match state into the page and returns the model it showed. */
@@ -208,8 +180,7 @@ export class Hud {
       this.timer.textContent = String(model.timerSeconds);
     }
     this.updateCallout(calloutFor(state));
-    this.hint.hidden = !(state.phase === 'intro' && state.round === 1);
-    this.updatePanel(state);
+    this.hint.hidden = !(this.showControlsHint && state.phase === 'intro' && state.round === 1);
     return model;
   }
 
@@ -231,6 +202,12 @@ export class Hud {
     }
     for (const node of this.eventLayer.querySelectorAll('.event-callout:not(.combo)'))
       node.remove();
+  }
+
+  /** Cancels every timer and removes the HUD from the page. */
+  dispose(): void {
+    this.reset();
+    for (const node of this.nodes) node.remove();
   }
 
   /** Builds the reusable combo-count element of one side. */
@@ -278,38 +255,5 @@ export class Hud {
     this.lastCallout = text;
     this.callout.textContent = text ?? '';
     replayAnimation(this.callout);
-  }
-
-  /** Shows the end panel when the match ends, and the page footer with it. */
-  private updatePanel(state: MatchState): void {
-    const shouldShow = state.phase === 'matchEnd';
-    if (shouldShow === this.panelShown) return;
-    this.panelShown = shouldShow;
-    this.panel.hidden = !shouldShow;
-    document.body.classList.toggle('match-over', shouldShow);
-    if (shouldShow) {
-      this.result.textContent = matchResultText(state, this.names);
-      this.armRematch();
-    } else {
-      this.disarmRematch();
-    }
-  }
-
-  /** Keeps Rematch disabled and unfocused until the arm delay passes, so a Space mash cannot hit it. */
-  private armRematch(): void {
-    this.rematchShownAtMs = performance.now();
-    this.rematchButton.disabled = true;
-    this.rematchTimer = window.setTimeout(() => {
-      this.rematchButton.disabled = false;
-      this.rematchButton.focus();
-    }, REMATCH_ARM_DELAY_MS);
-  }
-
-  /** Cancels a pending arm timer and resets the button when the panel hides. */
-  private disarmRematch(): void {
-    if (this.rematchTimer !== null) window.clearTimeout(this.rematchTimer);
-    this.rematchTimer = null;
-    this.rematchShownAtMs = null;
-    this.rematchButton.disabled = false;
   }
 }

@@ -216,3 +216,29 @@ describe('unlocks by purchase', () => {
     expect(purchaseUnlock(save, 'bhashan')).toEqual(save);
   });
 });
+
+describe('awardMatch score sanitising', () => {
+  const WIN = {
+    mode: 'ai' as const,
+    playerFighterId: 'bhashan',
+    opponentFighterId: 'dashboard',
+    difficulty: 'mla' as const,
+    playerWon: true,
+    isDraw: false,
+    roundsWon: 2,
+  };
+  const BASE_SCORE = 100 + 25 * 2;
+
+  it.each([
+    [Number.NaN, 0],
+    [Number.POSITIVE_INFINITY, 0],
+    [Number.NEGATIVE_INFINITY, 0],
+    [-40, 0],
+    [50.9, 50],
+    [100, 100],
+    [500, 100],
+  ])('scores a health percent of %f as %i', (healthPct, counted) => {
+    const save = awardMatch(defaultSave(), { ...WIN, healthPct });
+    expect(save.leaderboard[0]?.score).toBe(BASE_SCORE + counted);
+  });
+});

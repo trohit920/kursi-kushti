@@ -1,0 +1,225 @@
+/* Pre-match, results, leaderboard and about screens. */
+
+/* Pre-match */
+
+.screen-prematch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42vw minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  padding: clamp(10px, 2.5vh, 22px) var(--gutter) var(--footer-room);
+}
+
+.screen-prematch .back-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.prematch-side {
+  min-width: 0;
+  align-self: center;
+}
+
+.prematch-side.side-1 {
+  grid-column: 3;
+  text-align: right;
+}
+
+.prematch-owner {
+  margin: 0;
+  font-size: clamp(12px, 1.4vw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.prematch-name {
+  margin: 0 0 clamp(4px, 1.5vh, 14px);
+  color: var(--marigold);
+  font-family: var(--display-font);
+  font-size: clamp(26px, min(4.2vw, 8.6vh), 56px);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-shadow: 3px 3px 0 var(--ink);
+  text-transform: uppercase;
+}
+
+.side-1 .prematch-name {
+  color: #ff8fc7;
+}
+
+.controls-list {
+  margin: 0;
+  font-size: clamp(12px, min(1.4vw, 3.3vh), 17px);
+}
+
+.controls-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 1px 0;
+  border-bottom: 2px solid rgb(255 246 224 / 0.2);
+}
+
+.controls-row dt {
+  font-weight: 700;
+}
+
+.controls-row dd {
+  margin: 0;
+}
+
+.fight-list {
+  --item-size: clamp(38px, min(6vw, 13vh), 76px);
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+/* Results */
+
+.screen-results {
+  --item-size: clamp(24px, min(3.6vw, 8vh), 46px);
+  display: flex;
+  align-items: center;
+  padding: var(--gutter) var(--gutter) var(--footer-room);
+}
+
+.results-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(3px, 1.4vh, 12px);
+  width: min(52vw, 620px);
+}
+
+.results-headline {
+  margin: 0;
+  color: var(--marigold);
+  font-family: var(--display-font);
+  font-size: clamp(34px, min(6vw, 12vh), 80px);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 0.98;
+  text-shadow: 4px 4px 0 var(--ink);
+  text-transform: uppercase;
+  transform: rotate(-1.5deg);
+}
+
+.results-quip {
+  margin: 0;
+  font-size: clamp(15px, min(2vw, 4.4vh), 24px);
+  font-weight: 700;
+}
+
+.results-points p {
+  margin: 0;
+}
+
+.results-points {
+  max-width: 42vw;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+.results-gain {
+  color: var(--marigold);
+  font-family: var(--display-font);
+  font-size: clamp(30px, min(4.6vw, 10vh), 62px);
+  line-height: 1;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+
+.results-total {
+  font-size: clamp(14px, 1.7vw, 20px);
+  font-weight: 700;
+}
+
+.results-unlock {
+  flex-basis: 100%;
+  padding: 1px 8px;
+  background: var(--magenta);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--display-font);
+  font-size: clamp(16px, min(2.2vw, 5vh), 28px);
+  letter-spacing: 0.03em;
+}
+
+.results-friendly {
+  font-size: clamp(14px, 1.7vw, 20px);
+}
+
+/* Leaderboard */
+
+.leaderboard {
+  align-self: center;
+  width: min(100%, 1040px);
+  border-collapse: collapse;
+  font-size: clamp(13px, min(2.1vw, 3.8vh), 26px);
+}
+
+.leaderboard th {
+  padding: 0 8px;
+  color: var(--marigold);
+  font-size: 0.72em;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.leaderboard td {
+  padding: clamp(0px, 0.5vh, 5px) 8px;
+  border-top: 2px solid rgb(255 246 224 / 0.2);
+  font-weight: 700;
+}
+
+.leaderboard th:nth-child(n + 4),
+.leaderboard td:nth-child(n + 4) {
+  text-align: right;
+}
+
+.leaderboard tbody tr:first-child td {
+  color: var(--marigold);
+  font-family: var(--display-font);
+  font-size: 1.3em;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.leaderboard-empty {
+  margin: auto 0;
+  align-self: center;
+  color: var(--marigold);
+  font-family: var(--display-font);
+  font-size: clamp(30px, min(6vw, 12vh), 76px);
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-shadow: 4px 4px 0 var(--ink);
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+
+/* About */
+
+.screen-about {
+  --logo-size: clamp(44px, min(9vw, 16vh), 110px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 4vh, 34px);
+  padding: clamp(10px, 2.5vh, 22px) var(--gutter) clamp(60px, 14vh, 100px);
+}
+
+.screen-about .back-button {
+  align-self: flex-start;
+}
+
+.about-line {
+  max-width: 28em;
+  margin: 0;
+  font-size: clamp(18px, min(2.8vw, 6vh), 34px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}

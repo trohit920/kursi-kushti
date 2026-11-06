@@ -1,23 +1,20 @@
 /**
- * Entry point: shows the pre-match fighter pick, then wires the keyboard, view, HUD and game
- * together and starts a match against the AI. If WebGL is unavailable it shows a plain message
- * rather than a blank page.
+ * Entry point: loads the styles and hands the page to the app flow, which starts at the title. If
+ * WebGL is unavailable it shows a plain message rather than a blank page. Browser checks get a small
+ * hook in development builds only.
  */
 
 import './ui/styles.css';
 import './ui/hudCombat.css';
-import './ui/pick.css';
+import './ui/screens.css';
+import './ui/screensPost.css';
+import './ui/select.css';
 import type { WebGLRenderer } from 'three';
-import { Game } from './app/game';
-import { getFighterDef } from './core/data/fighters';
+import { AppFlow } from './app/flow';
 import type { GameEvent, MatchState } from './core/types';
-import { KEY_LAYOUTS, KeyboardInput } from './input/keyboard';
-import { MatchView, WebGlUnavailableError } from './render/matchView';
-import { opponentFor, showFighterPick } from './ui/fighterPick';
-import { Hud } from './ui/hud';
-import { ScreenKeys } from './ui/screenKeys';
+import type { ShakeOffset } from './render/fx';
+import { webGlAvailable } from './render/webgl';
 
-const FIRST_MATCH_SEED = 42;
 const WEBGL_MESSAGE =
   'Neta Brawls needs WebGL. Please enable hardware acceleration or try another browser.';
 
@@ -25,23 +22,20 @@ declare global {
   interface Window {
     /** Dev-only hook for browser checks. */
     __neta?: {
-      getState(): MatchState;
-      renderer: WebGLRenderer;
+      /** The running match's state, or null between matches. */
+      getState(): MatchState | null;
+      /** The running match's renderer, or null between matches. */
+      renderer(): WebGLRenderer | null;
+      /** The live menu stage's renderer, or null when there is none. */
+      stageRenderer(): WebGLRenderer | null;
       /** Every event of every simulation step since the match began. */
-      eventLog: GameEvent[];
+      eventLog(): GameEvent[];
       /** Current camera shake offset in scene units. */
-      shake(): { x: number; y: number };
+      shake(): ShakeOffset | null;
       /** Replaces the match state, to set up a situation quickly. */
       setState(state: MatchState): void;
     };
   }
-}
-
-/** Finds a required element of the page. */
-function requireElement<T extends HTMLElement>(selector: string): T {
-  const node = document.querySelector<T>(selector);
-  if (node === null) throw new MissingPageElementError(selector);
-  return node;
 }
 
 /** Raised when index.html lacks an element the game relies on. */
@@ -52,10 +46,16 @@ class MissingPageElementError extends Error {
   }
 }
 
+/** Finds a required element of the page. */
+function requireElement<T extends HTMLElement>(selector: string): T {
+  const node = document.querySelector<T>(selector);
+  if (node === null) throw new MissingPageElementError(selector);
+  return node;
+}
+
 /** Replaces the game with the WebGL help message; the footer stays visible. */
 function showWebGlMessage(): void {
   document.body.classList.add('no-webgl');
-  requireElement<HTMLCanvasElement>('#stage').hidden = true;
   const message = document.createElement('p');
   message.className = 'webgl-error';
   message.setAttribute('role', 'alert');
@@ -63,75 +63,31 @@ function showWebGlMessage(): void {
   document.body.append(message);
 }
 
-/** Creates the view, or returns null after showing the help message if WebGL is unavailable. */
-function createViewOrExplain(fighterIds: readonly [string, string]): MatchView | null {
-  try {
-    return new MatchView(requireElement<HTMLCanvasElement>('#stage'), [
-      getFighterDef(fighterIds[0]).visual,
-      getFighterDef(fighterIds[1]).visual,
-    ]);
-  } catch (error) {
-    if (!(error instanceof WebGlUnavailableError)) throw error;
-    showWebGlMessage();
-    return null;
-  }
-}
-
 /** Exposes the dev-only hooks used by browser checks; production builds never call this. */
-function exposeDevHooks(game: Game, view: MatchView, eventLog: GameEvent[]): void {
+function exposeDevHooks(flow: AppFlow): void {
   window.__neta = {
-    getState: () => game.getState(),
-    renderer: view.renderer,
-    eventLog,
-    shake: () => view.shakeOffset(),
-    setState: (state) => game.debugReplaceState(state),
+    getState: () => (flow.game.isRunning() ? flow.game.getState() : null),
+    renderer: () => flow.liveSession()?.matchView.renderer ?? null,
+    stageRenderer: () => flow.stageRenderer(),
+    eventLog: () => flow.liveSession()?.eventLog ?? [],
+    shake: () => flow.liveSession()?.matchView.shakeOffset() ?? null,
+    setState: (state) => flow.game.debugReplaceState(state),
   };
 }
 
-/** Starts a match with the player on the chosen fighter and the AI on the other. */
-function startMatch(playerId: string): void {
-  const fighterIds: [string, string] = [playerId, opponentFor(playerId)];
-  const view = createViewOrExplain(fighterIds);
-  if (view === null) return;
-  const keyboard = new KeyboardInput();
-  keyboard.attach(window);
-  let game: Game | null = null;
-  const hudRoot = requireElement<HTMLElement>('#hud');
-  const names: [string, string] = [
-    getFighterDef(fighterIds[0]).name,
-    getFighterDef(fighterIds[1]).name,
-  ];
-  const hud = new Hud(hudRoot, names, () => game?.rematch());
-  const screenKeys = new ScreenKeys(hudRoot, keyboard, KEY_LAYOUTS[0]);
-  const eventLog: GameEvent[] = [];
-  game = new Game({
-    fighterIds,
-    seed: FIRST_MATCH_SEED,
-    difficulty: 'mla',
-    view,
-    hud: {
-      update: (state) => {
-        const model = hud.update(state);
-        const mine = model.fighters[0];
-        screenKeys.update(state.phase !== 'matchEnd', {
-          special: mine.specialReady,
-          super: mine.superReady,
-        });
-      },
-      consume: (events, state) => {
-        hud.consume(events, state);
-        if (import.meta.env.DEV) eventLog.push(...events);
-      },
-    },
-    readHeld: () => keyboard.read(),
-  });
-  if (import.meta.env.DEV) exposeDevHooks(game, view, eventLog);
-  game.start();
-}
-
-/** Starts the game at the fighter pick. */
+/** Starts the game at the title, or explains why it cannot run. */
 function boot(): void {
-  showFighterPick(requireElement<HTMLElement>('#hud'), startMatch);
+  if (!webGlAvailable()) {
+    showWebGlMessage();
+    return;
+  }
+  const flow = new AppFlow({
+    screens: requireElement<HTMLElement>('#screens'),
+    hud: requireElement<HTMLElement>('#hud'),
+    onWebGlLost: showWebGlMessage,
+  });
+  if (import.meta.env.DEV) exposeDevHooks(flow);
+  flow.boot();
 }
 
 boot();

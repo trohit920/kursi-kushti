@@ -1,7 +1,7 @@
 /**
- * Owns the game loop: requestAnimationFrame feeds the fixed-step clock, the clock decides how many
- * simulation steps run, and each step's events reach the view. Player 1 is the keyboard and player
- * 2 the AI in this phase. The view and HUD are narrow interfaces, so this file needs no DOM or WebGL.
+ * Owns the match loop: animation frames feed the fixed-step clock, the clock decides how many
+ * simulation steps run, and each step's events reach the view and HUD. Each start builds one session
+ * through a factory and each stop disposes it, so this file needs no DOM or WebGL and cannot leak.
  */
 
 import { type AiMemory, createAiMemory, decideAi } from '../core/ai/ai';
@@ -9,12 +9,21 @@ import { DIFFICULTIES, type DifficultyId } from '../core/ai/difficulty';
 import { advanceClock, type ClockState, createClock } from '../core/clock';
 import { MS_PER_SECOND } from '../core/constants';
 import { createMatch, stepMatch } from '../core/match';
-import type { GameEvent, MatchState } from '../core/types';
+import type { GameEvent, InputFrame, MatchState } from '../core/types';
 import { framesFromHeld, KEY_LAYOUTS } from '../input/keyboard';
 
 /** Added to the match seed so the AI's generator is independent of the match's. */
 const AI_SEED_OFFSET = 7919;
 const AI_SIDE = 1;
+
+/** Everything that defines a match. */
+export interface MatchSetup {
+  mode: 'ai' | 'hotseat';
+  fighterIds: [string, string];
+  /** AI strength; null in hotseat, where nobody is the AI. */
+  difficulty: DifficultyId | null;
+  seed: number;
+}
 
 /** What the game needs from the 3D view. */
 export interface GameView {
@@ -31,86 +40,157 @@ export interface GameHud {
   consume(events: readonly GameEvent[], state: MatchState): void;
 }
 
-/** Everything a game is built from. */
-export interface GameConfig {
-  fighterIds: [string, string];
-  seed: number;
-  difficulty: DifficultyId;
+/** The resources of one match; the game disposes them when the match stops. */
+export interface MatchSession {
   view: GameView;
   hud: GameHud;
   /** Returns the keys to apply to the next simulation step. */
-  readHeld: () => ReadonlySet<string>;
+  readHeld(): ReadonlySet<string>;
+  dispose(): void;
 }
 
-/** Runs a match against the AI and keeps the view and HUD in step with it. */
+/** The animation-frame calls the game uses; tests drive their own. */
+export interface FrameScheduler {
+  request(callback: (nowMs: number) => void): number;
+  cancel(handle: number): void;
+}
+
+/** Everything a game is built from. */
+export interface GameConfig {
+  frames: FrameScheduler;
+  createSession(setup: MatchSetup): MatchSession;
+  /** Called once per match, from a frame, when the match ends; it may stop the game. */
+  onMatchEnd(state: MatchState, setup: MatchSetup): void;
+}
+
+/** The state of the match being played. */
+interface RunningMatch {
+  setup: MatchSetup;
+  session: MatchSession;
+  state: MatchState;
+  /** Null in hotseat, where player 2 is a person. */
+  memory: AiMemory | null;
+  clock: ClockState;
+  frameHandle: number | null;
+  lastFrameMs: number | null;
+  endReported: boolean;
+}
+
+/** Raised when a Versus AI match is started with no difficulty. */
+export class MissingDifficultyError extends Error {
+  constructor() {
+    super('A match against the AI needs a difficulty.');
+    this.name = 'MissingDifficultyError';
+  }
+}
+
+/** Raised when the match state is asked for while no match has been started. */
+export class NoMatchError extends Error {
+  constructor() {
+    super('No match has been started.');
+    this.name = 'NoMatchError';
+  }
+}
+
+/** Runs one match at a time and keeps its view and HUD in step with it. */
 export class Game {
   private readonly config: GameConfig;
-  private seed: number;
-  private state: MatchState;
-  private memory: AiMemory;
-  private clock: ClockState = createClock();
-  private frameHandle: number | null = null;
-  private lastFrameMs: number | null = null;
+  private match: RunningMatch | null = null;
+  private lastState: MatchState | null = null;
 
   constructor(config: GameConfig) {
     this.config = config;
-    this.seed = config.seed;
-    this.state = createMatch({ fighterIds: config.fighterIds, seed: this.seed });
-    this.memory = createAiMemory(this.seed + AI_SEED_OFFSET);
   }
 
-  /** Returns the current match state. */
+  /** Whether a match is running. */
+  isRunning(): boolean {
+    return this.match !== null;
+  }
+
+  /** Returns the state of the running match, or of the last one once it has stopped. */
   getState(): MatchState {
-    return this.state;
+    const state = this.match?.state ?? this.lastState;
+    if (state === null) throw new NoMatchError();
+    return state;
+  }
+
+  /** Starts a match and its frame loop; ignored while one is running, so a loop can never double. */
+  start(setup: MatchSetup): void {
+    if (this.match !== null) return;
+    if (setup.mode === 'ai' && setup.difficulty === null) throw new MissingDifficultyError();
+    this.match = {
+      setup,
+      session: this.config.createSession(setup),
+      state: createMatch({ fighterIds: setup.fighterIds, seed: setup.seed }),
+      memory: setup.mode === 'ai' ? createAiMemory(setup.seed + AI_SEED_OFFSET) : null,
+      clock: createClock(),
+      frameHandle: null,
+      lastFrameMs: null,
+      endReported: false,
+    };
+    this.match.frameHandle = this.config.frames.request(this.onFrame);
+  }
+
+  /** Stops the loop and disposes the session; does nothing when no match is running. */
+  stop(): void {
+    const match = this.match;
+    if (match === null) return;
+    if (match.frameHandle !== null) this.config.frames.cancel(match.frameHandle);
+    this.lastState = match.state;
+    this.match = null;
+    match.session.dispose();
   }
 
   /** Advances the clock by real elapsed time, runs the steps due, and updates view and HUD. */
   advance(elapsedMs: number): void {
-    const { clock, steps } = advanceClock(this.clock, elapsedMs);
-    this.clock = clock;
-    for (let i = 0; i < steps; i++) this.step();
-    this.config.view.sync(this.state, this.clock.carry / MS_PER_SECOND);
-    this.config.hud.update(this.state);
+    const match = this.match;
+    if (match === null) return;
+    const { clock, steps } = advanceClock(match.clock, elapsedMs);
+    match.clock = clock;
+    for (let i = 0; i < steps; i++) this.step(match);
+    match.session.view.sync(match.state, match.clock.carry / MS_PER_SECOND);
+    match.session.hud.update(match.state);
+    if (match.state.phase === 'matchEnd' && !match.endReported) {
+      match.endReported = true;
+      this.config.onMatchEnd(match.state, match.setup);
+    }
   }
 
   /** Replaces the match state; for dev and test hooks only, never called by normal play. */
   debugReplaceState(state: MatchState): void {
-    this.state = state;
+    if (this.match !== null) this.match.state = state;
   }
 
-  /** Starts a fresh match with the next seed. */
-  rematch(): void {
-    this.seed += 1;
-    this.state = createMatch({ fighterIds: this.config.fighterIds, seed: this.seed });
-    this.memory = createAiMemory(this.seed + AI_SEED_OFFSET);
-    this.clock = createClock();
-  }
-
-  /** Starts the animation-frame loop. */
-  start(): void {
-    const onFrame = (nowMs: number): void => {
-      this.advance(nowMs - (this.lastFrameMs ?? nowMs));
-      this.lastFrameMs = nowMs;
-      this.frameHandle = requestAnimationFrame(onFrame);
-    };
-    this.frameHandle = requestAnimationFrame(onFrame);
-  }
-
-  /** Stops the animation-frame loop. */
-  stop(): void {
-    if (this.frameHandle !== null) cancelAnimationFrame(this.frameHandle);
-    this.frameHandle = null;
-    this.lastFrameMs = null;
-  }
+  /** Runs one frame and asks for the next, unless the frame's end handler stopped this match. */
+  private readonly onFrame = (nowMs: number): void => {
+    const match = this.match;
+    if (match === null) return;
+    this.advance(nowMs - (match.lastFrameMs ?? nowMs));
+    if (this.match !== match) return;
+    match.lastFrameMs = nowMs;
+    match.frameHandle = this.config.frames.request(this.onFrame);
+  };
 
   /** Runs one simulation step and hands its events to the view straight away. */
-  private step(): void {
-    const human = framesFromHeld(this.config.readHeld(), KEY_LAYOUTS[0]);
-    const params = DIFFICULTIES[this.config.difficulty];
-    const decision = decideAi(this.state, AI_SIDE, params, this.memory);
-    this.memory = decision.memory;
-    this.state = stepMatch(this.state, [human, decision.input]);
-    this.config.view.consume(this.state.events);
-    this.config.hud.consume(this.state.events, this.state);
+  private step(match: RunningMatch): void {
+    const held = match.session.readHeld();
+    const inputs: [InputFrame, InputFrame] = [
+      framesFromHeld(held, KEY_LAYOUTS[0]),
+      this.playerTwoInput(match, held),
+    ];
+    match.state = stepMatch(match.state, inputs);
+    match.session.view.consume(match.state.events);
+    match.session.hud.consume(match.state.events, match.state);
+  }
+
+  /** Player 2's input: the second key layout in hotseat, otherwise the AI's decision. */
+  private playerTwoInput(match: RunningMatch, held: ReadonlySet<string>): InputFrame {
+    if (match.memory === null || match.setup.difficulty === null) {
+      return framesFromHeld(held, KEY_LAYOUTS[1]);
+    }
+    const params = DIFFICULTIES[match.setup.difficulty];
+    const decision = decideAi(match.state, AI_SIDE, params, match.memory);
+    match.memory = decision.memory;
+    return decision.input;
   }
 }

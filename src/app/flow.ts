@@ -1,0 +1,279 @@
+/**
+ * The whole trip through the game: title, menus, select, match, results and back. It holds the save
+ * and the one shared portrait stage, starts and stops the one Game, and shows each screen with what
+ * it needs. Screens only report what the player did, so all the navigation is readable here.
+ */
+
+import type { DifficultyId } from '../core/ai/difficulty';
+import { getFighterDef } from '../core/data/fighters';
+import { awardMatch, purchaseUnlock, type SaveData } from '../core/progression';
+import type { MatchState } from '../core/types';
+import { KEY_LAYOUTS } from '../input/keyboard';
+import { PortraitStage } from '../render/portrait';
+import { WebGlUnavailableError } from '../render/webgl';
+import { DIFFICULTY_NAMES } from '../ui/copy';
+import { resultsModel } from '../ui/resultsModel';
+import { Router, type Screen } from '../ui/router';
+import { aboutScreen } from '../ui/screens/about';
+import { characterSelectScreen } from '../ui/screens/characterSelect';
+import { difficultyScreen } from '../ui/screens/difficulty';
+import { leaderboardScreen } from '../ui/screens/leaderboard';
+import { mainMenuScreen } from '../ui/screens/mainMenu';
+import { preMatchScreen } from '../ui/screens/preMatch';
+import { resultsScreen } from '../ui/screens/results';
+import { titleScreen } from '../ui/screens/title';
+import { resolveFighters, type SelectMode, type SelectState } from '../ui/selectModel';
+import { Game, type MatchSetup } from './game';
+import { buildMatchResult } from './matchResult';
+import { createMatchSession, type LiveSession } from './matchSession';
+import { randomSeed } from './seed';
+import { browserStore, loadSave, type SaveStore, writeSave } from './storage';
+
+const HOTSEAT_LABEL = '2 Players';
+const PLAYER_ONE = 'Player 1';
+const PLAYER_TWO = 'Player 2';
+/** Stage slots of the select and pre-match screens, as shares of the half-width from the centre. */
+const DUEL_ANCHORS = [-0.25, 0.25] as const;
+/** Stage slots on the results screen: winner, then the loser, clear of the text on the left. */
+const RESULTS_ANCHORS = [0.12, 0.6] as const;
+
+/** Page parts the flow needs. */
+export interface FlowElements {
+  screens: HTMLElement;
+  hud: HTMLElement;
+  onWebGlLost(): void;
+}
+
+/** Runs the player's trip through the game. */
+export class AppFlow {
+  readonly game: Game;
+  private readonly elements: FlowElements;
+  private readonly router: Router;
+  private readonly store: SaveStore | null = browserStore();
+  private save: SaveData;
+  private storageAvailable: boolean;
+  private stage: PortraitStage | null = null;
+  private session: LiveSession | null = null;
+  private difficulty: DifficultyId | null = null;
+  private lastFirstCursor = 0;
+
+  constructor(elements: FlowElements) {
+    this.elements = elements;
+    this.router = new Router(elements.screens);
+    const loaded = loadSave(this.store);
+    this.save = loaded.save;
+    this.storageAvailable = loaded.storageAvailable;
+    this.game = new Game({
+      frames: {
+        request: (callback) => requestAnimationFrame(callback),
+        cancel: (handle) => cancelAnimationFrame(handle),
+      },
+      createSession: (setup) => {
+        this.session = createMatchSession(setup, elements.hud);
+        return this.session;
+      },
+      onMatchEnd: (state, setup) => this.finishMatch(state, setup),
+    });
+  }
+
+  /** Starts at the title screen. */
+  boot(): void {
+    this.showTitle();
+  }
+
+  /** The current match's session, for the dev-only hooks. */
+  liveSession(): LiveSession | null {
+    return this.game.isRunning() ? this.session : null;
+  }
+
+  /** The renderer of the live stage, for the dev-only hooks. */
+  stageRenderer(): PortraitStage['renderer'] | null {
+    return this.stage?.renderer ?? null;
+  }
+
+  /** Shows a screen with no live stage. */
+  private showPlain(screen: Screen): void {
+    this.releaseStage();
+    this.router.show(screen);
+  }
+
+  /** Shows a screen with the live stage behind its type, creating the stage if needed. */
+  private showWithStage(screen: Screen, anchors: readonly [number, number]): void {
+    const stage = this.acquireStage();
+    stage?.setAnchors(anchors);
+    this.router.show(screen);
+    stage?.attachTo(screen.node);
+  }
+
+  /** Returns the shared stage; without WebGL the menus simply show no fighters. */
+  private acquireStage(): PortraitStage | null {
+    if (this.stage !== null) return this.stage;
+    try {
+      this.stage = new PortraitStage();
+    } catch (error) {
+      if (!(error instanceof WebGlUnavailableError)) throw error;
+    }
+    return this.stage;
+  }
+
+  /** Disposes the shared stage. */
+  private releaseStage(): void {
+    this.stage?.dispose();
+    this.stage = null;
+  }
+
+  /** Shows the title. */
+  private showTitle(): void {
+    this.showPlain(titleScreen(() => this.showMenu()));
+  }
+
+  /** Shows the main menu. */
+  private showMenu(): void {
+    this.showPlain(
+      mainMenuScreen(
+        {
+          versusAi: () => this.showDifficulty(),
+          twoPlayers: () => this.showSelect('hotseat'),
+          leaderboard: () => this.showLeaderboard(),
+          about: () => this.showAbout(),
+          back: () => this.showTitle(),
+        },
+        this.save.approval,
+      ),
+    );
+  }
+
+  /** Shows the difficulty ladder. */
+  private showDifficulty(): void {
+    this.showPlain(
+      difficultyScreen(
+        (difficulty) => {
+          this.difficulty = difficulty;
+          this.showSelect('ai');
+        },
+        () => this.showMenu(),
+      ),
+    );
+  }
+
+  /** Shows the leaderboard. */
+  private showLeaderboard(): void {
+    this.showPlain(leaderboardScreen(this.save.leaderboard, () => this.showMenu()));
+  }
+
+  /** Shows the About screen. */
+  private showAbout(): void {
+    this.showPlain(aboutScreen(() => this.showMenu()));
+  }
+
+  /** Shows character select for a mode, keeping the difficulty already chosen. */
+  private showSelect(mode: SelectMode): void {
+    const difficulty = mode === 'ai' ? this.difficulty : null;
+    const screen = characterSelectScreen({
+      mode,
+      matchLabel: difficulty === null ? HOTSEAT_LABEL : DIFFICULTY_NAMES[difficulty],
+      save: this.save,
+      storageAvailable: this.storageAvailable,
+      firstCursor: this.lastFirstCursor,
+      preview: (side, fighterId) => this.stage?.show(side, fighterId),
+      buy: (fighterId) => this.buy(fighterId),
+      onBack: () => (mode === 'ai' ? this.showDifficulty() : this.showMenu()),
+      onComplete: (state) => this.showPreMatch(this.setupFrom(state, difficulty)),
+    });
+    this.showWithStage(screen, DUEL_ANCHORS);
+  }
+
+  /** Buys a fighter and stores the save. */
+  private buy(fighterId: string): { save: SaveData; storageAvailable: boolean } {
+    this.save = purchaseUnlock(this.save, fighterId);
+    this.persist();
+    return { save: this.save, storageAvailable: this.storageAvailable };
+  }
+
+  /** Stores the save, and remembers whether that worked. */
+  private persist(): void {
+    this.storageAvailable = writeSave(this.store, this.save).storageAvailable;
+  }
+
+  /** Turns a finished selection into a match setup, with fresh randomness from the app layer. */
+  private setupFrom(state: SelectState, difficulty: DifficultyId | null): MatchSetup {
+    this.lastFirstCursor = state.cursors[0];
+    return {
+      mode: state.mode,
+      fighterIds: resolveFighters(state, randomSeed()),
+      difficulty,
+      seed: randomSeed(),
+    };
+  }
+
+  /** Shows the moment before the fight, with both fighters on the stage. */
+  private showPreMatch(setup: MatchSetup): void {
+    const [first, second] = setup.fighterIds;
+    const isHotseat = setup.mode === 'hotseat';
+    const screen = preMatchScreen({
+      sides: [
+        { name: getFighterDef(first).name, owner: PLAYER_ONE, layout: KEY_LAYOUTS[0] },
+        {
+          name: getFighterDef(second).name,
+          owner: isHotseat ? PLAYER_TWO : this.difficultyLabel(setup),
+          layout: isHotseat ? KEY_LAYOUTS[1] : null,
+        },
+      ],
+      onFight: () => this.startMatch(setup),
+      onBack: () => this.showSelect(setup.mode),
+    });
+    this.showWithStage(screen, DUEL_ANCHORS);
+    this.stage?.show(0, first);
+    this.stage?.show(1, second);
+  }
+
+  /** The name of the AI's difficulty. */
+  private difficultyLabel(setup: MatchSetup): string {
+    return setup.difficulty === null ? '' : DIFFICULTY_NAMES[setup.difficulty];
+  }
+
+  /** Takes down the menus and starts a match. */
+  private startMatch(setup: MatchSetup): void {
+    this.router.clear();
+    this.releaseStage();
+    try {
+      this.game.start(setup);
+    } catch (error) {
+      if (!(error instanceof WebGlUnavailableError)) throw error;
+      this.elements.onWebGlLost();
+    }
+  }
+
+  /** Awards and stores the result exactly once, ends the match and shows results. */
+  private finishMatch(state: MatchState, setup: MatchSetup): void {
+    const before = this.save;
+    const result = buildMatchResult(state, setup);
+    this.save = awardMatch(before, result);
+    this.persist();
+    this.game.stop();
+    const names = [
+      getFighterDef(setup.fighterIds[0]).name,
+      getFighterDef(setup.fighterIds[1]).name,
+    ] as const;
+    const model = resultsModel({ before, after: this.save, result, state, names });
+    const screen = resultsScreen(model, this.storageAvailable, {
+      rematch: () => this.startMatch({ ...setup, seed: randomSeed() }),
+      changeFighter: () => this.showSelect(setup.mode),
+      mainMenu: () => this.showMenu(),
+    });
+    this.showWithStage(screen, RESULTS_ANCHORS);
+    this.showFinalStandings(state, setup);
+  }
+
+  /** Stands the winner on the stage and lays the loser flat; a draw leaves both standing. */
+  private showFinalStandings(state: MatchState, setup: MatchSetup): void {
+    if (state.winner === null) {
+      this.stage?.show(0, setup.fighterIds[0]);
+      this.stage?.show(1, setup.fighterIds[1]);
+      return;
+    }
+    const loser = state.winner === 0 ? 1 : 0;
+    this.stage?.show(0, setup.fighterIds[state.winner]);
+    this.stage?.show(1, setup.fighterIds[loser], true);
+  }
+}

@@ -23,9 +23,8 @@ import {
   worldToSceneX,
   worldToSceneY,
 } from './viewMath';
+import { createWebGlRenderer, MAX_PIXEL_RATIO, releaseWebGlRenderer } from './webgl';
 
-/** Longest device pixel ratio the renderer uses, to protect fill rate on high-density screens. */
-const MAX_PIXEL_RATIO = 2;
 const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 120;
 /** Height of the camera above where it looks, in scene units, which gives the slight tilt. */
@@ -62,14 +61,6 @@ const SHADOW_COLOR_STOPS: ReadonlyArray<[number, string]> = [
 const HALF = 0.5;
 const FIGHTER_SIDES = [0, 1] as const;
 
-/** Raised when the browser cannot provide the WebGL the game needs. */
-export class WebGlUnavailableError extends Error {
-  constructor() {
-    super('WebGL is not available.');
-    this.name = 'WebGlUnavailableError';
-  }
-}
-
 /** Per-fighter render data. */
 interface FighterSlot {
   rig: FighterRig;
@@ -80,23 +71,6 @@ interface FighterSlot {
   worldX: number;
   facing: number;
   flashTicksLeft: number;
-}
-
-/** Throws unless a throwaway canvas can get a WebGL2 context. */
-function assertWebGl(): void {
-  if (document.createElement('canvas').getContext('webgl2') === null) {
-    throw new WebGlUnavailableError();
-  }
-}
-
-/** Creates the renderer, turning any context failure into the domain error. */
-function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-  assertWebGl();
-  try {
-    return new THREE.WebGLRenderer({ canvas, antialias: true });
-  } catch {
-    throw new WebGlUnavailableError();
-  }
 }
 
 /** Paints the soft round blob used as a contact shadow. */
@@ -151,7 +125,7 @@ export class MatchView {
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
 
   constructor(canvas: HTMLCanvasElement, visuals: readonly [FighterVisual, FighterVisual]) {
-    this.renderer = createRenderer(canvas);
+    this.renderer = createWebGlRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, 1, CAMERA_NEAR, CAMERA_FAR);
     this.arena = createArena();
@@ -202,7 +176,7 @@ export class MatchView {
     this.fx.dispose();
     this.telegraphs.dispose();
     this.arena.dispose();
-    this.renderer.dispose();
+    releaseWebGlRenderer(this.renderer);
   }
 
   /** Remembers the last two distinct states and returns the ticks elapsed since the last frame. */

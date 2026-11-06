@@ -1,0 +1,75 @@
+/**
+ * Builds the page and GPU resources of one match, and takes them all down again: a fresh canvas and
+ * view, the keyboard listeners, the HUD and, against the AI, the on-screen keys. Hotseat has no
+ * on-screen keys, as they would suit only one of the two players (ruling R22).
+ */
+
+import { getFighterDef } from '../core/data/fighters';
+import type { GameEvent } from '../core/types';
+import { KEY_LAYOUTS, KeyboardInput } from '../input/keyboard';
+import { MatchView } from '../render/matchView';
+import { Hud } from '../ui/hud';
+import { ScreenKeys } from '../ui/screenKeys';
+import type { MatchSession, MatchSetup } from './game';
+
+const STAGE_ID = 'stage';
+
+/** A match session, with its view and event log open to the dev-only hooks. */
+export interface LiveSession extends MatchSession {
+  matchView: MatchView;
+  eventLog: GameEvent[];
+}
+
+/** Builds a session; hudRoot holds the HUD and the canvas goes in just before it. */
+export function createMatchSession(setup: MatchSetup, hudRoot: HTMLElement): LiveSession {
+  const canvas = document.createElement('canvas');
+  canvas.id = STAGE_ID;
+  hudRoot.before(canvas);
+  const visuals = [
+    getFighterDef(setup.fighterIds[0]).visual,
+    getFighterDef(setup.fighterIds[1]).visual,
+  ] as const;
+  let matchView: MatchView;
+  try {
+    matchView = new MatchView(canvas, visuals);
+  } catch (error) {
+    canvas.remove();
+    throw error;
+  }
+  const keyboard = new KeyboardInput();
+  keyboard.attach(window);
+  const isAi = setup.mode === 'ai';
+  const names = [
+    getFighterDef(setup.fighterIds[0]).name,
+    getFighterDef(setup.fighterIds[1]).name,
+  ] as const;
+  const hud = new Hud(hudRoot, names, isAi);
+  const screenKeys = isAi ? new ScreenKeys(hudRoot, keyboard, KEY_LAYOUTS[0]) : null;
+  const eventLog: GameEvent[] = [];
+  return {
+    matchView,
+    eventLog,
+    view: matchView,
+    hud: {
+      update: (state) => {
+        const mine = hud.update(state).fighters[0];
+        screenKeys?.update(state.phase !== 'matchEnd', {
+          special: mine.specialReady,
+          super: mine.superReady,
+        });
+      },
+      consume: (events, state) => {
+        hud.consume(events, state);
+        if (import.meta.env.DEV) eventLog.push(...events);
+      },
+    },
+    readHeld: () => keyboard.read(),
+    dispose: () => {
+      keyboard.dispose();
+      screenKeys?.dispose();
+      hud.dispose();
+      matchView.dispose();
+      canvas.remove();
+    },
+  };
+}

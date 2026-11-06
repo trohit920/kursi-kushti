@@ -1,0 +1,67 @@
+/**
+ * Pure view-model of the results screen: the headline, a line of commentary, points gained and any
+ * fighters this match unlocked. It compares the save before and after the award, and only reads.
+ */
+
+import { getFighterDef } from '../core/data/fighters';
+import type { MatchResult, SaveData } from '../core/progression';
+import type { MatchState } from '../core/types';
+import { RESULT_QUIPS } from './copy';
+
+/** Winning margin in rounds that counts as a sweep. */
+const SWEEP_MARGIN = 2;
+
+/** What the results screen needs to know. */
+export interface ResultsInput {
+  before: SaveData;
+  after: SaveData;
+  result: MatchResult;
+  state: Pick<MatchState, 'winner' | 'isDraw' | 'roundWins'>;
+  names: readonly [string, string];
+}
+
+/** What the results screen shows. */
+export interface ResultsModel {
+  headline: string;
+  quip: string;
+  rounds: [number, number];
+  /** False in hotseat, where no points are at stake. */
+  showApproval: boolean;
+  approvalGained: number;
+  approvalTotal: number;
+  /** Names of fighters this match unlocked. */
+  newUnlocks: string[];
+}
+
+/** Headline of a finished match. */
+export function matchResultText(
+  state: Pick<MatchState, 'winner'>,
+  names: readonly [string, string],
+): string {
+  return state.winner === null ? "It's a draw!" : `${names[state.winner]} wins!`;
+}
+
+/** Picks the line of commentary for how the match went. */
+function quipFor(input: ResultsInput): string {
+  const { result, state } = input;
+  if (state.winner === null) return RESULT_QUIPS.draw;
+  if (result.mode === 'ai' && !result.playerWon) return RESULT_QUIPS.loss;
+  const margin = Math.abs(state.roundWins[0] - state.roundWins[1]);
+  return margin >= SWEEP_MARGIN ? RESULT_QUIPS.sweep : RESULT_QUIPS.close;
+}
+
+/** Works out the results screen from the match and the save before and after the award. */
+export function resultsModel(input: ResultsInput): ResultsModel {
+  const { before, after, result, state, names } = input;
+  return {
+    headline: matchResultText(state, names),
+    quip: quipFor(input),
+    rounds: [state.roundWins[0], state.roundWins[1]],
+    showApproval: result.mode === 'ai',
+    approvalGained: after.approval - before.approval,
+    approvalTotal: after.approval,
+    newUnlocks: after.unlocked
+      .filter((id) => !before.unlocked.includes(id))
+      .map((id) => getFighterDef(id).name),
+  };
+}

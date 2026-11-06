@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROUND_TICKS } from '../../src/core/constants';
 import { createMatch } from '../../src/core/match';
 import type { MatchState } from '../../src/core/types';
-import { calloutFor, healthFraction, matchResultText, timerSeconds } from '../../src/ui/hud';
-
-const NAMES: [string, string] = ['Red', 'Blue'];
+import { calloutFor, healthFraction, timerSeconds } from '../../src/ui/hud';
 
 /** Builds a match with phase and field overrides. */
 function matchWith(overrides: Partial<MatchState>): MatchState {
@@ -60,15 +58,7 @@ describe('calloutFor', () => {
     expect(calloutFor(roundEndWithKos([]))).toBe('TIME!');
   });
 
-  it('leaves the end of the match to the panel', () => {
+  it('leaves the end of the match to the results screen', () => {
     expect(calloutFor(matchWith({ phase: 'matchEnd' }))).toBeNull();
-  });
-});
-
-describe('matchResultText', () => {
-  it('names the winner or calls a draw', () => {
-    expect(matchResultText(matchWith({ winner: 0 }), NAMES)).toBe('Red wins!');
-    expect(matchResultText(matchWith({ winner: 1 }), NAMES)).toBe('Blue wins!');
-    expect(matchResultText(matchWith({ winner: null, isDraw: true }), NAMES)).toBe("It's a draw!");
   });
 });

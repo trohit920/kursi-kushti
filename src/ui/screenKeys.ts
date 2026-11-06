@@ -140,6 +140,10 @@ export class ScreenKeys {
   private readonly defs = new Map<string, ScreenKeyDef>();
   private readonly lastReady = new Map<string, boolean>();
   private shown = true;
+  private readonly onBlur = (): void => this.releasePointers();
+  private readonly onVisibility = (): void => {
+    if (document.hidden) this.releasePointers();
+  };
 
   constructor(parent: HTMLElement, keyboard: KeyboardInput, layout: KeyLayout) {
     this.keyboard = keyboard;
@@ -157,10 +161,16 @@ export class ScreenKeys {
     );
     this.root.append(this.buildCluster(inSlots(DPAD_SLOTS), 'dpad'), fight);
     parent.append(this.root);
-    window.addEventListener('blur', () => this.releasePointers());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.releasePointers();
-    });
+    window.addEventListener('blur', this.onBlur);
+    document.addEventListener('visibilitychange', this.onVisibility);
+  }
+
+  /** Lets go of every pointer, stops listening and removes the keys from the page. */
+  dispose(): void {
+    this.releasePointers();
+    window.removeEventListener('blur', this.onBlur);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.root.remove();
   }
 
   /** Shows or hides the keys, lights each one held and makes ready meter keys glow. */

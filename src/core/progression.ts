@@ -15,6 +15,8 @@ export const MAX_VOLUME = 100;
 export const LOSS_APPROVAL = 10;
 /** Score bonus per round won, added to approval and health percent. */
 export const SCORE_PER_ROUND_WON = 25;
+/** Most a final health percent can add to a score. */
+const MAX_HEALTH_PCT = 100;
 
 /** Fighters available from the first launch. */
 export const STARTER_FIGHTER_IDS: readonly string[] = [
@@ -122,6 +124,11 @@ function toCount(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
 }
 
+/** Keeps a health percent to a whole number in 0..100; anything not finite counts as 0. */
+function toHealthPct(value: number): number {
+  return Math.min(MAX_HEALTH_PCT, toCount(value));
+}
+
 function toVolume(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_VOLUME;
   return Math.min(MAX_VOLUME, Math.max(MIN_VOLUME, Math.trunc(value)));
@@ -214,7 +221,8 @@ function applyWin(save: SaveData, result: MatchResult, awarded: number): SaveDat
     fighterId: result.playerFighterId,
     difficulty,
     approval: awarded,
-    score: Math.trunc(awarded + result.healthPct + SCORE_PER_ROUND_WON * result.roundsWon),
+    score:
+      awarded + toHealthPct(result.healthPct) + SCORE_PER_ROUND_WON * toCount(result.roundsWon),
   };
   return {
     ...save,
