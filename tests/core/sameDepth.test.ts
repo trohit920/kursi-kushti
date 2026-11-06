@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Same-depth equivalence: while both fighters share a z, free movement must play exactly like the
  * side-view game. The inline numbers were recorded by running this file on the last commit before
  * depth existed, so any change here is a change to the game, not to the test.
@@ -240,15 +240,18 @@ describe('same depth equals the side view', () => {
     );
   });
 
-  it('AI-versus-AI matches end with the same numbers', () => {
+  // The AI now walks in depth, so these matches no longer stay on one line. The numbers are
+  // re-recorded as a regression snapshot of the 3D AI (Task 24); the same-depth guarantee itself
+  // is covered by the scripted cases above.
+  it('AI-versus-AI matches end with the recorded numbers of the 3D AI', () => {
     expect(aiMatch(['mody', 'cyber'], SEED)).toMatchInlineSnapshot(
-      `"winner 0 tick 4072 wins 2 0  | health 540 0 | x 1210 1560"`,
+      `"winner 0 tick 6652 wins 2 1  | health 1900 0 | x 71 40"`,
     );
     expect(aiMatch(['anna', 'tez'], SEED + 1)).toMatchInlineSnapshot(
-      `"winner 0 tick 5669 wins 2 1  | health 999 0 | x 1281 1333"`,
+      `"winner 1 tick 7066 wins 1 2  | health 0 1226 | x 916 643"`,
     );
     expect(aiMatch(['rahool', 'palti'], SEED + 2)).toMatchInlineSnapshot(
-      `"winner 0 tick 3520 wins 2 0  | health 900 0 | x 1483 1560"`,
+      `"winner 1 tick 6271 wins 1 2  | health 0 1015 | x 1122 920"`,
     );
   });
 });

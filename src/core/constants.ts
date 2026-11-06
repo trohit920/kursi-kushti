@@ -30,8 +30,15 @@ export const START_Z = 450;
 /** Lateral half-size of a melee hit's floor box, in world units. */
 export const HIT_HALF_DEPTH = 35;
 
-/** Lateral half-size of a special or super zone's floor box, in world units. */
-export const ZONE_HALF_DEPTH = 140;
+/**
+ * Lateral half-size of a special's floor box, in world units. With the 40 unit hurtbox radius a
+ * defender must reach 115 units from the centre line, which a normal walker can do from a short way
+ * into the startup (see the dodge window tests).
+ */
+export const SPECIAL_ZONE_HALF_DEPTH = 75;
+
+/** Lateral half-size of a super's floor box, in world units: wide, so only an early sidestep escapes it. */
+export const SUPER_ZONE_HALF_DEPTH = 140;
 
 /** Share of the walking speed each axis gets on a diagonal, in thousandths. */
 export const DIAGONAL_WALK_PERMILLE = 707;

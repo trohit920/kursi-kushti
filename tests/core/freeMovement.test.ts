@@ -11,9 +11,10 @@ import {
   START_Z,
   WALK_SPEED,
 } from '../../src/core/constants';
+import { getFighterDef } from '../../src/core/data/fighters';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { randomInt } from '../../src/core/rng';
-import { type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
+import { type FighterDef, type InputFrame, type MatchState, NO_INPUT } from '../../src/core/types';
 import { deepFreeze, run, skipIntro } from './helpers';
 
 const SEED = 42;
@@ -34,8 +35,16 @@ function fightAt(
   [x0, z0]: [number, number],
   [x1, z1]: [number, number],
   ids: [string, string] = ['mody', 'cyber'],
+  walkSpeed?: number,
 ): MatchState {
-  const state = skipIntro(createMatch({ fighterIds: ids, seed: SEED }));
+  const defs: [FighterDef, FighterDef] | undefined =
+    walkSpeed === undefined
+      ? undefined
+      : [
+          { ...getFighterDef(ids[0]), walkSpeed },
+          { ...getFighterDef(ids[1]), walkSpeed },
+        ];
+  const state = skipIntro(createMatch({ fighterIds: ids, seed: SEED, defs }));
   state.fighters[0].x = x0;
   state.fighters[0].z = z0;
   state.fighters[1].x = x1;
@@ -290,26 +299,35 @@ describe('separation', () => {
     ['high corner', 1560, 860, 1540, 830, DOWN_RIGHT],
     ['side wall', 40, 450, 80, 470, LEFT],
     ['back wall', 800, 40, 830, 80, UP],
-  ])('holds the pair still with no overlap against the %s', (_label, x0, z0, x1, z1, input) => {
-    let state = fightAt([x0, z0], [x1, z1]);
-    const settledFrom = 60;
-    let positions = '';
-    for (let tick = 0; tick < 2 * settledFrom; tick++) {
-      state = stepMatch(state, [input, input]);
-      const [first, second] = state.fighters;
-      expect(distanceSquared(state)).toBeGreaterThanOrEqual(MIN_DISTANCE ** 2);
-      for (const fighter of state.fighters) {
-        expect(fighter.x).toBeGreaterThanOrEqual(FIGHTER_HALF_WIDTH);
-        expect(fighter.x).toBeLessThanOrEqual(ARENA_WIDTH - FIGHTER_HALF_WIDTH);
-        expect(fighter.z).toBeGreaterThanOrEqual(FIGHTER_HALF_WIDTH);
-        expect(fighter.z).toBeLessThanOrEqual(ARENA_DEPTH - FIGHTER_HALF_WIDTH);
+    ['back wall with an exact x tie, speed 5', 800, 40, 800, 90, UP, 5],
+    ['back wall with an exact x tie, speed 6', 800, 40, 800, 90, UP, 6],
+    ['back wall with an exact x tie, speed 7', 800, 40, 800, 90, UP, 7],
+    ['front wall with an exact x tie, speed 5', 800, 860, 800, 810, DOWN, 5],
+    ['front wall with an exact x tie, speed 7', 800, 860, 800, 810, DOWN, 7],
+  ] as Array<[string, number, number, number, number, InputFrame, number?]>)(
+    'holds the pair still with no overlap against the %s',
+    (_label, x0, z0, x1, z1, input, speed) => {
+      let state = fightAt([x0, z0], [x1, z1], ['mody', 'cyber'], speed);
+      const settledFrom = 60;
+      let positions = '';
+      for (let tick = 0; tick < 2 * settledFrom; tick++) {
+        state = stepMatch(state, [input, input]);
+        const [first, second] = state.fighters;
+        expect(distanceSquared(state)).toBeGreaterThanOrEqual(MIN_DISTANCE ** 2);
+        for (const fighter of state.fighters) {
+          expect(fighter.x).toBeGreaterThanOrEqual(FIGHTER_HALF_WIDTH);
+          expect(fighter.x).toBeLessThanOrEqual(ARENA_WIDTH - FIGHTER_HALF_WIDTH);
+          expect(fighter.z).toBeGreaterThanOrEqual(FIGHTER_HALF_WIDTH);
+          expect(fighter.z).toBeLessThanOrEqual(ARENA_DEPTH - FIGHTER_HALF_WIDTH);
+        }
+        if (tick === settledFrom)
+          positions = JSON.stringify([first.x, first.z, second.x, second.z]);
+        if (tick > settledFrom) {
+          expect(JSON.stringify([first.x, first.z, second.x, second.z])).toBe(positions);
+        }
       }
-      if (tick === settledFrom) positions = JSON.stringify([first.x, first.z, second.x, second.z]);
-      if (tick > settledFrom) {
-        expect(JSON.stringify([first.x, first.z, second.x, second.z])).toBe(positions);
-      }
-    }
-  });
+    },
+  );
 
   it('never overlaps or leaves the arena under random walking', () => {
     const inputs: InputFrame[] = [
@@ -340,19 +358,25 @@ describe('separation', () => {
   });
 });
 
-describe('AI in this task', () => {
-  it('keeps its z unchanged for a whole match', () => {
+describe('AI on the floor', () => {
+  it('uses depth during a whole match and stays inside the arena', () => {
     const params = DIFFICULTIES.cm;
     let state = createMatch({ fighterIds: ['mody', 'cyber'], seed: SEED });
     let first = createAiMemory(SEED);
     let second = createAiMemory(SEED + 100);
+    const depths = new Set<number>();
     while (state.phase !== 'matchEnd') {
       const a = decideAi(state, 0, params, first);
       const b = decideAi(state, 1, params, second);
       first = a.memory;
       second = b.memory;
       state = stepMatch(state, [a.input, b.input]);
-      expect(state.fighters.map((fighter) => fighter.z)).toEqual([START_Z, START_Z]);
+      for (const fighter of state.fighters) {
+        depths.add(fighter.z);
+        expect(fighter.z).toBeGreaterThanOrEqual(FIGHTER_HALF_WIDTH);
+        expect(fighter.z).toBeLessThanOrEqual(ARENA_DEPTH - FIGHTER_HALF_WIDTH);
+      }
     }
+    expect(depths.size).toBeGreaterThan(1);
   });
 });

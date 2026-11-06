@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ARENA_DEPTH, ARENA_WIDTH, SPECIAL_MAX, SUPER_MAX } from '../../src/core/constants';
+import { getFighterDef } from '../../src/core/data/fighters';
 import { createMatch, stepMatch } from '../../src/core/match';
 import { randomInt } from '../../src/core/rng';
 import {
@@ -18,6 +19,9 @@ const KICK: InputFrame = { ...NO_INPUT, kick: true };
 const SPECIAL: InputFrame = { ...NO_INPUT, special: true };
 const SUPER: InputFrame = { ...NO_INPUT, super: true };
 const HEALTH = 3000;
+const MIRROR_BLOCKS = 200;
+const BLOCK_TICKS = 7;
+const METER_REFILL_BLOCKS = 20;
 
 /** Fight with full meters and no shield, the fighters at the given floor positions. */
 function fightAt(
@@ -89,22 +93,41 @@ describe('mirror fairness through the arena centre', () => {
     };
   }
 
-  it.each([
-    [['mody', 'cyber'], SEED],
-    [['mody', 'mody'], SEED + 1],
-    [['rahool', 'gavel'], SEED + 2],
-  ] as Array<[[string, string], number]>)(
-    'keeps %j mirrored under mirrored scripts',
-    (ids, seed) => {
-      let state = fightAt([600, 300], [760, 410], ids);
+  /**
+   * Documented exceptions, left out rather than hoped away with lucky seeds:
+   * 1. Home Turf is bound to the seat (its home half is the seat's starting half), so a mirrored
+   *    match deliberately differs for fighters with that passive; they are not paired here.
+   * 2. A finished round puts both seats back on their fixed starting sides, which is not a mirror
+   *    of the earlier positions; each script stops comparing when the round leaves the fight phase.
+   */
+  const MIRRORED_PAIRS: Array<[string, string]> = [
+    ['mody', 'cyber'],
+    ['mody', 'mody'],
+    ['rahool', 'gavel'],
+    ['tez', 'palti'],
+    ['ribbon', 'camera'],
+    ['maya', 'cockroach'],
+    ['kejri', 'rahool'],
+  ];
+  const MIRROR_SEEDS = [SEED, SEED + 1, SEED + 2, SEED + 3, SEED + 4, SEED + 5];
+
+  it('leaves out every fighter whose passive is bound to its seat', () => {
+    for (const pair of MIRRORED_PAIRS) {
+      for (const id of pair) expect(getFighterDef(id).passive).not.toBe('homeTurf');
+    }
+  });
+
+  it.each(MIRRORED_PAIRS)('keeps %s versus %s mirrored under mirrored scripts', (first, second) => {
+    let hits = 0;
+    for (const seed of MIRROR_SEEDS) {
+      let state = fightAt([600, 300], [760, 410], [first, second]);
       let mirror = mirrorState(state);
       let rng = seed;
-      let hits = 0;
-      for (let block = 0; block < 200; block++) {
-        const first = randomInt(rng, INPUTS.length);
-        const second = randomInt(first.state, INPUTS.length);
-        rng = second.state;
-        if (block % 20 === 0) {
+      for (let block = 0; block < MIRROR_BLOCKS && state.phase === 'fight'; block++) {
+        const left = randomInt(rng, INPUTS.length);
+        const right = randomInt(left.state, INPUTS.length);
+        rng = right.state;
+        if (block % METER_REFILL_BLOCKS === 0) {
           for (const match of [state, mirror]) {
             for (const fighter of match.fighters) {
               fighter.special = SPECIAL_MAX;
@@ -113,20 +136,21 @@ describe('mirror fairness through the arena centre', () => {
           }
         }
         const inputs: [InputFrame, InputFrame] = [
-          INPUTS[first.value] ?? NO_INPUT,
-          INPUTS[second.value] ?? NO_INPUT,
+          INPUTS[left.value] ?? NO_INPUT,
+          INPUTS[right.value] ?? NO_INPUT,
         ];
-        for (let tick = 0; tick < 7; tick++) {
+        for (let tick = 0; tick < BLOCK_TICKS && state.phase === 'fight'; tick++) {
           state = stepMatch(state, inputs);
           mirror = stepMatch(mirror, [mirroredInput(inputs[0]), mirroredInput(inputs[1])]);
+          if (state.phase !== 'fight') break;
           hits += state.events.filter((event) => event.type === 'hit').length;
           expect(mirror.fighters[0]).toEqual(mirrorFighter(state.fighters[0]));
           expect(mirror.fighters[1]).toEqual(mirrorFighter(state.fighters[1]));
         }
       }
-      expect(hits).toBeGreaterThan(0);
-    },
-  );
+    }
+    expect(hits).toBeGreaterThan(0);
+  });
 });
 
 describe('state stays clean', () => {

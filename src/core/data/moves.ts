@@ -58,11 +58,12 @@ const DAMAGE_TUNING: Readonly<Record<string, DamageTuning>> = {
   ribbon: { finisher: 70, special: 80, super: 480 },
   tez: { finisher: 80, special: 90, super: 540 },
   anna: { finisher: 110, special: 120, super: 750 },
-  rahool: { finisher: 150, special: 160, super: 950 },
+  rahool: { finisher: 165, special: 175, super: 1000 },
   kejri: { finisher: 120, special: 130, super: 800 },
-  camera: { finisher: 120, special: 130, super: 800 },
+  camera: { finisher: 135, special: 145, super: 880 },
+  cockroach: { finisher: 116, special: 126, super: 770 },
   palti: { finisher: 130, special: 140, super: 850 },
-  maya: { finisher: 140, special: 150, super: 900 },
+  maya: { finisher: 125, special: 135, super: 820 },
 };
 
 /** Damage of a move of the given kind for the fighter whose id starts the move id. */

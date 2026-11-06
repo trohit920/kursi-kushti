@@ -9,8 +9,8 @@ import {
   FIGHTER_HALF_WIDTH,
   HIT_HALF_DEPTH,
   SPECIAL_MAX,
+  SPECIAL_ZONE_HALF_DEPTH,
   SUPER_MAX,
-  ZONE_HALF_DEPTH,
 } from '../../src/core/constants';
 import { getFighterDef } from '../../src/core/data/fighters';
 import { getMove } from '../../src/core/data/moves';
@@ -199,7 +199,9 @@ describe('sidestepping', () => {
     expect(stood.fighters[1].health).toBeLessThan(HEALTH);
     const stepped = pressAndPlay(start, SPECIAL, DOWN, total);
     expect(stepped.fighters[1].health).toBe(HEALTH);
-    expect(stepped.fighters[1].z - 450).toBeGreaterThan(ZONE_HALF_DEPTH + FIGHTER_HALF_WIDTH);
+    expect(stepped.fighters[1].z - 450).toBeGreaterThan(
+      SPECIAL_ZONE_HALF_DEPTH + FIGHTER_HALF_WIDTH,
+    );
   });
 });
 
@@ -240,7 +242,7 @@ describe('zones as oriented boxes', () => {
       dirZ: 800,
       near: zone?.offset,
       far: (zone?.offset ?? 0) + (zone?.width ?? 0),
-      halfDepth: ZONE_HALF_DEPTH,
+      halfDepth: SPECIAL_ZONE_HALF_DEPTH,
     });
   });
 
@@ -256,8 +258,8 @@ describe('zones as oriented boxes', () => {
     expect(next.telegraphs[0]).toMatchObject({ x0: 540, x1: 840 });
     const angled = stepMatch(fightAt([500, 100], [800, 500]), [SPECIAL, NO_INPUT]);
     const telegraph = angled.telegraphs[0];
-    expect(telegraph?.x0).toBe(500 + 24 - 112);
-    expect(telegraph?.x1).toBe(500 + 204 + 112);
+    expect(telegraph?.x0).toBe(500 + 24 - 60);
+    expect(telegraph?.x1).toBe(500 + 204 + 60);
   });
 
   it('is equally fair at a wall: same relative placement, same outcome, on both axes', () => {

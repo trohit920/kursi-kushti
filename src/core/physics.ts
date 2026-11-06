@@ -205,6 +205,29 @@ function ceilDiv(dividend: number, divisor: number): number {
   return truncDiv(dividend + divisor - 1, divisor);
 }
 
+/** Which fighter a wall holds on one axis after a push, or null when neither crossed it. */
+function pinnedAxis(first: number, second: number, low: number, high: number): 0 | 1 | null {
+  if (shiftIntoRange(first, low, high) !== 0) return 0;
+  return shiftIntoRange(second, low, high) !== 0 ? 1 : null;
+}
+
+/**
+ * Rounding each half of a push up can clear an overlap by one unit too many. When a wall holds one
+ * fighter, the free fighter gives that unit back, so a walker pressing a pinned fighter settles at
+ * exactly the touching distance instead of alternating between two spacings. `signedOvershoot` is
+ * the overshoot with the sign of the second fighter's offset from the first.
+ */
+function trimOvershoot(
+  first: FighterState,
+  second: FighterState,
+  axis: 'x' | 'z',
+  pinned: 0 | 1,
+  signedOvershoot: number,
+): void {
+  if (pinned === 0) second[axis] -= signedOvershoot;
+  else first[axis] += signedOvershoot;
+}
+
 /**
  * Pushes overlapping circles at different depths apart along the line between them. Each axis push
  * rounds up and each fighter takes half rounded up, so one step always clears the overlap and the
@@ -225,7 +248,13 @@ function separateCircles(first: FighterState, second: FighterState): void {
   second.x += eachX;
   first.z -= eachZ;
   second.z += eachZ;
+  const overshootX = 2 * Math.abs(eachX) - pushX;
+  const overshootZ = 2 * Math.abs(eachZ) - pushZ;
+  const pinnedX = pinnedAxis(first.x, second.x, MIN_X, MAX_X);
+  const pinnedZ = pinnedAxis(first.z, second.z, MIN_Z, MAX_Z);
   shiftPairInsideWalls(first, second);
+  if (pinnedX !== null) trimOvershoot(first, second, 'x', pinnedX, Math.sign(offsetX) * overshootX);
+  if (pinnedZ !== null) trimOvershoot(first, second, 'z', pinnedZ, Math.sign(offsetZ) * overshootZ);
 }
 
 /** Keeps grounded fighters from overlapping; a wall-pinned fighter shifts the other instead. */

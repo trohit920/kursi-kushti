@@ -71,6 +71,7 @@ describe('difficulty ladder', () => {
       expect(strong.dodgePct).toBeGreaterThan(weak.dodgePct);
       expect(strong.comboPct).toBeGreaterThanOrEqual(weak.comboPct);
       expect(strong.meterPct).toBeGreaterThan(weak.meterPct);
+      expect(strong.strafePct).toBeGreaterThan(weak.strafePct);
     }
   });
 });

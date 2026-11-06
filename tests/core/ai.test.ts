@@ -33,6 +33,7 @@ describe('difficulty table', () => {
       dodgePct: 5,
       comboPct: 0,
       meterPct: 20,
+      strafePct: 3,
     });
     expect(DIFFICULTIES.mla).toEqual({
       decisionIntervalTicks: 18,
@@ -41,6 +42,7 @@ describe('difficulty table', () => {
       dodgePct: 25,
       comboPct: 25,
       meterPct: 50,
+      strafePct: 10,
     });
     expect(DIFFICULTIES.cm).toEqual({
       decisionIntervalTicks: 10,
@@ -49,6 +51,7 @@ describe('difficulty table', () => {
       dodgePct: 55,
       comboPct: 60,
       meterPct: 80,
+      strafePct: 22,
     });
     expect(DIFFICULTIES.pm).toEqual({
       decisionIntervalTicks: 5,
@@ -57,6 +60,7 @@ describe('difficulty table', () => {
       dodgePct: 80,
       comboPct: 90,
       meterPct: 100,
+      strafePct: 35,
     });
   });
 });

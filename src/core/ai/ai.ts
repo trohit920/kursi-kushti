@@ -9,11 +9,13 @@ import { canAct } from '../attacks';
 import {
   CHAIN_LENGTH,
   FIGHTER_HALF_WIDTH,
+  HIT_HALF_DEPTH,
   PERCENT_SCALE,
   SPECIAL_MAX,
   SUPER_MAX,
 } from '../constants';
 import { getMove } from '../data/moves';
+import { boxHitsCircle, type FloorBox } from '../geometry';
 import { randomInt } from '../rng';
 import { createTelegraph, zoneContains } from '../telegraphs';
 import {
@@ -26,7 +28,18 @@ import {
   type Telegraph,
 } from '../types';
 import type { DifficultyParams } from './difficulty';
+import {
+  approachInput,
+  centerInput,
+  driftApproachInput,
+  isAtWall,
+  retreatInput,
+  strafeInput,
+} from './movement';
 import { type AiReaction, planReaction, reactionInput } from './reaction';
+
+/** Ticks standing on a wall after which the AI walks back to the middle instead of fighting on. */
+const WALL_PATIENCE_TICKS = 60;
 
 /** AI state carried between ticks: generator, next planning tick, current plan and open follow-ups. */
 export interface AiMemory {
@@ -39,6 +52,8 @@ export interface AiMemory {
   combo: AttackButton[] | null;
   /** Match tick on which the open sequence began. */
   comboStartTick: number;
+  /** Consecutive ticks this fighter has stood on a wall; reset the moment it steps off. */
+  wallTicks: number;
 }
 
 /** Result of one AI call: the input to play this tick and the updated memory. */
@@ -56,12 +71,8 @@ export function createAiMemory(seed: number): AiMemory {
     reaction: null,
     combo: null,
     comboStartTick: 0,
+    wallTicks: 0,
   };
-}
-
-/** Builds a walking plan toward (direction 1 = right) or away from the given side. */
-function walkPlan(goRight: boolean): InputFrame {
-  return { ...NO_INPUT, right: goRight, left: !goRight };
 }
 
 /** Returns the opponent's side index. */
@@ -69,13 +80,28 @@ function otherSide(self: 0 | 1): 0 | 1 {
   return self === 0 ? 1 : 0;
 }
 
-/** True when the foe is in a normal attack that could reach this fighter and has not yet finished. */
+/** True when the foe is in a normal attack whose fixed box covers this fighter and is not yet over. */
 function isThreatened(me: FighterState, foe: FighterState): boolean {
   const attack = foe.attack;
   if (attack === null || !me.grounded) return false;
   const move = getMove(attack.moveId);
-  const live = attack.frame < move.startup + move.active;
-  return live && move.zone === null && Math.abs(foe.x - me.x) < move.reach + FIGHTER_HALF_WIDTH;
+  if (attack.frame >= move.startup + move.active || move.zone !== null) return false;
+  const box: FloorBox = {
+    originX: foe.x,
+    originZ: foe.z,
+    dirX: attack.dirX,
+    dirZ: attack.dirZ,
+    near: 0,
+    far: move.reach,
+    halfDepth: HIT_HALF_DEPTH,
+  };
+  return boxHitsCircle(box, me.x, me.z, FIGHTER_HALF_WIDTH);
+}
+
+/** True when the foe is within punch reach on the floor, measured between the two centres. */
+function inPunchRange(me: FighterState, foe: FighterState): boolean {
+  const reach = getMove('punch').reach;
+  return (foe.x - me.x) ** 2 + (foe.z - me.z) ** 2 <= reach * reach;
 }
 
 /** Picks the zone move to fire now: the super when ready and covering the foe, else the special. */
@@ -115,6 +141,25 @@ function rollPercent(rngState: number): { value: number; state: number } {
   return randomInt(rngState, PERCENT_SCALE);
 }
 
+/**
+ * Chooses how to move this interval, or null when the AI is in range and ready to attack. Out of
+ * range it closes along the line to the foe, drifting sideways when it strafes; in range a strafe
+ * circles the foe and a held-back roll retreats.
+ */
+function positioningPlan(
+  me: FighterState,
+  foe: FighterState,
+  strafing: boolean,
+  sideRoll: number,
+  holdsBack: boolean,
+): InputFrame | null {
+  if (!inPunchRange(me, foe)) {
+    return strafing ? driftApproachInput(me, foe, sideRoll) : approachInput(me, foe);
+  }
+  if (strafing) return strafeInput(me, foe, sideRoll);
+  return holdsBack ? retreatInput(me, foe, sideRoll) : null;
+}
+
 /** Plans a new behaviour, drawing its percentage rolls from the memory's generator. */
 function replan(
   state: MatchState,
@@ -128,9 +173,11 @@ function replan(
   const comboDraw = rollPercent(attackDraw.state);
   const guardDraw = rollPercent(comboDraw.state);
   const meterDraw = rollPercent(guardDraw.state);
+  const strafeDraw = rollPercent(meterDraw.state);
+  const sideDraw = rollPercent(strafeDraw.state);
   const base = {
     ...memory,
-    rngState: meterDraw.state,
+    rngState: sideDraw.state,
     nextDecisionTick: state.tick + params.decisionIntervalTicks,
   };
   const zoneMove = readyZoneMove(state, self);
@@ -141,10 +188,16 @@ function replan(
   if (isThreatened(me, foe) && guardDraw.value < params.blockPct) {
     return { ...base, plan: { ...NO_INPUT, parry: true } };
   }
-  const towardRight = foe.x > me.x;
-  if (Math.abs(foe.x - me.x) > getMove('punch').reach)
-    return { ...base, plan: walkPlan(towardRight) };
-  if (attackDraw.value >= params.attackPct) return { ...base, plan: walkPlan(!towardRight) };
+  if (memory.wallTicks >= WALL_PATIENCE_TICKS) return { ...base, plan: centerInput(me) };
+  const strafing = strafeDraw.value < params.strafePct;
+  const moving = positioningPlan(
+    me,
+    foe,
+    strafing,
+    sideDraw.value,
+    attackDraw.value >= params.attackPct,
+  );
+  if (moving !== null) return { ...base, plan: moving };
   if (comboDraw.value < params.comboPct) {
     const combo = pickSequence(state.defs[self], comboDraw.value);
     return { ...base, plan: { ...NO_INPUT }, combo, comboStartTick: state.tick };
@@ -215,9 +268,13 @@ export function decideAi(
   params: DifficultyParams,
   memory: AiMemory,
 ): AiDecision {
-  if (state.phase !== 'fight') return { input: { ...NO_INPUT }, memory };
+  if (state.phase !== 'fight')
+    return { input: { ...NO_INPUT }, memory: { ...memory, wallTicks: 0 } };
+  const wallTicks = isAtWall(state.fighters[self]) ? memory.wallTicks + 1 : 0;
   const due = state.tick >= memory.nextDecisionTick;
-  let next = due ? senseWarning(state, self, params, memory) : memory;
+  let next = due
+    ? senseWarning(state, self, params, { ...memory, wallTicks })
+    : { ...memory, wallTicks };
   if (due && next.combo === null) next = replan(state, self, params, next);
   const previous = state.fighters[self].previousInput;
   const dodge = reactionInput(state, next.reaction);

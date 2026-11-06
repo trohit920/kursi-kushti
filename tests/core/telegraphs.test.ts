@@ -5,9 +5,9 @@ import {
   PERFECT_BLOCK_WINDOW_TICKS,
   ROUND_END_TICKS,
   SPECIAL_MAX,
+  SPECIAL_ZONE_HALF_DEPTH,
   START_Z,
   SUPER_MAX,
-  ZONE_HALF_DEPTH,
   ZONE_MAX_HIT_Y,
 } from '../../src/core/constants';
 import { getMove } from '../../src/core/data/moves';
@@ -240,7 +240,7 @@ describe('ground warning', () => {
       dirZ: 0,
       near: 40,
       far: 40 + 300,
-      halfDepth: ZONE_HALF_DEPTH,
+      halfDepth: SPECIAL_ZONE_HALF_DEPTH,
       x0: ATTACKER_X + 40,
       x1: ATTACKER_X + 40 + 300,
       activeTick: start.tick + SPECIAL_MOVE.startup,
@@ -294,7 +294,7 @@ describe('ground warning', () => {
         dirZ: 0,
         near: 0,
         far: 100,
-        halfDepth: ZONE_HALF_DEPTH,
+        halfDepth: SPECIAL_ZONE_HALF_DEPTH,
         x0: 0,
         x1: 100,
         activeTick: 1,
