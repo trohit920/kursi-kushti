@@ -28,10 +28,10 @@ export const START_X: readonly [number, number] = [500, 1100];
 export const START_Z = 450;
 
 /** Lateral half-size of a melee hit's floor box, in world units. */
-export const HIT_HALF_DEPTH = 70;
+export const HIT_HALF_DEPTH = 35;
 
 /** Lateral half-size of a special or super zone's floor box, in world units. */
-export const ZONE_HALF_DEPTH = 150;
+export const ZONE_HALF_DEPTH = 140;
 
 /** Share of the walking speed each axis gets on a diagonal, in thousandths. */
 export const DIAGONAL_WALK_PERMILLE = 707;

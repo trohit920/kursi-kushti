@@ -123,6 +123,7 @@ export function applyBlock(state: MatchState, hit: Hit): void {
     moveId: hit.move.id,
     damage: chip,
     x: defender.x,
+    z: defender.z,
     y: attacker.y + Math.trunc((HITBOX_BOTTOM + HITBOX_TOP) / MIDPOINT_DIVISOR),
   });
 }

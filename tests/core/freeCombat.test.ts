@@ -5,6 +5,7 @@ import {
   ARENA_DEPTH,
   ARENA_WIDTH,
   CHAIN_LUNGE_KNOCKBACK,
+  CHAIN_WINDOW_TICKS,
   FIGHTER_HALF_WIDTH,
   HIT_HALF_DEPTH,
   SPECIAL_MAX,
@@ -15,6 +16,7 @@ import { getFighterDef } from '../../src/core/data/fighters';
 import { getMove } from '../../src/core/data/moves';
 import { createMatch, stepMatch } from '../../src/core/match';
 import {
+  type AttackButton,
   type FighterState,
   type InputFrame,
   type MatchState,
@@ -34,6 +36,7 @@ const HEALTH = 3000;
 const FAST_WALK_SPEED = 24;
 const DIAGONAL_GAP = 100;
 const PERFECT_WINDOW_PASSED = 20;
+const WALK_INTO_DEPTH_TICKS = 20;
 
 /** Fight with full meters and no shield, the fighters at the given floor positions. */
 function fightAt(
@@ -120,18 +123,54 @@ describe('melee on the floor', () => {
 });
 
 describe('sidestepping', () => {
-  it('walks a fast enough fighter off a committed punch', () => {
-    const quick = { ...getFighterDef('cyber'), walkSpeed: FAST_WALK_SPEED };
-    const defs: [typeof quick, typeof quick] = [getFighterDef('mody'), quick];
-    const start = skipIntro(createMatch({ fighterIds: ['mody', 'cyber'], seed: SEED, defs }));
-    start.fighters[1].passive.shieldHp = 0;
-    start.fighters[0].x = 700;
-    start.fighters[1].x = 800;
-    const stood = pressAndPlay(start, PUNCH, NO_INPUT, 8);
-    expect(stood.fighters[1].health).toBeLessThan(HEALTH);
-    const stepped = pressAndPlay(start, PUNCH, DOWN, 8);
+  /** Health fighter 1 keeps when it walks down from dead-on as fighter 0 presses the button. */
+  function afterSidestep(
+    ids: [string, string],
+    gap: number,
+    button: InputFrame,
+    chain: AttackButton[] = [],
+  ): number {
+    const start = fightAt([500, 450], [500 + gap, 450], ids);
+    start.fighters[0].chain = chain;
+    start.fighters[0].chainTicksLeft = CHAIN_WINDOW_TICKS;
+    return pressAndPlay(start, button, DOWN, SETTLE_TICKS).fighters[1].health;
+  }
+
+  it('cannot sidestep a punch: 6 ticks at speed 6 is 36 of the 75 needed', () => {
+    expect(afterSidestep(['mody', 'cyber'], 100, PUNCH)).toBe(HEALTH - getMove('punch').damage);
+    expect(afterSidestep(['mody', 'rahool'], 100, PUNCH)).toBeLessThan(
+      getFighterDef('rahool').maxHealth,
+    );
+  });
+
+  it('sidesteps a kick only at the outer range, sooner for a fast fighter', () => {
+    const kick = getMove('kick').damage;
+    expect(afterSidestep(['mody', 'cyber'], 165, KICK)).toBe(HEALTH - kick);
+    expect(afterSidestep(['mody', 'cyber'], 166, KICK)).toBe(HEALTH);
+    const fastHealth = getFighterDef('rahool').maxHealth;
+    expect(afterSidestep(['mody', 'rahool'], 120, KICK)).toBeLessThan(fastHealth);
+    expect(afterSidestep(['mody', 'rahool'], 158, KICK)).toBeLessThan(fastHealth);
+    expect(afterSidestep(['mody', 'rahool'], 159, KICK)).toBe(fastHealth);
+  });
+
+  it('sidesteps a chain finisher only beyond its lunge: from 254 at speed 6', () => {
+    const chain: AttackButton[] = ['punch', 'punch'];
+    const finisher = getMove('mody_finisher_a').damage;
+    expect(afterSidestep(['mody', 'cyber'], 120, KICK, chain)).toBeLessThan(HEALTH);
+    expect(afterSidestep(['mody', 'cyber'], 253, KICK, chain)).toBe(HEALTH - finisher);
+    expect(afterSidestep(['mody', 'cyber'], 254, KICK, chain)).toBe(HEALTH);
+  });
+
+  it('walks a normal fighter out of a startup 30 special on the depth axis', () => {
+    const start = fightAt([500, 450], [800, 450]);
+    const move = getMove('mody_special');
+    const total = move.startup + move.active + 2;
+    expect(move.startup).toBe(30);
+    expect(getFighterDef('cyber').walkSpeed).toBe(6);
+    const stood = pressAndPlay(start, SPECIAL, NO_INPUT, total);
+    expect(stood.fighters[1].health).toBe(HEALTH - move.damage);
+    const stepped = pressAndPlay(start, SPECIAL, DOWN, total);
     expect(stepped.fighters[1].health).toBe(HEALTH);
-    expect(stepped.fighters[1].z - 450).toBeGreaterThan(HIT_HALF_DEPTH + FIGHTER_HALF_WIDTH);
   });
 
   it('does not track a defender who walks off the line of a fixed attack', () => {
@@ -217,8 +256,8 @@ describe('zones as oriented boxes', () => {
     expect(next.telegraphs[0]).toMatchObject({ x0: 540, x1: 840 });
     const angled = stepMatch(fightAt([500, 100], [800, 500]), [SPECIAL, NO_INPUT]);
     const telegraph = angled.telegraphs[0];
-    expect(telegraph?.x0).toBe(500 + 24 - 120);
-    expect(telegraph?.x1).toBe(500 + 204 + 120);
+    expect(telegraph?.x0).toBe(500 + 24 - 112);
+    expect(telegraph?.x1).toBe(500 + 204 + 112);
   });
 
   it('is equally fair at a wall: same relative placement, same outcome, on both axes', () => {
@@ -319,6 +358,55 @@ describe('knockback', () => {
     const movedZ = state.fighters[1].z - 180;
     expect(Math.abs(movedX - Math.trunc((travel * 600) / 1000))).toBeLessThanOrEqual(1);
     expect(Math.abs(movedZ - Math.trunc((travel * 800) / 1000))).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('knockback of a zone hit', () => {
+  const MOVE = getMove('mody_super');
+  const TO_ACTIVE = MOVE.startup + 1;
+  const TRAVEL = (MOVE.knockback * (MOVE.knockback + 1)) / 2;
+
+  it('pushes along the zone direction when the zone crosses depth', () => {
+    const start = fightAt([500, 100], [680, 340]);
+    const state = pressAndPlay(start, SUPER, NO_INPUT, TO_ACTIVE + SETTLE_TICKS).fighters[1];
+    expect(state.health).toBeLessThan(HEALTH);
+    expect(Math.abs(state.x - 680 - Math.trunc((TRAVEL * 600) / 1000))).toBeLessThanOrEqual(1);
+    expect(Math.abs(state.z - 340 - Math.trunc((TRAVEL * 800) / 1000))).toBeLessThanOrEqual(1);
+  });
+
+  it('follows the zone, not the line to where the defender has walked in depth', () => {
+    let state = fightAt([500, 450], [800, 450]);
+    for (let tick = 0; tick < TO_ACTIVE; tick++) {
+      const walk = tick < WALK_INTO_DEPTH_TICKS ? DOWN : NO_INPUT;
+      state = stepMatch(state, [tick === 0 ? SUPER : NO_INPUT, walk]);
+    }
+    const defender = state.fighters[1];
+    expect(defender.z).toBe(450 + WALK_INTO_DEPTH_TICKS * 6);
+    expect(defender.health).toBeLessThan(HEALTH);
+    expect([defender.knockbackDirX, defender.knockbackDirZ]).toEqual([1000, 0]);
+    const settled = run(state, IDLE, SETTLE_TICKS).fighters[1];
+    expect(settled.z).toBe(defender.z);
+    expect(settled.x).toBe(defender.x + TRAVEL);
+  });
+
+  it('keeps its direction when the defender crosses behind the attacker', () => {
+    const pressed = stepMatch(fightAt([500, 450], [800, 450]), [SUPER, NO_INPUT]);
+    pressed.fighters[1].x = 420;
+    const hit = run(pressed, IDLE, MOVE.startup).fighters[1];
+    expect(hit.health).toBeLessThan(HEALTH);
+    expect([hit.knockbackDirX, hit.knockbackDirZ]).toEqual([1000, 0]);
+  });
+});
+
+describe('hit and block events', () => {
+  it('carry the depth of the defender', () => {
+    const start = fightAt([500, 300], [560, 380]);
+    const hit = pressAndPlay(start, PUNCH, NO_INPUT, getMove('punch').startup + 1);
+    expect(hit.events.find((event) => event.type === 'hit')).toMatchObject({ z: 380 });
+    const parry: InputFrame = { ...NO_INPUT, parry: true };
+    const guarded = run(fightAt([500, 300], [560, 380]), [NO_INPUT, parry], PERFECT_WINDOW_PASSED);
+    const blocked = pressAndPlay(guarded, PUNCH, parry, getMove('punch').startup + 1);
+    expect(blocked.events.find((event) => event.type === 'block')).toMatchObject({ z: 380 });
   });
 });
 

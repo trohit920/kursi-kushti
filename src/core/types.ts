@@ -385,6 +385,8 @@ export type GameEvent =
       damage: number;
       x: number;
       y: number;
+      /** Depth of the defender when the hit landed, in world units. */
+      z: number;
       blocked: boolean;
     }
   | {
@@ -396,6 +398,8 @@ export type GameEvent =
       damage: number;
       x: number;
       y: number;
+      /** Depth of the defender when the hit was blocked, in world units. */
+      z: number;
     }
   | { type: 'perfectBlock'; defender: 0 | 1 }
   | { type: 'guardBreak'; defender: 0 | 1 }

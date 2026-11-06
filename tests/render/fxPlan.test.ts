@@ -10,6 +10,7 @@ const hit = (damage: number): GameEvent => ({
   damage,
   x: 800,
   y: 110,
+  z: 450,
   blocked: false,
 });
 const block: GameEvent = {
@@ -20,6 +21,7 @@ const block: GameEvent = {
   damage: 10,
   x: 800,
   y: 110,
+  z: 450,
 };
 
 describe('fxPlanFor', () => {

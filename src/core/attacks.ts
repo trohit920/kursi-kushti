@@ -274,6 +274,7 @@ function pushHitEvent(state: MatchState, hit: Hit, attacker: FighterState): void
     moveId: hit.move.id,
     damage: hit.damage,
     x: state.fighters[hit.defender].x,
+    z: state.fighters[hit.defender].z,
     y: attacker.y + Math.trunc((HITBOX_BOTTOM + HITBOX_TOP) / MIDPOINT_DIVISOR),
     blocked: false,
   });

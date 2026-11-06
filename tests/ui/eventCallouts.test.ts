@@ -25,6 +25,7 @@ function hitBy(attacker: 0 | 1): GameEvent {
     damage: 40,
     x: 800,
     y: 110,
+    z: 450,
     blocked: false,
   };
 }

@@ -10,6 +10,7 @@ const BASE_HIT = {
   damage: 40,
   x: 800,
   y: 110,
+  z: 450,
   blocked: false,
 } as const;
 
@@ -21,7 +22,16 @@ const SAMPLES: Record<GameEvent['type'], { event: GameEvent; expected: SfxId | n
   matchEnd: { event: { type: 'matchEnd', winner: 0 }, expected: null },
   hit: { event: BASE_HIT, expected: 'hitLight' },
   block: {
-    event: { type: 'block', attacker: 0, defender: 1, moveId: 'punch', damage: 2, x: 1, y: 1 },
+    event: {
+      type: 'block',
+      attacker: 0,
+      defender: 1,
+      moveId: 'punch',
+      damage: 2,
+      x: 1,
+      y: 1,
+      z: 1,
+    },
     expected: 'block',
   },
   perfectBlock: { event: { type: 'perfectBlock', defender: 1 }, expected: 'perfectBlock' },
