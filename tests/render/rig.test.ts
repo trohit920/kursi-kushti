@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
+import { FINISH_ATTRIBUTE, SCATTER_ATTRIBUTE } from '../../src/render/figureMaterial';
 import { createRig } from '../../src/render/rig';
 import { fighterOf } from '../core/helpers';
 import { animate } from './animate';
@@ -8,6 +9,7 @@ import { animate } from './animate';
 const ROSTER = Object.keys(FIGHTERS);
 /** Two of these, an arena, the crowd and the effects must fit under 150 draw calls. */
 const MAX_RIG_DRAW_CALLS = 34;
+const MAX_SILHOUETTE_BONES = 12;
 
 /** Counts the meshes that would be drawn right now. */
 function visibleMeshes(root: THREE.Object3D): number {
@@ -50,6 +52,29 @@ describe('createRig', () => {
     const fighter = { ...fighterOf(id, 800, 1), action: 'attack' as const, attack };
     rig.applyFrame(animate(fighter, 0), 0);
     expect(visibleMeshes(rig.root)).toBeLessThanOrEqual(MAX_RIG_DRAW_CALLS);
+    rig.dispose();
+  });
+
+  it.each(ROSTER)('gives every lit part of %s a finish, so no surface shades as a mirror', (id) => {
+    const rig = createRig(getFighterDef(id).visual);
+    rig.root.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      if (!(node.material instanceof THREE.MeshStandardMaterial)) return;
+      expect(node.geometry.getAttribute(FINISH_ATTRIBUTE)).toBeDefined();
+      expect(node.geometry.getAttribute(SCATTER_ATTRIBUTE)).toBeDefined();
+    });
+    rig.dispose();
+  });
+
+  it.each(ROSTER)('keeps the silhouette of %s small, on joints of its own body', (id) => {
+    const rig = createRig(getFighterDef(id).visual);
+    expect(rig.silhouette.length).toBeLessThanOrEqual(MAX_SILHOUETTE_BONES);
+    for (const bone of rig.silhouette) {
+      let top = bone.joint;
+      while (top.parent !== null) top = top.parent;
+      expect(top).toBe(rig.root);
+      expect(Math.min(...bone.radii)).toBeGreaterThan(0);
+    }
     rig.dispose();
   });
 

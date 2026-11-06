@@ -45,8 +45,8 @@ const MAX_ZONES = 3;
 /** A box clipped by the four walls of a rectangle has at most eight corners. */
 const POINTS_PER_ZONE = 8;
 const FIGHTERS = 2;
-/** Floor points a match mode can ask to keep in view: four items, or the safe floor's corners. */
-const FLOOR_POINTS = 4;
+/** Floor points a match mode can ask to keep in view: three per item, or the safe floor's corners. */
+const FLOOR_POINTS = 12;
 const MAX_POINTS = FIGHTERS * POINTS_PER_FIGHTER + MAX_ZONES * POINTS_PER_ZONE + FLOOR_POINTS;
 const HALF = 0.5;
 const HALF_TURN_DEGREES = 180;

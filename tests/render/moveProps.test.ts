@@ -8,7 +8,6 @@ import { buildMoveProp } from '../../src/render/moveProps';
 import { createRig } from '../../src/render/rig';
 import { browRoll } from '../../src/render/rigHead';
 import { createMaterials } from '../../src/render/rigParts';
-import { createToonGradient } from '../../src/render/toon';
 import { fighterOf } from '../core/helpers';
 import { animate } from './animate';
 
@@ -88,7 +87,7 @@ describe('faces and fronts', () => {
 
 describe('move props', () => {
   it.each(USED_PROPS)('builds %s within its draw calls', (prop) => {
-    const materials = createMaterials(createToonGradient());
+    const materials = createMaterials();
     const built = buildMoveProp(prop, anchors(), materials);
     const { meshes } = meshStats(built.group, false);
     expect(meshes).toBeGreaterThan(0);

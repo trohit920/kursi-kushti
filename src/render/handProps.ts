@@ -39,13 +39,13 @@ const STICK_TIP_LENGTH = 0.16;
 
 /** Builds a plain long walking staff with a grip, narrowing to a small dark rubber tip. */
 export function buildWalkingStick(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
+  const part = new PartBuilder('hard');
   const far = -(STICK_LENGTH - STICK_ABOVE_FIST);
-  part.outlined(capsuleOf(STICK_RADIUS, STICK_LENGTH), WALKING_STICK_WOOD, {
+  part.solid(capsuleOf(STICK_RADIUS, STICK_LENGTH), WALKING_STICK_WOOD, {
     position: [0, STICK_ABOVE_FIST - STICK_LENGTH * HALF, 0],
   });
-  part.outlined(capsuleOf(STICK_GRIP_RADIUS, STICK_GRIP_LENGTH), DARK);
-  part.outlined(taperOf(STICK_RADIUS, STICK_TIP_RADIUS, STICK_TIP_LENGTH), DARK, {
+  part.solid(capsuleOf(STICK_GRIP_RADIUS, STICK_GRIP_LENGTH), DARK);
+  part.solid(taperOf(STICK_RADIUS, STICK_TIP_RADIUS, STICK_TIP_LENGTH), DARK, {
     position: [0, far - STICK_RADIUS - STICK_TIP_LENGTH * HALF, 0],
   });
   return part.build(materials);
@@ -64,12 +64,12 @@ const SIGN_FACE_PROUD = 1.3;
 
 /** Builds a blank road sign on a post, used as a mallet. */
 export function buildRoadSign(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(capsuleOf(POST_RADIUS, POST_LENGTH), POST_COLOR, {
+  const part = new PartBuilder('hard');
+  part.solid(capsuleOf(POST_RADIUS, POST_LENGTH), POST_COLOR, {
     position: [0, -POST_LENGTH * HALF, 0],
   });
   const y = -POST_LENGTH - SIGN_HEIGHT * HALF;
-  part.outlined(boxOf(SIGN_WIDTH, SIGN_HEIGHT, SIGN_THICK), SIGN_COLOR, { position: [0, y, 0] });
+  part.solid(boxOf(SIGN_WIDTH, SIGN_HEIGHT, SIGN_THICK), SIGN_COLOR, { position: [0, y, 0] });
   part.lit(
     new THREE.BoxGeometry(
       SIGN_WIDTH * SIGN_FACE_SHARE,
@@ -143,12 +143,12 @@ function addBoardLink(
 
 /** Builds a whiteboard on a pole, with a booth map of dots and lines and no writing. */
 export function buildWhiteboard(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(capsuleOf(WB_POLE_RADIUS, WB_POLE_LENGTH), WB_FRAME_COLOR, {
+  const part = new PartBuilder('hard');
+  part.solid(capsuleOf(WB_POLE_RADIUS, WB_POLE_LENGTH), WB_FRAME_COLOR, {
     position: [0, -WB_POLE_LENGTH * HALF, 0],
   });
   const y = -WB_POLE_LENGTH - WB_HEIGHT * HALF;
-  part.outlined(boxOf(WB_WIDTH, WB_HEIGHT, WB_THICK), WB_FRAME_COLOR, { position: [0, y, 0] });
+  part.solid(boxOf(WB_WIDTH, WB_HEIGHT, WB_THICK), WB_FRAME_COLOR, { position: [0, y, 0] });
   part.lit(
     new THREE.BoxGeometry(
       WB_WIDTH * WB_FACE_SHARE,
@@ -187,8 +187,8 @@ const VAN_Y = -0.42;
 
 /** Builds a plain toy van with no markings, held from above by the roof. */
 export function buildToyVan(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(boxOf(VAN_LENGTH, VAN_HEIGHT, VAN_WIDTH), VAN_COLOR, { position: [0, VAN_Y, 0] });
+  const part = new PartBuilder('hard');
+  part.solid(boxOf(VAN_LENGTH, VAN_HEIGHT, VAN_WIDTH), VAN_COLOR, { position: [0, VAN_Y, 0] });
   part.lit(new THREE.BoxGeometry(VAN_LENGTH, VAN_ROOF_HEIGHT, VAN_WIDTH), VAN_ROOF_COLOR, {
     position: [0, VAN_Y + VAN_HEIGHT * HALF, 0],
   });
@@ -205,7 +205,7 @@ export function buildToyVan(materials: RigMaterials): THREE.Group {
           ],
         },
       );
-      part.outlined(taperOf(VAN_WHEEL_RADIUS, VAN_WHEEL_RADIUS, VAN_WHEEL_THICK), DARK, {
+      part.solid(taperOf(VAN_WHEEL_RADIUS, VAN_WHEEL_RADIUS, VAN_WHEEL_THICK), DARK, {
         position: [
           end * VAN_LENGTH * VAN_WHEEL_X_SHARE,
           VAN_Y - VAN_HEIGHT * HALF,
@@ -229,12 +229,12 @@ const GAVEL_HANDLE_ABOVE = 0.14;
 
 /** Builds a big plain wooden gavel, its head across the far end of the handle. */
 export function buildGavel(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
+  const part = new PartBuilder('hard');
   const far = GAVEL_HANDLE_ABOVE - GAVEL_HANDLE_LENGTH;
-  part.outlined(capsuleOf(GAVEL_HANDLE_RADIUS, GAVEL_HANDLE_LENGTH), WOOD, {
+  part.solid(capsuleOf(GAVEL_HANDLE_RADIUS, GAVEL_HANDLE_LENGTH), WOOD, {
     position: [0, GAVEL_HANDLE_ABOVE - GAVEL_HANDLE_LENGTH * HALF, 0],
   });
-  part.outlined(taperOf(GAVEL_HEAD_RADIUS, GAVEL_HEAD_RADIUS, GAVEL_HEAD_LENGTH), DARK_WOOD, {
+  part.solid(taperOf(GAVEL_HEAD_RADIUS, GAVEL_HEAD_RADIUS, GAVEL_HEAD_LENGTH), DARK_WOOD, {
     position: [0, far, 0],
     rotation: [0, 0, Math.PI * HALF],
   });
@@ -263,12 +263,12 @@ const BENCH_Y = -0.26;
 
 /** Builds a long plain wooden bench gripped under the middle of its seat. */
 export function buildBench(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(boxOf(BENCH_WIDTH, BENCH_SEAT_HEIGHT, BENCH_DEPTH), SEAT_WOOD, {
+  const part = new PartBuilder('hard');
+  part.solid(boxOf(BENCH_WIDTH, BENCH_SEAT_HEIGHT, BENCH_DEPTH), SEAT_WOOD, {
     position: [0, BENCH_Y, 0],
   });
   for (const side of [1, -1]) {
-    part.outlined(boxOf(BENCH_LEG_WIDTH, BENCH_LEG_LENGTH, BENCH_DEPTH), DARK_WOOD, {
+    part.solid(boxOf(BENCH_LEG_WIDTH, BENCH_LEG_LENGTH, BENCH_DEPTH), DARK_WOOD, {
       position: [side * BENCH_WIDTH * BENCH_LEG_X_SHARE, BENCH_Y - BENCH_LEG_LENGTH * HALF, 0],
     });
   }
@@ -287,16 +287,16 @@ const CHAIR_SEAT_Y = -0.62;
 
 /** Builds a plain office chair held by the top of its back, seat and legs swinging out. */
 export function buildChair(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(boxOf(CHAIR_WIDTH, CHAIR_BACK_HEIGHT, CHAIR_THICK), CHAIR_SEAT, {
+  const part = new PartBuilder('hard');
+  part.solid(boxOf(CHAIR_WIDTH, CHAIR_BACK_HEIGHT, CHAIR_THICK), CHAIR_SEAT, {
     position: [0, -CHAIR_BACK_HEIGHT * HALF, 0],
   });
-  part.outlined(boxOf(CHAIR_WIDTH, CHAIR_THICK, CHAIR_SEAT_DEPTH), CHAIR_SEAT, {
+  part.solid(boxOf(CHAIR_WIDTH, CHAIR_THICK, CHAIR_SEAT_DEPTH), CHAIR_SEAT, {
     position: [0, CHAIR_SEAT_Y, CHAIR_SEAT_DEPTH * HALF],
   });
   for (const side of [1, -1]) {
     for (const end of [0, 1]) {
-      part.outlined(capsuleOf(CHAIR_LEG_RADIUS, CHAIR_LEG_LENGTH), CHAIR_FRAME, {
+      part.solid(capsuleOf(CHAIR_LEG_RADIUS, CHAIR_LEG_LENGTH), CHAIR_FRAME, {
         position: [
           side * CHAIR_WIDTH * HALF,
           CHAIR_SEAT_Y - CHAIR_LEG_LENGTH * HALF,
@@ -319,14 +319,14 @@ const MIC_HEAD_FAR_SHARE = 1.28;
 
 /** Builds a big press microphone with a blank block on its stem. */
 export function buildPressMic(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(capsuleOf(MIC_HANDLE_RADIUS, MIC_HANDLE_LENGTH), DARK, {
+  const part = new PartBuilder('hard');
+  part.solid(capsuleOf(MIC_HANDLE_RADIUS, MIC_HANDLE_LENGTH), DARK, {
     position: [0, -MIC_HANDLE_LENGTH * HALF, 0],
   });
-  part.outlined(boxOf(MIC_BLOCK_SIZE, MIC_BLOCK_SIZE, MIC_BLOCK_SIZE), MIC_BLOCK_COLOR, {
+  part.solid(boxOf(MIC_BLOCK_SIZE, MIC_BLOCK_SIZE, MIC_BLOCK_SIZE), MIC_BLOCK_COLOR, {
     position: [0, -MIC_BLOCK_AT, 0],
   });
-  part.outlined(sphereOf(MIC_HEAD_RADIUS), MIC_BAND_COLOR, {
+  part.solid(sphereOf(MIC_HEAD_RADIUS), MIC_BAND_COLOR, {
     position: [0, -MIC_HANDLE_LENGTH * MIC_HEAD_FAR_SHARE, 0],
   });
   return part.build(materials);
@@ -345,14 +345,14 @@ const LECTERN_Y_SHARE = 0.14;
 
 /** Builds a plain wooden lectern with an empty front, swung like a mallet. */
 export function buildLectern(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
+  const part = new PartBuilder('hard');
   const y = -LECTERN_HEIGHT * LECTERN_Y_SHARE - LECTERN_HEIGHT * HALF;
-  part.outlined(
-    (extra) =>
+  part.solid(
+    () =>
       new THREE.CylinderGeometry(
-        LECTERN_BOTTOM_WIDTH + extra,
-        LECTERN_TOP_WIDTH + extra,
-        LECTERN_HEIGHT + extra,
+        LECTERN_BOTTOM_WIDTH,
+        LECTERN_TOP_WIDTH,
+        LECTERN_HEIGHT,
         LECTERN_SIDES,
       ),
     LECTERN_COLOR,
@@ -362,7 +362,7 @@ export function buildLectern(materials: RigMaterials): THREE.Group {
       scale: [1, 1, LECTERN_DEPTH_SCALE],
     },
   );
-  part.outlined(
+  part.solid(
     boxOf(LECTERN_TOP_WIDTH * LECTERN_TOP_SCALE, LECTERN_TOP_HEIGHT, LECTERN_TOP_WIDTH),
     LECTERN_TOP_COLOR,
     { position: [0, y - LECTERN_HEIGHT * HALF, 0] },
@@ -381,12 +381,12 @@ const BAT_GRIP_ABOVE = 0.1;
 
 /** Builds a plain cricket bat with no maker's mark. */
 export function buildCricketBat(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(capsuleOf(BAT_GRIP_RADIUS, BAT_GRIP_LENGTH), BAT_GRIP_COLOR, {
+  const part = new PartBuilder('hard');
+  part.solid(capsuleOf(BAT_GRIP_RADIUS, BAT_GRIP_LENGTH), BAT_GRIP_COLOR, {
     position: [0, BAT_GRIP_ABOVE - BAT_GRIP_LENGTH * HALF, 0],
   });
   const bladeTop = BAT_GRIP_ABOVE - BAT_GRIP_LENGTH;
-  part.outlined(boxOf(BAT_BLADE_WIDTH, BAT_BLADE_LENGTH, BAT_BLADE_THICK), BAT_COLOR, {
+  part.solid(boxOf(BAT_BLADE_WIDTH, BAT_BLADE_LENGTH, BAT_BLADE_THICK), BAT_COLOR, {
     position: [0, bladeTop - BAT_BLADE_LENGTH * HALF, 0],
   });
   return part.build(materials);
@@ -403,8 +403,8 @@ const BOOK_Y = -0.56;
 
 /** Builds a huge coffee-table book with a blank cover. */
 export function buildPhotoBook(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(boxOf(BOOK_WIDTH, BOOK_HEIGHT, BOOK_THICK), BOOK_COVER_COLOR, {
+  const part = new PartBuilder('hard');
+  part.solid(boxOf(BOOK_WIDTH, BOOK_HEIGHT, BOOK_THICK), BOOK_COVER_COLOR, {
     position: [0, BOOK_Y, 0],
   });
   part.lit(

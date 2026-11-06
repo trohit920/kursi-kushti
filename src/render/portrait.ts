@@ -14,9 +14,12 @@ import {
   motionFrame,
   RESTING_CONTEXT,
 } from './animations';
+import { buildEnvironment, LightRig, prepareRenderer, type StageLights } from './lighting';
+import { disposeTree } from './materials';
+import { pixelRatioFor, type QualityConfig } from './quality';
+import { activeQuality, onQualityChange } from './qualitySetting';
 import { createRig, type FighterRig } from './rig';
-import { createToonGradient, disposeTree } from './toon';
-import { createWebGlRenderer, MAX_PIXEL_RATIO, releaseWebGlRenderer } from './webgl';
+import { createWebGlRenderer, releaseWebGlRenderer } from './webgl';
 
 const CAMERA_FOV_DEGREES = 24;
 const CAMERA_NEAR = 0.1;
@@ -42,15 +45,34 @@ const PODIUM_HEIGHT = 0.28;
 const PODIUM_SEGMENTS = 40;
 const PODIUM_DEPTH_OFFSET = 0.1;
 const PODIUM_COLORS: readonly [number, number] = [0xffbe2e, 0xd6287f];
-const OUTLINE_COLOR = 0x17121f;
-const OUTLINE_SCALE = 1.05;
+const PODIUM_ROUGHNESS = 0.4;
+const PODIUM_METALNESS = 0.1;
 
-const HEMISPHERE_SKY = 0xfff0d8;
-const HEMISPHERE_GROUND = 0x5b2a9d;
-const HEMISPHERE_INTENSITY = 1.5;
-const KEY_LIGHT_COLOR = 0xffffff;
-const KEY_LIGHT_INTENSITY = 2.2;
-const KEY_LIGHT_POSITION: readonly [number, number, number] = [2, 6, 7];
+/** A soft, neutral photo-studio light, so a figure's colours read as they are. */
+const STAGE_LIGHTS: StageLights = {
+  skyColor: 0xfff4e6,
+  groundColor: 0x6a4a8a,
+  fill: 1.1,
+  keyColor: 0xfff4e6,
+  key: 2.9,
+  keyPosition: [2.5, 6, 6],
+  rimColor: 0xcfd6ff,
+  rim: 2,
+  rimPosition: [-5, 4, -7],
+  env: 0.9,
+  exposure: 1.05,
+  studio: {
+    zenith: 0x3c2f58,
+    horizon: 0x8a7a98,
+    nadir: 0x2a2036,
+    panels: [
+      { position: [-14, 14, 14], size: [12, 12], color: 0xfff2e0, strength: 7 },
+      { position: [16, 8, 12], size: [6, 12], color: 0xd8e2ff, strength: 3 },
+    ],
+  },
+};
+/** What can cast a shadow on the podiums: both slots, at any anchor. */
+const STAGE_SHADOW_BOUNDS = { min: [-7, -0.3, -2.5], max: [7, 4.6, 2.5] } as const;
 
 const WORLD_X = 800;
 const SIDES = [0, 1] as const;
@@ -78,27 +100,19 @@ function contextOf(mood: StageMood, age: number): AnimationContext {
   return RESTING_CONTEXT;
 }
 
-/** Builds a podium with an inverted-hull outline, standing with its top at floor level. */
-function createPodium(color: number, gradient: THREE.Texture): THREE.Group {
-  const group = new THREE.Group();
-  const geometry = new THREE.CylinderGeometry(
-    PODIUM_RADIUS,
-    PODIUM_RADIUS,
-    PODIUM_HEIGHT,
-    PODIUM_SEGMENTS,
-  );
+/** Builds a podium standing with its top at floor level. */
+function createPodium(color: number): THREE.Mesh {
   const body = new THREE.Mesh(
-    geometry,
-    new THREE.MeshToonMaterial({ color, gradientMap: gradient }),
+    new THREE.CylinderGeometry(PODIUM_RADIUS, PODIUM_RADIUS, PODIUM_HEIGHT, PODIUM_SEGMENTS),
+    new THREE.MeshStandardMaterial({
+      color,
+      roughness: PODIUM_ROUGHNESS,
+      metalness: PODIUM_METALNESS,
+    }),
   );
-  const hull = new THREE.Mesh(
-    geometry.clone(),
-    new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide }),
-  );
-  hull.scale.setScalar(OUTLINE_SCALE);
-  group.add(body, hull);
-  group.position.set(0, -PODIUM_HEIGHT * HALF, -PODIUM_DEPTH_OFFSET);
-  return group;
+  body.receiveShadow = true;
+  body.position.set(0, -PODIUM_HEIGHT * HALF, -PODIUM_DEPTH_OFFSET);
+  return body;
 }
 
 /** Draws the fighters of a menu screen. */
@@ -112,8 +126,10 @@ export class PortraitStage {
     CAMERA_NEAR,
     CAMERA_FAR,
   );
-  private readonly gradient = createToonGradient();
-  private readonly podiums: [THREE.Group, THREE.Group];
+  private readonly lightRig = new LightRig(STAGE_LIGHTS, STAGE_SHADOW_BOUNDS);
+  private readonly environment: THREE.WebGLRenderTarget;
+  private readonly stopListening: () => void;
+  private readonly podiums: [THREE.Mesh, THREE.Mesh];
   private readonly fighters: [StageFighter | null, StageFighter | null] = [null, null];
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
   private readonly onResize = (): void => this.resize();
@@ -124,20 +140,15 @@ export class PortraitStage {
     this.canvas.className = 'portrait-stage';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.renderer = createWebGlRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.setClearColor(0, 0);
-    this.podiums = [
-      createPodium(PODIUM_COLORS[0], this.gradient),
-      createPodium(PODIUM_COLORS[1], this.gradient),
-    ];
-    this.scene.add(
-      new THREE.HemisphereLight(HEMISPHERE_SKY, HEMISPHERE_GROUND, HEMISPHERE_INTENSITY),
-    );
-    const key = new THREE.DirectionalLight(KEY_LIGHT_COLOR, KEY_LIGHT_INTENSITY);
-    key.position.set(...KEY_LIGHT_POSITION);
-    this.scene.add(key, ...this.podiums);
+    prepareRenderer(this.renderer, STAGE_LIGHTS.exposure);
+    this.environment = buildEnvironment(this.renderer, STAGE_LIGHTS.studio);
+    this.scene.environment = this.environment.texture;
+    this.podiums = [createPodium(PODIUM_COLORS[0]), createPodium(PODIUM_COLORS[1])];
+    this.scene.add(this.lightRig.group, ...this.podiums);
+    this.applyQuality(activeQuality());
+    this.stopListening = onQualityChange((next) => this.applyQuality(next));
     window.addEventListener('resize', this.onResize);
-    this.resize();
     this.scheduleFrame();
   }
 
@@ -178,11 +189,21 @@ export class PortraitStage {
     if (this.frameHandle !== null) cancelAnimationFrame(this.frameHandle);
     this.frameHandle = null;
     window.removeEventListener('resize', this.onResize);
+    this.stopListening();
     for (const side of SIDES) this.fighters[side]?.rig.dispose();
     for (const podium of this.podiums) disposeTree(podium);
-    this.gradient.dispose();
+    this.lightRig.dispose();
+    this.environment.dispose();
     releaseWebGlRenderer(this.renderer);
     this.canvas.remove();
+  }
+
+  /** Adopts a tier's pixels, shadows and reflections. */
+  private applyQuality(quality: QualityConfig): void {
+    this.renderer.setPixelRatio(pixelRatioFor(quality, window.devicePixelRatio));
+    this.scene.environmentIntensity = STAGE_LIGHTS.env * quality.envIntensity;
+    this.lightRig.applyQuality(quality);
+    this.resize();
   }
 
   /** Asks for a frame unless one is already waiting. */

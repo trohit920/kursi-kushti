@@ -31,12 +31,12 @@ const FLASH_GROWTH = 3.2;
 
 /** Builds a big camera with its lens out along the arm; its flash bursts as the move lands. */
 export function buildBigCamera(materials: RigMaterials): BuiltMoveProp {
-  const part = new PartBuilder();
-  part.outlined(boxOf(BIG_CAMERA_WIDTH, BIG_CAMERA_HEIGHT, BIG_CAMERA_DEPTH), BIG_CAMERA_COLOR, {
+  const part = new PartBuilder('hard');
+  part.solid(boxOf(BIG_CAMERA_WIDTH, BIG_CAMERA_HEIGHT, BIG_CAMERA_DEPTH), BIG_CAMERA_COLOR, {
     position: [0, BIG_CAMERA_Y, 0],
   });
   const lensY = BIG_CAMERA_Y - BIG_CAMERA_HEIGHT * HALF - BIG_LENS_LENGTH * HALF;
-  part.outlined(taperOf(BIG_LENS_RADIUS, BIG_LENS_RADIUS, BIG_LENS_LENGTH), BIG_LENS_COLOR, {
+  part.solid(taperOf(BIG_LENS_RADIUS, BIG_LENS_RADIUS, BIG_LENS_LENGTH), BIG_LENS_COLOR, {
     position: [0, lensY, 0],
   });
   const glassRadius = BIG_LENS_RADIUS * BIG_GLASS_SHARE;
@@ -46,7 +46,9 @@ export function buildBigCamera(materials: RigMaterials): BuiltMoveProp {
     { position: [0, lensY - BIG_LENS_LENGTH * HALF, 0] },
   );
   const group = part.build(materials);
-  const flash = new PartBuilder().unlit(dotGeometry(FLASH_RADIUS), FLASH_COLOR).build(materials);
+  const flash = new PartBuilder('hard')
+    .unlit(dotGeometry(FLASH_RADIUS), FLASH_COLOR)
+    .build(materials);
   flash.position.set(...FLASH_AT);
   group.add(flash);
   return {
@@ -74,14 +76,14 @@ const SCARF_SWAY_SIZE = 0.3;
 
 /** Builds a long black-and-red scarf that snaps about as it swings. */
 export function buildLongScarf(materials: RigMaterials): BuiltMoveProp {
-  const part = new PartBuilder();
+  const part = new PartBuilder('hard');
   let x = 0;
   let y = 0;
   for (let i = 0; i < SCARF_LINKS; i++) {
     const bend = Math.sin(i * SCARF_CURL * Math.PI) * SCARF_CURL * (i + 1) * HALF;
     x -= Math.sin(bend) * SCARF_LINK_LENGTH;
     y -= Math.cos(bend) * SCARF_LINK_LENGTH;
-    part.outlined(
+    part.solid(
       boxOf(SCARF_WIDTH, SCARF_LINK_LENGTH * SCARF_LINK_OVERLAP, SCARF_THICK),
       i % 2 === 0 ? SCARF_BLACK : SCARF_RED,
       { position: [x, y, 0], rotation: [0, 0, bend] },

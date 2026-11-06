@@ -5,16 +5,8 @@
  */
 
 import * as THREE from 'three';
-import {
-  MAGENTA,
-  MARIGOLD,
-  POST_COLOR,
-  PURPLE,
-  place,
-  SPHERE_SEGMENTS,
-  TEAL,
-  type ToonMaker,
-} from './arenaProps';
+import { MAGENTA, MARIGOLD, POST_COLOR, PURPLE, place, SPHERE_SEGMENTS, TEAL } from './arenaProps';
+import { beamMaterial, type SurfaceMaker } from './materials';
 
 const HALF = 0.5;
 
@@ -51,7 +43,7 @@ const LAMP_RADIUS = 0.17;
 const LAMP_LENGTH = 0.32;
 const LAMP_DROP = 0.24;
 const BEAM_COLOR = 0xffe7b0;
-const BEAM_OPACITY = 0.09;
+const BEAM_OPACITY = 0.3;
 const BEAM_LENGTH = 4.8;
 const BEAM_TOP_RADIUS = 0.14;
 const BEAM_BOTTOM_RADIUS = 1.35;
@@ -77,11 +69,11 @@ const BALLOON_SPOTS: ReadonlyArray<readonly [number, number, number]> = [
 const BALLOON_STRETCH = 1.16;
 
 /** Adds the backdrop wall behind the banner. */
-function addBackdrop(group: THREE.Group, toon: ToonMaker): void {
+function addBackdrop(group: THREE.Group, surface: SurfaceMaker): void {
   place(
     group,
     new THREE.BoxGeometry(WALL_WIDTH, WALL_HEIGHT, WALL_DEPTH),
-    toon(WALL_COLOR),
+    surface(WALL_COLOR),
     0,
     WALL_HEIGHT * HALF,
     WALL_Z,
@@ -89,14 +81,14 @@ function addBackdrop(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds a folded drape on each side of the banner and a scalloped valance over it. */
-function addDrapes(group: THREE.Group, toon: ToonMaker): void {
+function addDrapes(group: THREE.Group, surface: SurfaceMaker): void {
   const fold = new THREE.CylinderGeometry(
     DRAPE_FOLD_WIDTH * HALF,
     DRAPE_FOLD_WIDTH * HALF * DRAPE_FLARE,
     DRAPE_HEIGHT,
     DRAPE_SEGMENTS,
   );
-  const material = toon(MAGENTA);
+  const material = surface(MAGENTA);
   for (const side of [1, -1]) {
     for (let i = 0; i < DRAPE_FOLDS; i++) {
       place(
@@ -110,7 +102,7 @@ function addDrapes(group: THREE.Group, toon: ToonMaker): void {
     }
   }
   const scallop = new THREE.SphereGeometry(VALANCE_RADIUS, SPHERE_SEGMENTS, SPHERE_SEGMENTS);
-  const colors = VALANCE_COLORS.map((color) => toon(color));
+  const colors = VALANCE_COLORS.map((color) => surface(color));
   const step = WALL_WIDTH / VALANCE_SCALLOPS;
   for (let i = 0; i < VALANCE_SCALLOPS; i++) {
     const mesh = place(
@@ -126,24 +118,17 @@ function addDrapes(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds the truss with its lamps and soft see-through beams falling toward the mat. */
-function addLighting(group: THREE.Group, toon: ToonMaker): void {
+function addLighting(group: THREE.Group, surface: SurfaceMaker): void {
   place(
     group,
     new THREE.BoxGeometry(TRUSS_WIDTH, TRUSS_THICKNESS, TRUSS_THICKNESS),
-    toon(POST_COLOR),
+    surface(POST_COLOR),
     0,
     TRUSS_Y,
     TRUSS_Z,
   );
-  const beam = new THREE.MeshBasicMaterial({
-    color: BEAM_COLOR,
-    transparent: true,
-    opacity: BEAM_OPACITY,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-  });
-  const lampMaterial = toon(POST_COLOR);
+  const beam = beamMaterial(BEAM_COLOR, BEAM_OPACITY);
+  const lampMaterial = surface(POST_COLOR);
   for (const x of LAMP_XS) {
     place(
       group,
@@ -174,10 +159,10 @@ function addLighting(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds a bunch of balloons on a thin post at each side of the crowd, clear of the HUD. */
-function addBalloons(group: THREE.Group, toon: ToonMaker): void {
+function addBalloons(group: THREE.Group, surface: SurfaceMaker): void {
   const geometry = new THREE.SphereGeometry(BALLOON_RADIUS, SPHERE_SEGMENTS, SPHERE_SEGMENTS);
-  const materials = BALLOON_COLORS.map((color) => toon(color));
-  const post = toon(POST_COLOR);
+  const materials = BALLOON_COLORS.map((color) => surface(color));
+  const post = surface(POST_COLOR);
   for (const side of [1, -1]) {
     place(
       group,
@@ -191,7 +176,7 @@ function addBalloons(group: THREE.Group, toon: ToonMaker): void {
       const balloon = place(
         group,
         geometry,
-        materials[index % materials.length] ?? toon(MAGENTA),
+        materials[index % materials.length] ?? surface(MAGENTA),
         side * BALLOON_POST_X + x,
         BALLOON_POST_Y + y,
         BALLOON_POST_Z + z,
@@ -202,9 +187,9 @@ function addBalloons(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds all the stage dressing. */
-export function addStageDressing(group: THREE.Group, toon: ToonMaker): void {
-  addBackdrop(group, toon);
-  addDrapes(group, toon);
-  addLighting(group, toon);
-  addBalloons(group, toon);
+export function addStageDressing(group: THREE.Group, surface: SurfaceMaker): void {
+  addBackdrop(group, surface);
+  addDrapes(group, surface);
+  addLighting(group, surface);
+  addBalloons(group, surface);
 }

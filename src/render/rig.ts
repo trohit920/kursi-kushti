@@ -10,19 +10,19 @@ import type { FighterVisual } from '../core/types';
 import type { AnimationFrame } from './animations';
 import { addLaptop, addTorsoWear, bodySizeOf, buildCostume, type Costume } from './costumes';
 import { addHem, placketStations, torsoFlatten } from './garments';
+import { disposeTree, overlayMaterial } from './materials';
 import { type JointAngles, pelvisHeight } from './poses';
 import { buildHead } from './rigHead';
 import {
   capsuleOf,
   createMaterials,
   DARK_FEATURE_COLOR,
-  OUTLINE_THICKNESS,
   PartBuilder,
   type RigMaterials,
   sphereOf,
 } from './rigParts';
-import { createToonGradient, disposeTree } from './toon';
 import { WORLD_UNITS_PER_SCENE_UNIT as UNITS } from './viewMath';
+import type { SilhouetteBone } from './xray';
 
 const HALF = 0.5;
 const THIGH_SHARE = 0.48;
@@ -68,6 +68,11 @@ const COLLAR_TUBE = 0.05;
 const TORUS_RADIAL_SEGMENTS = 8;
 const TORUS_TUBULAR_SEGMENTS = 16;
 
+const SILHOUETTE_LIMB_FATTEN = 1.15;
+const SILHOUETTE_HEAD_FATTEN = 1.08;
+/** Figures draw after the set, so what hides one has already tagged its pixels for the silhouette. */
+const FIGURE_RENDER_ORDER = 1;
+
 const SHIELD_COLOR = 0x5bc4ff;
 const SHIELD_CENTER_Y = 0.95;
 const SHIELD_RADIUS = 1.15;
@@ -85,6 +90,10 @@ export interface FighterRig {
   root: THREE.Group;
   /** The joint at the right fist; whatever is added here follows the arm and bends nothing. */
   rightHand: THREE.Group;
+  /** Low-cost shapes of the body, for drawing a hidden fighter's silhouette. */
+  silhouette: readonly SilhouetteBone[];
+  /** Tags every pixel this fighter draws, so its own silhouette can skip them. */
+  markStencil(reference: number): void;
   /** Applies a whole frame: joints, squash and stretch, cape, stack and props. */
   applyFrame(frame: AnimationFrame, clockTicks: number): void;
   /** Lights the whole body by a strength in 0..1, to show a hit landing. */
@@ -141,21 +150,21 @@ function buildArm(
   const upper = length * UPPER_ARM_SHARE;
   const fore = length * FOREARM_SHARE;
   const shoulder = new THREE.Group();
-  const upperPart = new PartBuilder().outlined(capsuleOf(sleeve.radius, upper), sleeve.color, {
+  const upperPart = new PartBuilder().solid(capsuleOf(sleeve.radius, upper), sleeve.color, {
     position: [0, -upper * HALF, 0],
   });
   if (visual.sleeves === 'none') {
-    upperPart.outlined(sphereOf(limb * DELTOID_SCALE), visual.palette.skin);
+    upperPart.solid(sphereOf(limb * DELTOID_SCALE), visual.palette.skin);
   }
   shoulder.add(upperPart.build(materials));
   const elbow = new THREE.Group();
   elbow.position.y = -upper;
   shoulder.add(elbow);
   const forePart = new PartBuilder()
-    .outlined(capsuleOf(sleeve.foreRadius, fore), sleeve.foreColor, {
+    .solid(capsuleOf(sleeve.foreRadius, fore), sleeve.foreColor, {
       position: [0, -fore * HALF, 0],
     })
-    .outlined(sphereOf(limb * FIST_RADIUS_SCALE), visual.palette.skin, { position: [0, -fore, 0] });
+    .solid(sphereOf(limb * FIST_RADIUS_SCALE), visual.palette.skin, { position: [0, -fore, 0] });
   if (carriesLaptop) addLaptop(forePart, -fore);
   elbow.add(forePart.build(materials));
   const hand = new THREE.Group();
@@ -183,7 +192,7 @@ function buildLeg(visual: FighterVisual, materials: RigMaterials): LegJoints {
   const hip = new THREE.Group();
   hip.add(
     new PartBuilder()
-      .outlined(capsuleOf(thighRadius, thigh), trousers, { position: [0, -thigh * HALF, 0] })
+      .solid(capsuleOf(thighRadius, thigh), trousers, { position: [0, -thigh * HALF, 0] })
       .build(materials),
   );
   const knee = new THREE.Group();
@@ -191,10 +200,11 @@ function buildLeg(visual: FighterVisual, materials: RigMaterials): LegJoints {
   hip.add(knee);
   knee.add(
     new PartBuilder()
-      .outlined(capsuleOf(shinRadius, shin), trousers, { position: [0, -shin * HALF, 0] })
-      .outlined(sphereOf(radius), shoes, {
+      .solid(capsuleOf(shinRadius, shin), trousers, { position: [0, -shin * HALF, 0] })
+      .solid(sphereOf(radius), shoes, {
         position: [0, -shin, FOOT_FORWARD],
         scale: [FOOT_WIDTH_SCALE, FOOT_HEIGHT_SCALE, FOOT_LENGTH_SCALE],
+        finish: 'leather',
       })
       .build(materials),
   );
@@ -209,14 +219,14 @@ function addTorsoBody(part: PartBuilder, visual: FighterVisual): void {
   const radius = width * HALF;
   const straight = Math.max(0, height - width);
   const flatten = torsoFlatten(width, height);
-  part.outlined(capsuleOf(radius, straight), palette.vest, {
+  part.solid(capsuleOf(radius, straight), palette.vest, {
     position: [0, height * HALF, 0],
     scale: [1, flatten, TORSO_DEPTH_SCALE],
   });
   const noJacket = palette.vest === palette.shirt;
   if (!noJacket || visual.sleeves === 'none') {
     part.lit(
-      capsuleOf(radius, straight)(0),
+      capsuleOf(radius, straight)(),
       visual.sleeves === 'none' ? palette.skin : palette.shirt,
       {
         position: [0, height * (HALF + CHEST_STRIP_RISE), radius * TORSO_DEPTH_SCALE * HALF * HALF],
@@ -231,7 +241,7 @@ function addTorsoBody(part: PartBuilder, visual: FighterVisual): void {
         position: [0, y, z],
       });
     }
-    part.unlit(sphereOf(VEST_BUTTON_RADIUS)(0), DARK_FEATURE_COLOR, {
+    part.unlit(sphereOf(VEST_BUTTON_RADIUS)(), DARK_FEATURE_COLOR, {
       position: [0, y, z + PLACKET_THICK * HALF],
     });
   }
@@ -266,7 +276,7 @@ function buildTorso(visual: FighterVisual, materials: RigMaterials): THREE.Group
     { position: [0, height, 0], rotation: [Math.PI * HALF, 0, 0] },
   );
   if (visual.sleeves === 'none') {
-    part.outlined(capsuleOf(radius * NECK_RADIUS_SHARE, NECK_OVERLAP), palette.skin, {
+    part.solid(capsuleOf(radius * NECK_RADIUS_SHARE, NECK_OVERLAP), palette.skin, {
       position: [0, height + NECK_OVERLAP, 0],
     });
   }
@@ -302,7 +312,7 @@ function buildSkeleton(visual: FighterVisual, materials: RigMaterials): Skeleton
   root.add(pelvis);
 
   const hipRadius = (visual.torsoWidth / UNITS) * HIPS_RADIUS_SHARE;
-  const hips = new PartBuilder().outlined(capsuleOf(hipRadius, 0), visual.palette.trousers, {
+  const hips = new PartBuilder().solid(capsuleOf(hipRadius, 0), visual.palette.trousers, {
     scale: [1, HIPS_HEIGHT_SCALE, TORSO_DEPTH_SCALE],
   });
   addHem(hips, visual, hipRadius, visual.legLength / UNITS);
@@ -342,13 +352,13 @@ interface ShieldParts {
 /** Builds the hidden shield bubble around a fighter. */
 function buildShield(): ShieldParts {
   const geometry = new THREE.SphereGeometry(SHIELD_RADIUS, SHIELD_SEGMENTS, SHIELD_ROWS);
-  const shell = new THREE.MeshBasicMaterial({
+  const shell = overlayMaterial({
     color: SHIELD_COLOR,
     transparent: true,
     opacity: SHIELD_SHELL_OPACITY,
     depthWrite: false,
   });
-  const wire = new THREE.MeshBasicMaterial({
+  const wire = overlayMaterial({
     color: SHIELD_COLOR,
     transparent: true,
     opacity: SHIELD_WIRE_OPACITY,
@@ -364,22 +374,58 @@ function buildShield(): ShieldParts {
   return { group, shell, wire };
 }
 
+/** One capsule's worth of a limb as an ellipsoid, hanging from a joint by its length. */
+function limbBone(joint: THREE.Object3D, length: number, radius: number): SilhouetteBone {
+  const fat = radius * SILHOUETTE_LIMB_FATTEN;
+  return { joint, center: [0, -length * HALF, 0], radii: [fat, length * HALF + radius, fat] };
+}
+
+/** Rough ellipsoids for a body: enough to read as the fighter, at a tiny share of its triangles. */
+function silhouetteBones(visual: FighterVisual, skeleton: Skeleton): SilhouetteBone[] {
+  const { pelvis, spine, head, leftArm, rightArm, leftLeg, rightLeg } = skeleton;
+  const limb = visual.limbRadius / UNITS;
+  const width = (visual.torsoWidth / UNITS) * HALF;
+  const height = visual.torsoHeight / UNITS;
+  const headSize = ((BASE_HEAD_RADIUS * visual.headScalePct) / PERCENT) * SILHOUETTE_HEAD_FATTEN;
+  const armLength = visual.armLength / UNITS;
+  const legLength = visual.legLength / UNITS;
+  const bones: SilhouetteBone[] = [
+    { joint: spine, center: [0, height * HALF, 0], radii: [width, height * HALF, width] },
+    { joint: head, center: [0, 0, 0], radii: [headSize, headSize, headSize] },
+    { joint: pelvis, center: [0, 0, 0], radii: [width, width, width * TORSO_DEPTH_SCALE] },
+  ];
+  for (const arm of [leftArm, rightArm]) {
+    bones.push(limbBone(arm.shoulder, armLength * UPPER_ARM_SHARE, limb));
+    bones.push(limbBone(arm.elbow, armLength * FOREARM_SHARE, limb));
+  }
+  for (const leg of [leftLeg, rightLeg]) {
+    bones.push(limbBone(leg.hip, legLength * THIGH_SHARE, limb));
+    bones.push(limbBone(leg.knee, legLength * SHIN_SHARE, limb));
+  }
+  return bones;
+}
+
 /** Sets a leg's hip joint: spread first, then swing. Side +1 is the fighter's left (+X). */
 function setHip(joint: THREE.Group, swing: number, spread: number, side: 1 | -1): void {
   joint.rotation.set(-swing, 0, side * spread);
 }
 
+/** Makes a material write a reference into the stencil buffer wherever it draws. */
+function tagWithStencil(material: THREE.Material, reference: number): void {
+  material.stencilWrite = true;
+  material.stencilRef = reference;
+  material.stencilFunc = THREE.AlwaysStencilFunc;
+  material.stencilZPass = THREE.ReplaceStencilOp;
+}
+
 /** Builds a fighter rig from its visual. */
 export function createRig(visual: FighterVisual): FighterRig {
-  const gradient = createToonGradient();
-  const materials = createMaterials(gradient);
-  const { root, pelvis, spine, head, leftArm, rightArm, leftLeg, rightLeg } = buildSkeleton(
-    visual,
-    materials,
-  );
+  const materials = createMaterials(visual.palette.skin);
+  const skeleton = buildSkeleton(visual, materials);
+  const { root, pelvis, spine, head, leftArm, rightArm, leftLeg, rightLeg } = skeleton;
   const thigh = (visual.legLength / UNITS) * THIGH_SHARE;
   const shin = (visual.legLength / UNITS) * SHIN_SHARE;
-  const soleHeight = (visual.limbRadius / UNITS) * FOOT_HEIGHT_SCALE + OUTLINE_THICKNESS;
+  const soleHeight = (visual.limbRadius / UNITS) * FOOT_HEIGHT_SCALE;
   const shield = buildShield();
   root.add(shield.group);
   const costume: Costume = buildCostume(
@@ -387,7 +433,12 @@ export function createRig(visual: FighterVisual): FighterRig {
     { root, spine, rightHand: rightArm.hand },
     materials,
   );
-  const toonMaterials = [materials.toon, materials.cloth];
+  const litMaterials = [materials.body, materials.cloth];
+  const allMaterials = [...litMaterials, materials.features];
+  const silhouette = silhouetteBones(visual, skeleton);
+  root.traverse((node) => {
+    if (node instanceof THREE.Mesh) node.renderOrder = FIGURE_RENDER_ORDER;
+  });
 
   const applyPose = (pose: JointAngles): void => {
     const standing = pelvisHeight(pose, thigh, shin, FLAT_CLEARANCE) + soleHeight;
@@ -408,6 +459,10 @@ export function createRig(visual: FighterVisual): FighterRig {
   return {
     root,
     rightHand: rightArm.hand,
+    silhouette,
+    markStencil(reference: number): void {
+      for (const material of allMaterials) tagWithStencil(material, reference);
+    },
     applyFrame(frame: AnimationFrame, clockTicks: number): void {
       applyPose(frame.pose);
       const width = 1 / Math.sqrt(frame.squash);
@@ -415,7 +470,7 @@ export function createRig(visual: FighterVisual): FighterRig {
       costume.update(frame, clockTicks);
     },
     setFlash(strength: number): void {
-      for (const material of toonMaterials) material.emissiveIntensity = strength;
+      for (const material of litMaterials) material.emissiveIntensity = strength;
     },
     setShield(fraction: number, tick: number): void {
       shield.group.visible = fraction > 0;
@@ -427,7 +482,6 @@ export function createRig(visual: FighterVisual): FighterRig {
     },
     dispose(): void {
       disposeTree(root);
-      gradient.dispose();
     },
   };
 }

@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import type { SurfaceMaker } from './materials';
 
 export const PURPLE = 0x5b2a9d;
 export const TEAL = 0x19a7a0;
@@ -78,9 +79,6 @@ const HILL_START_X = -22;
 const HILL_STEP_X = 7.5;
 const HALF = 0.5;
 
-/** Shared helper for this build: makes toon materials using one gradient. */
-export type ToonMaker = (color: number, map?: THREE.Texture) => THREE.MeshToonMaterial;
-
 /** Places a mesh at a position inside a group. */
 export function place(
   group: THREE.Group,
@@ -113,15 +111,15 @@ export function paintedTexture(
 }
 
 /** Adds a pole on each side with two horn loudspeakers aimed at the arena. */
-export function addLoudspeakers(group: THREE.Group, toon: ToonMaker): void {
-  const hornMaterial = toon(HORN_COLOR);
+export function addLoudspeakers(group: THREE.Group, surface: SurfaceMaker): void {
+  const hornMaterial = surface(HORN_COLOR);
   hornMaterial.side = THREE.DoubleSide;
   const throatMaterial = new THREE.MeshBasicMaterial({ color: HORN_THROAT_COLOR });
   for (const side of [1, -1]) {
     place(
       group,
       new THREE.CylinderGeometry(SPEAKER_POLE_RADIUS, SPEAKER_POLE_RADIUS, SPEAKER_POLE_HEIGHT),
-      toon(POST_COLOR),
+      surface(POST_COLOR),
       side * SPEAKER_POLE_X,
       SPEAKER_POLE_HEIGHT * HALF,
       SPEAKER_POLE_Z,
@@ -158,10 +156,10 @@ function createTentStripes(): THREE.Texture {
 }
 
 /** Adds a striped canopy tent on each side of the stage. */
-export function addTents(group: THREE.Group, toon: ToonMaker): void {
+export function addTents(group: THREE.Group, surface: SurfaceMaker): void {
   const stripes = createTentStripes();
-  const canopy = toon(NO_TINT, stripes);
-  const postMaterial = toon(POST_COLOR);
+  const canopy = surface(NO_TINT, stripes);
+  const postMaterial = surface(POST_COLOR);
   for (const side of [1, -1]) {
     const x = side * TENT_X;
     place(
@@ -215,10 +213,10 @@ function saggingCurve(
 }
 
 /** Adds strings of triangular pennants in rotating colours. */
-export function addBunting(group: THREE.Group, toon: ToonMaker): void {
-  const flagMaterials = BUNTING_COLORS.map((color) => new THREE.MeshBasicMaterial({ color }));
+export function addBunting(group: THREE.Group, surface: SurfaceMaker): void {
+  const flagMaterials = BUNTING_COLORS.map((color) => surface(color, 'fabric'));
   const flagGeometry = new THREE.ConeGeometry(FLAG_RADIUS, FLAG_HEIGHT, FLAG_RADIAL_SEGMENTS);
-  const ropeMaterial = toon(ROPE_COLOR);
+  const ropeMaterial = surface(ROPE_COLOR);
   for (const string of BUNTING_STRINGS) {
     const curve = saggingCurve(string.from, string.to, string.sag);
     group.add(
@@ -257,11 +255,11 @@ export function addBulbs(group: THREE.Group): void {
 }
 
 /** Adds the rail between the crowd and the fighting mat. */
-export function addBarrier(group: THREE.Group, toon: ToonMaker): void {
+export function addBarrier(group: THREE.Group, surface: SurfaceMaker): void {
   place(
     group,
     new THREE.BoxGeometry(BARRIER_WIDTH, BARRIER_THICKNESS, BARRIER_THICKNESS),
-    toon(PURPLE),
+    surface(PURPLE),
     0,
     BARRIER_HEIGHT,
     BARRIER_Z,
@@ -269,8 +267,8 @@ export function addBarrier(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds dark rounded hills on the horizon. */
-export function addHills(group: THREE.Group, toon: ToonMaker): void {
-  const material = toon(HILL_COLOR);
+export function addHills(group: THREE.Group, surface: SurfaceMaker): void {
+  const material = surface(HILL_COLOR);
   HILL_RADII.forEach((radius, index) => {
     place(
       group,

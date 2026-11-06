@@ -5,6 +5,8 @@
  */
 
 import * as THREE from 'three';
+import type { SurfaceFinish } from './materials';
+import { crowdSeatsShown } from './quality';
 
 /** Excitement of a crowd at rest. */
 export const RESTING_CROWD = 0;
@@ -42,8 +44,8 @@ const SHIRTS: readonly number[] = [
 /** A wide, natural range of skin tones, out of order so neighbours do not form a gradient. */
 const SKIN_TONES: readonly number[] = [0x8a5f43, 0xd3a988, 0x4f3324, 0xbd8d68, 0x6e4c3a, 0xa3744f];
 const FALLBACK_COLOR = 0x35244a;
-/** Leaves instance colours untinted. */
-const INSTANCE_TINT = 0xffffff;
+/** Holds the crowd a little below full brightness, so the fighters stand out from it. */
+const INSTANCE_TINT = 0xb4b4b4;
 const LOW_POLY_RADIAL = 7;
 const LOW_POLY_CAP = 2;
 const LOW_POLY_SPHERE = 8;
@@ -134,6 +136,24 @@ export function decayCheer(cheer: number, elapsedTicks: number): number {
   return faded < CHEER_FLOOR ? RESTING_CROWD : faded;
 }
 
+/**
+ * The order to fill seats in, so that the first part of it, however long, is spread evenly over the
+ * stands: seat numbers taken in bit-reversed order, the usual way to thin a list with no bald patches.
+ */
+export function crowdFillOrder(seats: number): number[] {
+  let bits = 0;
+  while (1 << bits < seats) bits += 1;
+  const order: number[] = [];
+  for (let i = 0; i < 1 << bits; i++) {
+    let reversed = 0;
+    for (let bit = 0; bit < bits; bit++) {
+      if (i & (1 << bit)) reversed |= 1 << (bits - 1 - bit);
+    }
+    if (reversed < seats) order.push(reversed);
+  }
+  return order;
+}
+
 /** Colours of one seat's occupant; a skin tone never decides the shirt, or the other way round. */
 export function crowdLook(seat: number, shirts = SHIRTS): { shirt: number; skin: number } {
   return {
@@ -176,8 +196,8 @@ export function seatAt(index: number, layout: CrowdLayout = DEFAULT_CROWD): Seat
   };
 }
 
-/** Builds a toon material for instance colours. */
-type CrowdToon = (color: number) => THREE.MeshToonMaterial;
+/** Builds a surface for instance colours. */
+type CrowdSurface = (color: number, finish: SurfaceFinish) => THREE.MeshStandardMaterial;
 
 /** A built crowd in a scene. */
 export class Crowd {
@@ -185,7 +205,10 @@ export class Crowd {
   private readonly bodies: THREE.InstancedMesh;
   private readonly heads: THREE.InstancedMesh;
   private readonly arms: THREE.InstancedMesh;
+  /** Seat of each instance, in fill order. */
   private readonly seats: Seat[] = [];
+  private readonly seatNumbers: number[];
+  private seatsShown: number;
   private readonly layout: CrowdLayout;
   private readonly seatCount: number;
   private readonly matrix = new THREE.Matrix4();
@@ -193,14 +216,16 @@ export class Crowd {
   private cheer = RESTING_CROWD;
   private drawnStill = false;
 
-  constructor(toon: CrowdToon, layout: CrowdLayout = DEFAULT_CROWD) {
+  constructor(surface: CrowdSurface, layout: CrowdLayout = DEFAULT_CROWD, density = 1) {
     this.layout = layout;
     this.seatCount = layout.rows * layout.perRow + (layout.wings?.seats ?? 0);
+    this.seatNumbers = crowdFillOrder(this.seatCount);
+    this.seatsShown = crowdSeatsShown(this.seatCount, density);
     const cap = layout.lowDetail ? LOWER_POLY_CAP : LOW_POLY_CAP;
     const radial = layout.lowDetail ? LOWER_POLY_RADIAL : LOW_POLY_RADIAL;
     this.bodies = new THREE.InstancedMesh(
       new THREE.CapsuleGeometry(BODY_RADIUS, BODY_LENGTH, cap, radial),
-      toon(INSTANCE_TINT),
+      surface(INSTANCE_TINT, 'rubber'),
       this.seatCount,
     );
     this.heads = new THREE.InstancedMesh(
@@ -209,26 +234,37 @@ export class Crowd {
         layout.lowDetail ? LOWER_POLY_SPHERE : LOW_POLY_SPHERE,
         layout.lowDetail ? LOWER_POLY_SPHERE_ROWS : LOW_POLY_SPHERE_ROWS,
       ),
-      toon(INSTANCE_TINT),
+      surface(INSTANCE_TINT, 'rubber'),
       this.seatCount,
     );
     this.arms = new THREE.InstancedMesh(
       new THREE.CapsuleGeometry(ARM_RADIUS, ARM_LENGTH, cap, radial),
-      toon(INSTANCE_TINT),
+      surface(INSTANCE_TINT, 'rubber'),
       this.seatCount,
     );
     const color = new THREE.Color();
     for (let i = 0; i < this.seatCount; i++) {
-      this.seats.push(seatAt(i, layout));
-      const look = crowdLook(i, layout.shirts);
+      const seat = this.seatNumbers[i] ?? i;
+      this.seats.push(seatAt(seat, layout));
+      const look = crowdLook(seat, layout.shirts);
       color.setHex(look.shirt);
       this.bodies.setColorAt(i, color);
       this.arms.setColorAt(i, color);
       this.heads.setColorAt(i, color.setHex(look.skin));
     }
-    for (const mesh of [this.bodies, this.heads, this.arms]) mesh.frustumCulled = false;
+    for (const mesh of [this.bodies, this.heads, this.arms]) {
+      mesh.frustumCulled = false;
+      mesh.count = this.seatsShown;
+    }
     this.group.add(this.bodies, this.heads, this.arms);
     this.place(false);
+  }
+
+  /** Fills a share of the seats, from a tier; the seats already filled stay put. */
+  setDensity(density: number): void {
+    this.seatsShown = crowdSeatsShown(this.seatCount, density);
+    for (const mesh of [this.bodies, this.heads, this.arms]) mesh.count = this.seatsShown;
+    this.drawnStill = false;
   }
 
   /** Makes the crowd jump; amount is 0 to 1, and a smaller moment never calms a bigger one. */
@@ -250,13 +286,14 @@ export class Crowd {
     const armScale = reduced ? 0 : this.cheer;
     this.arms.visible = armScale > 0;
     const armReach = (ARM_LENGTH * HALF + ARM_RADIUS) * armScale;
-    for (let i = 0; i < this.seatCount; i++) {
+    for (let i = 0; i < this.seatsShown; i++) {
       const seat = this.seats[i];
-      if (seat === undefined) continue;
-      const y = seat.y + crowdHop(i, this.clock, this.cheer, reduced, this.layout.perRow);
+      const number = this.seatNumbers[i];
+      if (seat === undefined || number === undefined) continue;
+      const y = seat.y + crowdHop(number, this.clock, this.cheer, reduced, this.layout.perRow);
       this.bodies.setMatrixAt(i, this.matrix.makeTranslation(seat.x, y + BODY_Y, seat.z));
       this.heads.setMatrixAt(i, this.matrix.makeTranslation(seat.x, y + HEAD_Y, seat.z));
-      const side = i % 2 === 0 ? 1 : -1;
+      const side = number % 2 === 0 ? 1 : -1;
       this.matrix.makeScale(armScale, armScale, armScale);
       this.matrix.setPosition(seat.x + side * ARM_SPREAD, y + ARM_BASE_Y + armReach, seat.z);
       this.arms.setMatrixAt(i, this.matrix);

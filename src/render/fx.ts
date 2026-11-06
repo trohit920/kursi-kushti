@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import type { GameEvent } from '../core/types';
 import { type FxAnchor, type FxPlan, fxPlanFor } from './fxPlan';
+import { overlayMaterial } from './materials';
 import { worldToSceneX, worldToSceneY, worldToSceneZ } from './viewMath';
 
 const PARTICLE_POOL = 96;
@@ -89,7 +90,7 @@ export class Fx {
     this.hooks = hooks;
     this.sparkMesh = new THREE.InstancedMesh(
       this.sparkGeometry,
-      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false }),
+      overlayMaterial({ transparent: true, depthWrite: false, depthTest: false }),
       PARTICLE_POOL,
     );
     this.sparkMesh.frustumCulled = false;
@@ -192,7 +193,7 @@ export class Fx {
 
   /** Builds one hidden ring. */
   private createRing(): Ring {
-    const material = new THREE.MeshBasicMaterial({
+    const material = overlayMaterial({
       transparent: true,
       depthWrite: false,
       depthTest: false,

@@ -1,50 +1,44 @@
 /**
  * Building blocks of a fighter model. A PartBuilder gathers the primitives of one rigid body part
- * and merges them into one toon mesh, one outline hull and one unlit mesh, so a part costs at most
- * three draw calls however detailed it is. Colours travel as vertex colours from the FighterVisual.
+ * and merges them into one lit mesh and one mesh of small features, so a part costs at most two draw
+ * calls however detailed it is. Colours and finishes travel on the vertices from the FighterVisual.
  */
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { GeometryBuilder } from './toon';
+import { createFigureMaterial, type Finish, setFinish } from './figureMaterial';
 
-const OUTLINE_COLOR = 0x17121f;
-export const OUTLINE_THICKNESS = 0.024;
 export const DARK_FEATURE_COLOR = 0x1d1420;
-const FLASH_COLOR = 0xffe9c2;
 export const SPHERE_WIDTH_SEGMENTS = 20;
 export const SPHERE_HEIGHT_SEGMENTS = 14;
 export const CAP_SEGMENTS = 4;
 export const RADIAL_SEGMENTS = 12;
 const HALF = 0.5;
 const COLOR_ITEM_SIZE = 3;
-const WHITE = 0xffffff;
+/** Thread pattern tiles per scene unit, so a stitch is the same size on every part of a figure. */
+const WEAVE_TILES_PER_UNIT = 5;
 
-/** Materials of one fighter; every colour lives on the vertices, so one rig has four materials. */
+/** Builds a part's geometry. */
+export type GeometryBuilder = () => THREE.BufferGeometry;
+
+/** Materials of one fighter; every colour and surface lives on the vertices, so one rig has three. */
 export interface RigMaterials {
-  toon: THREE.MeshToonMaterial;
-  /** Toon cloth seen from both sides, for capes. */
-  cloth: THREE.MeshToonMaterial;
-  outline: THREE.MeshBasicMaterial;
-  unlit: THREE.MeshBasicMaterial;
+  body: THREE.MeshStandardMaterial;
+  /** Cloth seen from both sides, for capes. */
+  cloth: THREE.MeshStandardMaterial;
+  /** Small features that must read in any light: eyes, brows, mouths and screens. */
+  features: THREE.MeshStandardMaterial;
+  /** The colour that takes the skin finish, or null if nothing is skin. */
+  skinColor: number | null;
 }
 
-/** Builds the materials of a fighter. */
-export function createMaterials(gradientMap: THREE.Texture): RigMaterials {
-  const toon = (side: THREE.Side): THREE.MeshToonMaterial =>
-    new THREE.MeshToonMaterial({
-      color: WHITE,
-      gradientMap,
-      emissive: FLASH_COLOR,
-      emissiveIntensity: 0,
-      vertexColors: true,
-      side,
-    });
+/** Builds the materials of a figure; pass its skin colour so its skin gets a skin finish. */
+export function createMaterials(skinColor: number | null = null): RigMaterials {
   return {
-    toon: toon(THREE.FrontSide),
-    cloth: toon(THREE.DoubleSide),
-    outline: new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide }),
-    unlit: new THREE.MeshBasicMaterial({ color: WHITE, vertexColors: true }),
+    body: createFigureMaterial(THREE.FrontSide, false),
+    cloth: createFigureMaterial(THREE.DoubleSide, false),
+    features: createFigureMaterial(THREE.FrontSide, true),
+    skinColor,
   };
 }
 
@@ -55,6 +49,8 @@ export interface Placement {
   rotation?: readonly [number, number, number];
   /** One factor for each axis. */
   scale?: readonly [number, number, number];
+  /** What this primitive is made of, if not the part's current finish. */
+  finish?: Finish;
 }
 
 const scratchEuler = new THREE.Euler();
@@ -100,34 +96,58 @@ function mergeAndRelease(geometries: THREE.BufferGeometry[]): THREE.BufferGeomet
   return merged;
 }
 
+/** Spreads a primitive's texture coordinates so the weave lies at one size, whatever its shape. */
+function fitWeave(geometry: THREE.BufferGeometry): void {
+  const uv = geometry.getAttribute('uv');
+  geometry.computeBoundingBox();
+  const size = geometry.boundingBox?.getSize(new THREE.Vector3());
+  if (uv === undefined || size === undefined) return;
+  const around = Math.max(size.x, size.z) * Math.PI;
+  const tilesAround = Math.max(1, Math.round(around * WEAVE_TILES_PER_UNIT));
+  const tilesAlong = Math.max(1, size.y * WEAVE_TILES_PER_UNIT);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * tilesAround, uv.getY(i) * tilesAlong);
+}
+
 /** Gathers the primitives of one rigid part, then merges them. */
 export class PartBuilder {
-  private readonly solid: THREE.BufferGeometry[] = [];
-  private readonly hull: THREE.BufferGeometry[] = [];
+  private readonly lits: THREE.BufferGeometry[] = [];
   private readonly flat: THREE.BufferGeometry[] = [];
+  private readonly finishes: Finish[] = [];
+  private readonly colors: number[] = [];
+  private current: Finish;
 
-  /** Adds a lit primitive with an outline. */
-  outlined(build: GeometryBuilder, color: number, placement: Placement = {}): this {
-    const matrix = matrixOf(placement);
-    const body = build(0).applyMatrix4(matrix);
-    paint(body, color);
-    this.solid.push(body);
-    this.hull.push(build(OUTLINE_THICKNESS).applyMatrix4(matrix));
+  /** Starts a part made of a finish; cloth unless told otherwise, as most of a figure is. */
+  constructor(finish: Finish = 'cloth') {
+    this.current = finish;
+  }
+
+  /** Makes everything added from now on out of this finish. */
+  useFinish(finish: Finish): this {
+    this.current = finish;
     return this;
   }
 
-  /** Adds a lit primitive with no outline of its own. */
+  /** Adds a lit primitive from a builder. */
+  solid(build: GeometryBuilder, color: number, placement: Placement = {}): this {
+    return this.lit(build(), color, placement);
+  }
+
+  /** Adds a lit primitive. */
   lit(geometry: THREE.BufferGeometry, color: number, placement: Placement = {}): this {
+    fitWeave(geometry);
     geometry.applyMatrix4(matrixOf(placement));
     paint(geometry, color);
-    this.solid.push(geometry);
+    this.lits.push(geometry);
+    this.finishes.push(placement.finish ?? this.current);
+    this.colors.push(color);
     return this;
   }
 
-  /** Adds an unlit primitive with no outline, for facial features and screens. */
+  /** Adds a small feature that must read in any light: an eye, a brow or a screen. */
   unlit(geometry: THREE.BufferGeometry, color: number, placement: Placement = {}): this {
     geometry.applyMatrix4(matrixOf(placement));
     paint(geometry, color);
+    setFinish(geometry, 'gloss');
     this.flat.push(geometry);
     return this;
   }
@@ -135,40 +155,41 @@ export class PartBuilder {
   /** Merges everything added so far into meshes under a new group. */
   build(materials: RigMaterials): THREE.Group {
     const group = new THREE.Group();
-    if (this.solid.length > 0) {
-      group.add(new THREE.Mesh(mergeAndRelease(this.solid), materials.toon));
-    }
-    if (this.hull.length > 0) {
-      group.add(new THREE.Mesh(mergeAndRelease(this.hull), materials.outline));
+    if (this.lits.length > 0) {
+      this.lits.forEach((geometry, index) => {
+        const isSkin = this.colors[index] === materials.skinColor;
+        setFinish(geometry, isSkin ? 'skin' : (this.finishes[index] ?? this.current));
+      });
+      const mesh = new THREE.Mesh(mergeAndRelease(this.lits), materials.body);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
     }
     if (this.flat.length > 0) {
-      group.add(new THREE.Mesh(mergeAndRelease(this.flat), materials.unlit));
+      group.add(new THREE.Mesh(mergeAndRelease(this.flat), materials.features));
     }
     return group;
   }
 }
 
-/** Geometry builder of a sphere, growing with the outline. */
+/** Geometry builder of a sphere, ready to place. */
 export function sphereOf(radius: number): GeometryBuilder {
-  return (extra) =>
-    new THREE.SphereGeometry(radius + extra, SPHERE_WIDTH_SEGMENTS, SPHERE_HEIGHT_SEGMENTS);
+  return () => new THREE.SphereGeometry(radius, SPHERE_WIDTH_SEGMENTS, SPHERE_HEIGHT_SEGMENTS);
 }
 
 /** Geometry builder of a vertical capsule centred on its origin; length is the straight section. */
 export function capsuleOf(radius: number, length: number): GeometryBuilder {
-  return (extra) =>
-    new THREE.CapsuleGeometry(radius + extra, length, CAP_SEGMENTS, RADIAL_SEGMENTS);
+  return () => new THREE.CapsuleGeometry(radius, length, CAP_SEGMENTS, RADIAL_SEGMENTS);
 }
 
-/** Geometry builder of a box, growing with the outline. */
+/** Geometry builder of a box, ready to place. */
 export function boxOf(width: number, height: number, depth: number): GeometryBuilder {
-  return (extra) => new THREE.BoxGeometry(width + extra, height + extra, depth + extra);
+  return () => new THREE.BoxGeometry(width, height, depth);
 }
 
 /** Geometry builder of a cone or tapered cylinder along y. */
 export function taperOf(top: number, bottom: number, height: number): GeometryBuilder {
-  return (extra) =>
-    new THREE.CylinderGeometry(top + extra, bottom + extra, height + extra, RADIAL_SEGMENTS);
+  return () => new THREE.CylinderGeometry(top, bottom, height, RADIAL_SEGMENTS);
 }
 
 /** Builds a bare capsule lying along x, for facial features; rotate it after placing. */

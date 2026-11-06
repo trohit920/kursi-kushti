@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { FighterVisual, GameEvent } from '../core/types';
 import type { AnimationContext, AnimationFrame } from './animations';
+import { overlayMaterial } from './materials';
 import { createRig, type FighterRig } from './rig';
 import { FEET_RING_RADIUS } from './viewMath';
 
@@ -106,7 +107,7 @@ function createShadowTexture(): THREE.Texture {
 function createFeetRing(color: number): THREE.Mesh {
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(FEET_RING_RADIUS - RING_THICKNESS, FEET_RING_RADIUS, RING_SEGMENTS),
-    new THREE.MeshBasicMaterial({
+    overlayMaterial({
       color,
       transparent: true,
       opacity: RING_OPACITY,
@@ -127,7 +128,7 @@ export function createSlot(
   ringColor: number,
 ): FighterSlot {
   const rig = createRig(visual);
-  const shadowMaterial = new THREE.MeshBasicMaterial({
+  const shadowMaterial = overlayMaterial({
     map: createShadowTexture(),
     transparent: true,
     opacity: SHADOW_OPACITY,

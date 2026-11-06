@@ -7,13 +7,13 @@
 import * as THREE from 'three';
 import type { HairStyle } from '../core/types';
 import {
+  type GeometryBuilder,
   type PartBuilder,
   type Placement,
   RADIAL_SEGMENTS,
   SPHERE_HEIGHT_SEGMENTS,
   SPHERE_WIDTH_SEGMENTS,
 } from './rigParts';
-import type { GeometryBuilder } from './toon';
 
 const CAP_GROWTH = 1.04;
 const FULL_TURN = Math.PI * 2;
@@ -42,15 +42,14 @@ interface Blob {
 
 /** Geometry builder of a low-detail sphere, since a head carries many of these. */
 function lowSphereOf(radius: number): GeometryBuilder {
-  return (extra) =>
-    new THREE.SphereGeometry(radius + extra, BLOB_WIDTH_SEGMENTS, BLOB_HEIGHT_SEGMENTS);
+  return () => new THREE.SphereGeometry(radius, BLOB_WIDTH_SEGMENTS, BLOB_HEIGHT_SEGMENTS);
 }
 
 /** Geometry builder of a cap over the top of a head: the share is of the half turn it covers. */
 export function capOf(radius: number, share: number): GeometryBuilder {
-  return (extra) =>
+  return () =>
     new THREE.SphereGeometry(
-      radius * CAP_GROWTH + extra,
+      radius * CAP_GROWTH,
       SPHERE_WIDTH_SEGMENTS,
       SPHERE_HEIGHT_SEGMENTS,
       0,
@@ -68,7 +67,7 @@ function addCap(
   share: number,
   tilt: number,
 ): void {
-  part.outlined(capOf(radius, share), color, { rotation: [tilt, 0, 0] });
+  part.solid(capOf(radius, share), color, { rotation: [tilt, 0, 0] });
 }
 
 /** Adds blobs of hair given in head radii. */
@@ -78,7 +77,7 @@ function addBlobs(part: PartBuilder, radius: number, color: number, blobs: reado
       position: [blob.at[0] * radius, blob.at[1] * radius, blob.at[2] * radius],
       scale: blob.stretch ?? [1, 1, 1],
     };
-    part.outlined(lowSphereOf(blob.size * radius), color, placement);
+    part.solid(lowSphereOf(blob.size * radius), color, placement);
   }
 }
 
@@ -99,7 +98,7 @@ function addLocks(part: PartBuilder, radius: number, color: number, locks: reado
     const spin = new THREE.Euler().setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(across, normal, along),
     );
-    part.outlined(lowSphereOf(lock.thick * radius), color, {
+    part.solid(lowSphereOf(lock.thick * radius), color, {
       position: [
         normal.x * radius * LOCK_SEAT,
         normal.y * radius * LOCK_SEAT,
@@ -314,13 +313,9 @@ function addSpikes(part: PartBuilder, radius: number, color: number): void {
       new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction),
     );
     const seat = direction.multiplyScalar(radius * SPIKE_SEATED + SPIKE_LENGTH * radius * HALF);
-    const cone: GeometryBuilder = (extra) =>
-      new THREE.ConeGeometry(
-        SPIKE_WIDTH * radius + extra,
-        SPIKE_LENGTH * radius + extra,
-        RADIAL_SEGMENTS,
-      );
-    part.outlined(cone, color, {
+    const cone: GeometryBuilder = () =>
+      new THREE.ConeGeometry(SPIKE_WIDTH * radius, SPIKE_LENGTH * radius, RADIAL_SEGMENTS);
+    part.solid(cone, color, {
       position: [seat.x, seat.y, seat.z],
       rotation: [spin.x, spin.y, spin.z],
     });

@@ -20,6 +20,8 @@ import type { ArenaId } from './core/matchTypes';
 import type { GameEvent, MatchState } from './core/types';
 import type { SeenPoint } from './render/cameraFraming';
 import type { ShakeOffset } from './render/fx';
+import type { QualityTier } from './render/quality';
+import { activeQualityTier, setActiveQuality } from './render/qualitySetting';
 import { webGlAvailable } from './render/webgl';
 import { DISCLAIMER } from './ui/copy';
 
@@ -46,6 +48,10 @@ declare global {
       setState(state: MatchState): void;
       /** The sound system, to trigger and measure sounds. */
       audio(): AudioManager;
+      /** The live quality tier. */
+      quality(): QualityTier;
+      /** Forces a quality tier, overriding anything automatic. */
+      setQuality(tier: QualityTier): void;
       /** Starts a match in any arena, including the ones whose match types are not open yet. */
       startIn(arena: ArenaId, fighterIds: [string, string]): void;
     };
@@ -88,6 +94,8 @@ function exposeDevHooks(flow: AppFlow): void {
     feetOnScreen: () => flow.liveSession()?.matchView.debugFeetOnScreen() ?? [],
     setState: (state) => flow.game.debugReplaceState(state),
     audio: () => flow.audio,
+    quality: activeQualityTier,
+    setQuality: setActiveQuality,
     startIn: (arena, fighterIds) => flow.debugStartIn(arena, fighterIds),
   };
 }

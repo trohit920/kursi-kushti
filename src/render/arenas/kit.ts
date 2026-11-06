@@ -6,10 +6,19 @@
  */
 
 import * as THREE from 'three';
-import { paintedTexture, place, type ToonMaker } from '../arenaProps';
+import { paintedTexture, place } from '../arenaProps';
 import { Crowd, type CrowdLayout, type CrowdWings } from '../crowd';
+import type { ArenaLights, LightPool } from '../lighting';
+import {
+  detailedMaterial,
+  disposeTree,
+  overlayMaterial,
+  type SurfaceMaker,
+  surfaceMaker,
+} from '../materials';
 import { mergeStaticMeshes } from '../mergeStatic';
-import { createToonGradient, disposeTree } from '../toon';
+import type { MapKind } from '../proceduralMaps';
+import type { QualityConfig } from '../quality';
 
 export const HALF = 0.5;
 
@@ -28,6 +37,11 @@ export const SKY_WALL_HEIGHT = 40;
 const MAT_WIDTH = 16;
 const MAT_DEPTH = 9;
 const MAT_Y = 0.008;
+/** One tile of the floor's maps every this many tiles a unit: four scene units to a tile. */
+const MAT_TILES_PER_UNIT = 0.25;
+const POOL_TEXTURE_SIZE = 128;
+const POOL_SHOULDER = 0.45;
+const POOL_Y = 0.014;
 const MAT_EDGE_WIDTH = 0.2;
 const MAT_EDGE_Y = 0.012;
 /** Faint floor lines, whose only job is to show where a fighter stands in depth. */
@@ -70,6 +84,9 @@ const BEAM_SEGMENTS = 14;
 export interface Arena {
   group: THREE.Group;
   background: THREE.Texture;
+  lights: ArenaLights;
+  /** Adopts a tier: what can change live does, and textures wait for the next arena. */
+  applyQuality(quality: QualityConfig): void;
   /** Excites whoever is watching; amount is 0 to 1. */
   roar(amount: number): void;
   /** Advances anything that moves by the ticks since the last frame; holds still under reduced motion. */
@@ -84,36 +101,30 @@ export interface LiveProp {
   dispose(): void;
 }
 
-/** The two lights every arena has. */
-export interface ArenaLights {
-  skyColor: number;
-  groundColor: number;
-  fill: number;
-  keyColor: number;
-  key: number;
-  keyPosition: readonly [number, number, number];
-}
-
 /** What makes one arena different from another. */
 export interface ArenaRecipe {
   skyStops: ReadonlyArray<readonly [number, string]>;
   lights: ArenaLights;
-  /** The colours of the fighting floor. */
-  floor(toon: ToonMaker): FloorStyle;
+  /** The looks of the fighting floor. */
+  floor(surface: SurfaceMaker): FloorStyle;
   /** Lays flat extras on the floor, such as puddles; they stay where they are put. */
-  onFloor?(group: THREE.Group, toon: ToonMaker): void;
+  onFloor?(group: THREE.Group, surface: SurfaceMaker): void;
   /** Adds the backdrop, baked with the rest and moved behind the floor by BACKDROP_SHIFT. */
-  dress(group: THREE.Group, toon: ToonMaker): void;
+  dress(group: THREE.Group, surface: SurfaceMaker): void;
   /** Who is watching, or null for nobody. */
   crowd: CrowdLayout | null;
   /** Builds the moving prop, if the arena has one. */
   live?(): LiveProp;
 }
 
-/** Colours of the fighting floor. */
+/** Looks of the fighting floor. */
 export interface FloorStyle {
   ground: THREE.Material;
   mat: number;
+  /** What the fighting floor is made of. */
+  matLook: MapKind;
+  /** How strongly the floor's relief catches the light. */
+  matRelief: number;
   edgeBack: number;
   edgeFront: number;
 }
@@ -128,25 +139,44 @@ function createSky(stops: ArenaRecipe['skyStops']): THREE.Texture {
   });
 }
 
-/** Makes the arena's shared toon materials, one per colour and map. */
-function toonMaker(gradient: THREE.Texture): ToonMaker {
-  const materials = new Map<string, THREE.MeshToonMaterial>();
-  return (color, map) => {
-    const key = `${color}:${map?.uuid ?? ''}`;
-    const known = materials.get(key);
-    if (known !== undefined) return known;
-    const made = new THREE.MeshToonMaterial({ color, map: map ?? null, gradientMap: gradient });
-    materials.set(key, made);
-    return made;
-  };
+/** Paints a soft round patch of light, brightest in the middle. */
+function createPoolTexture(): THREE.Texture {
+  return paintedTexture(POOL_TEXTURE_SIZE, POOL_TEXTURE_SIZE, (context) => {
+    const center = POOL_TEXTURE_SIZE * HALF;
+    const glow = context.createRadialGradient(center, center, 0, center, center, center);
+    glow.addColorStop(0, 'rgba(255,255,255,1)');
+    glow.addColorStop(POOL_SHOULDER, 'rgba(255,255,255,0.72)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    context.fillStyle = glow;
+    context.fillRect(0, 0, POOL_TEXTURE_SIZE, POOL_TEXTURE_SIZE);
+  });
 }
 
-/** Adds the fill and key lights. */
-function addLights(group: THREE.Group, lights: ArenaLights): void {
-  group.add(new THREE.HemisphereLight(lights.skyColor, lights.groundColor, lights.fill));
-  const key = new THREE.DirectionalLight(lights.keyColor, lights.key);
-  key.position.set(...lights.keyPosition);
-  group.add(key);
+/** Adds patches of light on the floor, cheaper than real lamps and just as good on a flat floor. */
+function addLightPools(group: THREE.Group, pools: readonly LightPool[]): void {
+  if (pools.length === 0) return;
+  const map = createPoolTexture();
+  for (const pool of pools) {
+    const material = overlayMaterial({
+      map,
+      color: pool.color,
+      transparent: true,
+      opacity: pool.strength,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const size = pool.radius * 2;
+    flatAt(group, material, size, size, pool.x, POOL_Y, pool.z);
+  }
+}
+
+/** Keeps every glowing thing in the set at its true colour, past the tone mapping. */
+function keepGlowsUntoned(group: THREE.Group): void {
+  group.traverse((node) => {
+    if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshBasicMaterial) {
+      node.material.toneMapped = false;
+    }
+  });
 }
 
 /** The side stands every arena shares. */
@@ -166,9 +196,9 @@ export function arenaCrowd(layout: CrowdLayout): CrowdLayout {
 }
 
 /** Adds the stepped stands and rail down both sides of the floor. */
-function addSideStands(group: THREE.Group, toon: ToonMaker, railColor: number): void {
-  const riser = toon(WING_RISER_COLOR);
-  const rail = toon(railColor);
+function addSideStands(group: THREE.Group, surface: SurfaceMaker, railColor: number): void {
+  const riser = surface(WING_RISER_COLOR);
+  const rail = surface(railColor);
   for (const side of [-1, 1]) {
     for (let row = 0; row < WING_ROWS; row++) {
       const height = WING_SEAT_DROP + row * WING_ROW_RISE;
@@ -191,7 +221,7 @@ function addSkyWall(group: THREE.Group, sky: THREE.Texture): void {
   place(
     group,
     new THREE.PlaneGeometry(SKY_WALL_WIDTH, SKY_WALL_HEIGHT),
-    new THREE.MeshBasicMaterial({ map: sky }),
+    overlayMaterial({ map: sky }),
     0,
     SKY_WALL_HEIGHT * HALF,
     SKY_WALL_Z,
@@ -199,30 +229,38 @@ function addSkyWall(group: THREE.Group, sky: THREE.Texture): void {
 }
 
 /** Builds an arena from its recipe and owns the release of everything in it. */
-export function buildArena(recipe: ArenaRecipe): Arena {
-  const gradient = createToonGradient();
-  const toon = toonMaker(gradient);
+export function buildArena(recipe: ArenaRecipe, quality: QualityConfig): Arena {
+  const surface = surfaceMaker(quality);
   const group = new THREE.Group();
-  const style = recipe.floor(toon);
-  addFightFloor(group, toon, style);
-  addSideStands(group, toon, style.edgeFront);
-  recipe.onFloor?.(group, toon);
+  const style = recipe.floor(surface);
+  addFightFloor(group, surface, style, quality);
+  addLightPools(group, recipe.lights.pools ?? []);
+  recipe.onFloor?.(group, surface);
+  group.traverse((node) => {
+    node.receiveShadow = true;
+  });
+  addSideStands(group, surface, style.edgeFront);
   const backdrop = new THREE.Group();
   backdrop.position.z = BACKDROP_SHIFT;
   group.add(backdrop);
-  recipe.dress(backdrop, toon);
+  recipe.dress(backdrop, surface);
   const background = createSky(recipe.skyStops);
   addSkyWall(group, background);
+  keepGlowsUntoned(group);
   mergeStaticMeshes(group);
   backdrop.removeFromParent();
-  const crowd = recipe.crowd === null ? null : new Crowd(toon, arenaCrowd(recipe.crowd));
+  const crowd =
+    recipe.crowd === null
+      ? null
+      : new Crowd(surface, arenaCrowd(recipe.crowd), quality.crowdDensity);
   if (crowd !== null) group.add(crowd.group);
   const live = recipe.live?.() ?? null;
   if (live !== null) group.add(live.object);
-  addLights(group, recipe.lights);
   return {
     group,
     background,
+    lights: recipe.lights,
+    applyQuality: (next) => crowd?.setDensity(next.crowdDensity),
     roar: (amount) => crowd?.roar(amount),
     update: (elapsedTicks, reduced) => {
       crowd?.update(elapsedTicks, reduced);
@@ -231,7 +269,6 @@ export function buildArena(recipe: ArenaRecipe): Arena {
     dispose: () => {
       live?.dispose();
       disposeTree(group);
-      gradient.dispose();
       background.dispose();
     },
   };
@@ -286,8 +323,8 @@ function mixColor(from: number, to: number, share: number): number {
 }
 
 /** Adds faint lines across the mat at even steps, and a bolder line and halfway mark. */
-function addFloorGrid(group: THREE.Group, toon: ToonMaker, style: FloorStyle): void {
-  const line = toon(mixColor(style.mat, style.edgeFront, GRID_TINT));
+function addFloorGrid(group: THREE.Group, surface: SurfaceMaker, style: FloorStyle): void {
+  const line = surface(mixColor(style.mat, style.edgeFront, GRID_TINT));
   const halfX = MAT_WIDTH * HALF;
   const halfZ = MAT_DEPTH * HALF;
   for (let x = -halfX + GRID_STEP_X; x < halfX; x += GRID_STEP_X) {
@@ -300,16 +337,28 @@ function addFloorGrid(group: THREE.Group, toon: ToonMaker, style: FloorStyle): v
 }
 
 /** Adds the wide ground and the fighting floor, with an edge line all the way round. */
-function addFightFloor(group: THREE.Group, toon: ToonMaker, style: FloorStyle): void {
+function addFightFloor(
+  group: THREE.Group,
+  surface: SurfaceMaker,
+  style: FloorStyle,
+  quality: QualityConfig,
+): void {
   const groundZ = GROUND_FRONT_Z - GROUND_DEPTH * HALF;
   flatAt(group, style.ground, GROUND_WIDTH, GROUND_DEPTH, 0, 0, groundZ);
-  flatAt(group, toon(style.mat), MAT_WIDTH, MAT_DEPTH, 0, MAT_Y, 0);
-  addFloorGrid(group, toon, style);
+  const mat = detailedMaterial(
+    style.mat,
+    style.matLook,
+    MAT_TILES_PER_UNIT,
+    style.matRelief,
+    quality,
+  );
+  flatAt(group, mat, MAT_WIDTH, MAT_DEPTH, 0, MAT_Y, 0);
+  addFloorGrid(group, surface, style);
   const halfX = MAT_WIDTH * HALF;
   const halfZ = MAT_DEPTH * HALF;
   const edgeLength = MAT_WIDTH + MAT_EDGE_WIDTH;
-  const edgeBack = toon(style.edgeBack);
-  const edgeFront = toon(style.edgeFront);
+  const edgeBack = surface(style.edgeBack);
+  const edgeFront = surface(style.edgeFront);
   flatAt(group, edgeBack, edgeLength, MAT_EDGE_WIDTH, 0, MAT_EDGE_Y, -halfZ);
   flatAt(group, edgeFront, edgeLength, MAT_EDGE_WIDTH, 0, MAT_EDGE_Y, halfZ);
   for (const side of [-1, 1]) {

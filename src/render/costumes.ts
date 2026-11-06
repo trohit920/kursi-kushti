@@ -96,7 +96,7 @@ function buildFileStack(materials: RigMaterials): THREE.Group {
     const drift = FILE_DRIFT[i % FILE_DRIFT.length] ?? 0;
     const twist = FILE_TWIST[i % FILE_TWIST.length] ?? 0;
     const color = FILE_COLORS[i % FILE_COLORS.length] ?? TAPE_COLOR;
-    part.outlined(boxOf(FILE_WIDTH, FILE_HEIGHT, FILE_DEPTH), color, {
+    part.solid(boxOf(FILE_WIDTH, FILE_HEIGHT, FILE_DEPTH), color, {
       position: [drift, FILE_HEIGHT * (i + HALF), 0],
       rotation: [0, twist, 0],
     });
@@ -143,11 +143,11 @@ function addLaptopScreen(part: PartBuilder, hingeY: number, hingeZ: number, face
  */
 export function addLaptop(part: PartBuilder, fistY: number): void {
   const baseY = fistY - LAPTOP_OUT;
-  part.outlined(boxOf(LAPTOP_WIDTH, LAPTOP_LENGTH, LAPTOP_THICK), LAPTOP_BODY_COLOR, {
+  part.solid(boxOf(LAPTOP_WIDTH, LAPTOP_LENGTH, LAPTOP_THICK), LAPTOP_BODY_COLOR, {
     position: [0, baseY, LAPTOP_ABOVE_FIST],
   });
   const hingeY = baseY - LAPTOP_LENGTH * HALF;
-  part.outlined(boxOf(LAPTOP_WIDTH, LAPTOP_THICK, LAPTOP_LENGTH), LAPTOP_BODY_COLOR, {
+  part.solid(boxOf(LAPTOP_WIDTH, LAPTOP_THICK, LAPTOP_LENGTH), LAPTOP_BODY_COLOR, {
     position: [
       0,
       hingeY - Math.sin(LAPTOP_OPEN) * LAPTOP_LENGTH * HALF,
@@ -162,7 +162,7 @@ export function addLaptop(part: PartBuilder, fistY: number): void {
 /** Adds a megaphone hanging on the belt, so the orator is armed even at rest. */
 function buildBeltMegaphone(body: BodySize, materials: RigMaterials): THREE.Group {
   const part = new PartBuilder();
-  part.outlined(
+  part.solid(
     taperOf(BELT_MEGAPHONE_NECK, BELT_MEGAPHONE_MOUTH, BELT_MEGAPHONE_LENGTH),
     BELT_MEGAPHONE_COLOR,
   );

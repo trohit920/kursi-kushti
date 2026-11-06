@@ -3,6 +3,7 @@ import {
   CHEER_MAX,
   CROWD_SEATS,
   type CrowdLayout,
+  crowdFillOrder,
   crowdHop,
   crowdLook,
   DEFAULT_CROWD,
@@ -14,6 +15,27 @@ import {
 const SEATS = CROWD_SEATS;
 const MIN_TONES = 6;
 const MIN_SHIRT_TOTAL = 7;
+
+describe('crowdFillOrder', () => {
+  it('uses every seat once', () => {
+    const order = crowdFillOrder(SEATS);
+    expect(new Set(order).size).toBe(SEATS);
+    expect(Math.max(...order)).toBe(SEATS - 1);
+  });
+
+  it.each([0.45, 0.7])('spreads a %d share of the seats evenly, with no bald patch', (density) => {
+    const shown = crowdFillOrder(SEATS)
+      .slice(0, Math.round(SEATS * density))
+      .sort((a, b) => a - b);
+    const widestGap = Math.max(...shown.slice(1).map((seat, i) => seat - (shown[i] ?? 0)));
+    expect(widestGap).toBeLessThanOrEqual(Math.ceil(2 / density));
+  });
+
+  it('copes with no seats', () => {
+    expect(crowdFillOrder(0)).toEqual([]);
+  });
+});
+
 describe('crowdHop', () => {
   it('never pushes anyone below their seat', () => {
     for (let seat = 0; seat < SEATS; seat++) {

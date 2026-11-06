@@ -1,14 +1,19 @@
 /**
  * A cheap flowing cloth for capes: one grid of vertices recomputed each frame around the
- * shoulders, streaming with a wave. The edge rows are painted dark, which draws the toon outline
- * without a second hull mesh, so a cape costs one draw call.
+ * shoulders, streaming with a wave. The edge rows are painted a darker shade, as a sewn trim, and a
+ * cape costs one draw call.
  */
 
 import * as THREE from 'three';
+import { setFinish } from './figureMaterial';
 import type { BodySize } from './garments';
 import type { RigMaterials } from './rigParts';
 
-const OUTLINE_HEM_COLOR = 0x17121f;
+/** How much of the cloth's own colour the sewn trim keeps. */
+const TRIM_SHADE = 0.55;
+/** Weave tiles down and around the sheet. */
+const WEAVE_TILES = 4;
+const UV_ITEM_SIZE = 2;
 const POSITION_ITEM_SIZE = 3;
 const COLOR_ITEM_SIZE = 3;
 /** Stations down and around the sheet, in 0..1; the two close together at each edge make the hem. */
@@ -76,13 +81,25 @@ function gridIndices(rows: number, columns: number): number[] {
   return indices;
 }
 
-/** Colours of a sheet: cloth, with hem rows and side columns dark. */
+/** Weave coordinates of a sheet, from its stations. */
+function gridUvs(): Float32Array {
+  const uvs = new Float32Array(ROW_STATIONS.length * COLUMN_STATIONS.length * UV_ITEM_SIZE);
+  ROW_STATIONS.forEach((down, row) => {
+    COLUMN_STATIONS.forEach((around, column) => {
+      const start = (row * COLUMN_STATIONS.length + column) * UV_ITEM_SIZE;
+      uvs.set([around * WEAVE_TILES, down * WEAVE_TILES], start);
+    });
+  });
+  return uvs;
+}
+
+/** Colours of a sheet: cloth, with hem rows and side columns a shade darker. */
 function gridColors(hex: number): Float32Array {
   const rows = ROW_STATIONS.length;
   const columns = COLUMN_STATIONS.length;
   const colors = new Float32Array(rows * columns * COLOR_ITEM_SIZE);
   const cloth = new THREE.Color(hex);
-  const hem = new THREE.Color(OUTLINE_HEM_COLOR);
+  const hem = cloth.clone().multiplyScalar(TRIM_SHADE);
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const isHem =
@@ -111,9 +128,13 @@ export function createCape(
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', positions);
   geometry.setAttribute('color', new THREE.BufferAttribute(gridColors(color), COLOR_ITEM_SIZE));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(gridUvs(), UV_ITEM_SIZE));
+  setFinish(geometry, 'cloth');
   geometry.setIndex(gridIndices(rows, columns));
   const mesh = new THREE.Mesh(geometry, materials.cloth);
   mesh.frustumCulled = false;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   const top = body.torsoWidth * shape.topRadiusShare;
   const bottom = body.torsoWidth * shape.bottomRadiusShare;
   const length = body.torsoHeight * shape.lengthShare;

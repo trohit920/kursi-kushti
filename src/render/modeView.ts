@@ -15,6 +15,8 @@ import { worldToSceneX, worldToSceneZ } from './viewMath';
 
 /** How far a flat fighter's head lies behind its feet, in world units. */
 const FLAT_BODY_LENGTH = 200;
+/** How far an item and its floor ring reach from its spot, in world units, so none of it crops. */
+const ITEM_REACH = 105;
 
 /** Owns the mode's own scenery for one match. */
 export class ModeView {
@@ -60,7 +62,11 @@ export class ModeView {
         add(x - facingX * share, z - facingZ * share);
       }
     } else if (rules.kind === 'tlc') {
-      for (const item of rules.items) add(item.x, item.z);
+      for (const { x, z } of rules.items) {
+        add(x - ITEM_REACH, z + ITEM_REACH);
+        add(x + ITEM_REACH, z + ITEM_REACH);
+        add(x, z - ITEM_REACH);
+      }
     } else if (rules.kind === 'nomans' && (rules.warning !== null || rules.step > 0)) {
       const rect = rules.warning ?? rules.safe;
       add(rect.minX, rect.minZ);

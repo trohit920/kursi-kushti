@@ -32,10 +32,13 @@ import {
 } from './cameraFraming';
 import { createSlot, type FighterSlot, roarOf, SHADOW_OPACITY } from './fighterSlots';
 import { Fx, type ShakeOffset } from './fx';
+import { ARENA_SHADOW_BOUNDS, buildEnvironment, LightRig, prepareRenderer } from './lighting';
+import { disposeTree } from './materials';
 import { ModeView } from './modeView';
 import { fighterAtRest } from './poses';
+import { pixelRatioFor, type QualityConfig, usesBlobShadows } from './quality';
+import { activeQuality, onQualityChange } from './qualitySetting';
 import { TelegraphView } from './telegraphView';
-import { disposeTree } from './toon';
 import {
   bodyYaw,
   CAMERA_FOV_DEGREES,
@@ -49,7 +52,8 @@ import {
   worldToSceneY,
   worldToSceneZ,
 } from './viewMath';
-import { createWebGlRenderer, MAX_PIXEL_RATIO, releaseWebGlRenderer } from './webgl';
+import { createWebGlRenderer, releaseWebGlRenderer } from './webgl';
+import { XraySilhouette } from './xray';
 
 const CAMERA_NEAR = 1;
 const CAMERA_FAR = 320;
@@ -70,6 +74,8 @@ const SHADOW_MIN_SCALE = 0.6;
 const SHADOW_MIN_OPACITY_SHARE = 0.72;
 
 const FIGHTER_SIDES = [0, 1] as const;
+/** Tags a fighter's pixels in the stencil buffer; zero means nobody. */
+const STENCIL_OF_SIDE: readonly [number, number] = [1, 2];
 
 /** Draws a match into a canvas. */
 export class MatchView {
@@ -93,6 +99,10 @@ export class MatchView {
   private readonly telegraphs: TelegraphView;
   private readonly modeView: ModeView;
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
+  private readonly lightRig: LightRig;
+  private readonly environment: THREE.WebGLRenderTarget;
+  private readonly silhouettes: [XraySilhouette, XraySilhouette];
+  private readonly stopListening: () => void;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -103,18 +113,26 @@ export class MatchView {
   ) {
     this.hasScreenKeys = hasScreenKeys;
     this.isTouch = isTouch;
-    this.renderer = createWebGlRenderer({ canvas, antialias: true });
+    const quality = activeQuality();
+    this.renderer = createWebGlRenderer({ canvas, antialias: true, stencil: true });
     this.renderer.localClippingEnabled = true;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, 1, CAMERA_NEAR, CAMERA_FAR);
     this.camera.rotation.order = CAMERA_TURN_ORDER;
-    this.arena = createArena(arenaId);
+    this.arena = createArena(arenaId, quality);
+    const { lights } = this.arena;
+    prepareRenderer(this.renderer, lights.exposure);
+    this.environment = buildEnvironment(this.renderer, lights.studio);
+    this.scene.environment = this.environment.texture;
+    this.scene.fog = new THREE.Fog(lights.fog.color, lights.fog.near, lights.fog.far);
     this.scene.background = this.arena.background;
     this.scene.add(this.arena.group);
+    this.lightRig = new LightRig(lights, ARENA_SHADOW_BOUNDS);
+    this.scene.add(this.lightRig.group);
     this.slots = [
       createSlot(this.scene, visuals[0], FEET_RING_COLORS[0]),
       createSlot(this.scene, visuals[1], FEET_RING_COLORS[1]),
     ];
+    this.silhouettes = [this.silhouetteOf(0), this.silhouetteOf(1)];
     const reduceMotion = (): boolean => this.reducedMotion.matches;
     this.fx = new Fx(this.scene, {
       fighterPoint: (side) => ({ x: this.slots[side].worldX, z: this.slots[side].worldZ }),
@@ -126,7 +144,9 @@ export class MatchView {
     this.telegraphs = new TelegraphView(this.scene, reduceMotion);
     const hands = [this.slots[0].rig.rightHand, this.slots[1].rig.rightHand] as const;
     this.modeView = new ModeView(this.scene, hands, reduceMotion);
-    this.resize();
+    this.applyQuality(quality);
+    this.stopListening = onQualityChange((next) => this.applyQuality(next));
+    this.renderer.compile(this.scene, this.camera);
     window.addEventListener('resize', this.onResize);
   }
 
@@ -152,6 +172,7 @@ export class MatchView {
     this.arena.update(Math.max(0, elapsedTicks), this.reducedMotion.matches);
     this.syncCamera(state, elapsedTicks);
     this.fx.update(Math.max(0, elapsedTicks), this.camera.quaternion);
+    for (const silhouette of this.silhouettes) silhouette.update();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -178,7 +199,11 @@ export class MatchView {
   /** Releases all GPU resources and listeners. */
   dispose(): void {
     window.removeEventListener('resize', this.onResize);
+    this.stopListening();
     this.modeView.dispose();
+    for (const silhouette of this.silhouettes) silhouette.dispose();
+    this.lightRig.dispose();
+    this.environment.dispose();
     for (const slot of this.slots) {
       slot.rig.dispose();
       disposeTree(slot.shadow);
@@ -188,6 +213,26 @@ export class MatchView {
     this.telegraphs.dispose();
     this.arena.dispose();
     releaseWebGlRenderer(this.renderer);
+  }
+
+  /** Builds a fighter's silhouette and tags the fighter's pixels so the silhouette can skip them. */
+  private silhouetteOf(side: 0 | 1): XraySilhouette {
+    const { rig } = this.slots[side];
+    const reference = STENCIL_OF_SIDE[side];
+    rig.markStencil(reference);
+    const color = FEET_RING_COLORS[side];
+    return new XraySilhouette(this.scene, rig.root, rig.silhouette, color, reference);
+  }
+
+  /** Adopts a tier: pixels, shadows or blobs, reflections, crowd and silhouettes. */
+  private applyQuality(quality: QualityConfig): void {
+    this.renderer.setPixelRatio(pixelRatioFor(quality, window.devicePixelRatio));
+    this.scene.environmentIntensity = this.arena.lights.env * quality.envIntensity;
+    this.lightRig.applyQuality(quality);
+    this.arena.applyQuality(quality);
+    for (const slot of this.slots) slot.shadow.visible = usesBlobShadows(quality);
+    for (const silhouette of this.silhouettes) silhouette.setEnabled(quality.xray);
+    this.resize();
   }
 
   /** Remembers the last two distinct states and returns the ticks elapsed since the last frame. */

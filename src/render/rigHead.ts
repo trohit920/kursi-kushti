@@ -158,7 +158,7 @@ function addMoustacheHalf(
     rotation: [0, side * MOUSTACHE_YAW, -side * shape.droop],
   });
   if (shape.tipRise === 0) return;
-  part.outlined(capsuleOf(HANDLEBAR_TIP_RADIUS * radius, HANDLEBAR_TIP_LENGTH * radius), color, {
+  part.solid(capsuleOf(HANDLEBAR_TIP_RADIUS * radius, HANDLEBAR_TIP_LENGTH * radius), color, {
     position: onSphere(radius, side * HANDLEBAR_TIP_YAW, MOUSTACHE_PITCH + shape.tipRise),
     rotation: [0, 0, -side * shape.tipRise],
   });
@@ -220,7 +220,7 @@ function addSpectacles(part: PartBuilder, radius: number, frameShare: number): v
 /** Adds dark wraparound sunglasses that hide the eyes. */
 function addSunglasses(part: PartBuilder, radius: number): void {
   for (const side of [1, -1] as const) {
-    part.outlined(sphereOf(SHADE_RADIUS * radius), SHADE_COLOR, {
+    part.solid(sphereOf(SHADE_RADIUS * radius), SHADE_COLOR, {
       position: onSphere(radius, side * SHADE_YAW, SHADE_PITCH),
       rotation: [0, side * SHADE_YAW, 0],
       scale: SHADE_FLATTEN,
@@ -242,7 +242,7 @@ function addHeadset(part: PartBuilder, radius: number): void {
   );
   part.lit(band, HEADSET_COLOR);
   for (const side of [1, -1] as const) {
-    part.outlined(sphereOf(HEADSET_CUP_RADIUS * radius), HEADSET_COLOR, {
+    part.solid(sphereOf(HEADSET_CUP_RADIUS * radius), HEADSET_COLOR, {
       position: onSphere(radius, side * HEADSET_CUP_YAW, 0),
     });
   }
@@ -269,14 +269,16 @@ export function buildHead(
 ): THREE.Group {
   const { palette } = visual;
   const part = new PartBuilder();
-  part.outlined(sphereOf(radius), palette.skin);
+  part.solid(sphereOf(radius), palette.skin);
+  part.useFinish('hair');
   addHair(part, visual.hair, radius, palette.hair);
   addBeard(part, visual.beard, radius, palette.hair);
+  part.useFinish('cloth');
   const wearsShades = visual.worn.includes('sunglasses');
   const earsShow = !HAIR_OVER_EARS.includes(visual.hair);
   for (const side of [1, -1] as const) {
     if (earsShow) {
-      part.outlined(sphereOf(EAR_RADIUS * radius), palette.skin, {
+      part.solid(sphereOf(EAR_RADIUS * radius), palette.skin, {
         position: onSphere(radius, side * EAR_YAW, 0),
       });
     }
@@ -286,7 +288,7 @@ export function buildHead(
     }
     addMoustacheHalf(part, visual, radius, side);
   }
-  part.outlined(sphereOf(NOSE_RADIUS * radius), palette.skin, {
+  part.solid(sphereOf(NOSE_RADIUS * radius), palette.skin, {
     position: onSphere(radius, 0, NOSE_PITCH),
   });
   const lightLip = visual.beard === 'short';

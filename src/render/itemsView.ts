@@ -9,8 +9,8 @@ import * as THREE from 'three';
 import type { FloorItem, FloorItemKind, HeldItemKind, TlcRules } from '../core/modes/modeTypes';
 import { ITEM_FLOOR_CAP } from '../core/modes/tlc';
 import { buildChair } from './handProps';
+import { disposeTree, overlayMaterial } from './materials';
 import { boxOf, capsuleOf, createMaterials, PartBuilder, type RigMaterials } from './rigParts';
-import { createToonGradient, disposeTree } from './toon';
 import { worldToSceneX, worldToSceneZ } from './viewMath';
 
 const HALF = 0.5;
@@ -40,8 +40,10 @@ const ITEM_TURN_PER_ID = 1.7;
 const LADDER_LIE_Y = 0.06;
 const HELD_CHAIR_SCALE = 0.85;
 const HELD_LADDER_SCALE = 0.85;
-/** A carried prop leans out from the fist, away from the body, so the big heads do not hide it. */
-const HELD_TILT = -0.85;
+/** A carried prop is held up and out from the fist, clear of the floor and the big heads. */
+const HELD_TILT = -1.9;
+/** A chair is gripped a little down its back, which lifts it clear of the floor for a short fighter. */
+const HELD_CHAIR_LIFT = 0.06;
 
 const PICKUP_RING_COLOR = 0xffd23e;
 const TABLE_RING_COLOR = 0xff5a4a;
@@ -58,16 +60,18 @@ const RING_ORDER = 4;
 
 /** Builds a plain ladder that extends from the fist along the forearm (local -y). */
 function buildLadder(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
+  const part = new PartBuilder('hard');
   for (const side of [1, -1]) {
-    part.outlined(capsuleOf(RAIL_RADIUS, LADDER_LENGTH), RAIL_COLOR, {
+    part.solid(capsuleOf(RAIL_RADIUS, LADDER_LENGTH), RAIL_COLOR, {
       position: [side * LADDER_WIDTH * HALF, -LADDER_LENGTH * HALF, 0],
+      finish: 'metal',
     });
   }
   for (let i = 0; i < RUNGS; i++) {
     part.lit(new THREE.CylinderGeometry(RUNG_RADIUS, RUNG_RADIUS, LADDER_WIDTH), RUNG_COLOR, {
       position: [0, -((i + HALF) / RUNGS) * LADDER_LENGTH, 0],
       rotation: [0, 0, Math.PI * HALF],
+      finish: 'metal',
     });
   }
   return part.build(materials);
@@ -75,15 +79,15 @@ function buildLadder(materials: RigMaterials): THREE.Group {
 
 /** Builds a plain folding table standing on the floor. */
 function buildTable(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(boxOf(TABLE_WIDTH, TABLE_THICK, TABLE_DEPTH), TABLE_TOP_COLOR, {
+  const part = new PartBuilder('hard');
+  part.solid(boxOf(TABLE_WIDTH, TABLE_THICK, TABLE_DEPTH), TABLE_TOP_COLOR, {
     position: [0, TABLE_HEIGHT, 0],
   });
   const legX = TABLE_WIDTH * HALF * TABLE_LEG_INSET;
   const legZ = TABLE_DEPTH * HALF * TABLE_LEG_INSET;
   for (const sideX of [1, -1]) {
     for (const sideZ of [1, -1]) {
-      part.outlined(boxOf(TABLE_LEG, TABLE_HEIGHT, TABLE_LEG), TABLE_LEG_COLOR, {
+      part.solid(boxOf(TABLE_LEG, TABLE_HEIGHT, TABLE_LEG), TABLE_LEG_COLOR, {
         position: [sideX * legX, TABLE_HEIGHT * HALF, sideZ * legZ],
       });
     }
@@ -95,7 +99,7 @@ function buildTable(materials: RigMaterials): THREE.Group {
 function floorRing(color: number, inner: number, outer: number): THREE.Mesh {
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(inner, outer, RING_SEGMENTS),
-    new THREE.MeshBasicMaterial({
+    overlayMaterial({
       color,
       transparent: true,
       opacity: RING_OPACITY,
@@ -135,6 +139,7 @@ function buildHeldProp(kind: HeldItemKind, materials: RigMaterials): THREE.Group
   const prop = kind === 'chair' ? buildChair(materials) : buildLadder(materials);
   prop.scale.setScalar(kind === 'chair' ? HELD_CHAIR_SCALE : HELD_LADDER_SCALE);
   prop.rotation.z = HELD_TILT;
+  if (kind === 'chair') prop.position.y = HELD_CHAIR_LIFT;
   prop.visible = false;
   return prop;
 }
@@ -144,8 +149,7 @@ type HeldProps = Readonly<Record<HeldItemKind, THREE.Group>>;
 
 /** Owns every prop of a TLC match. */
 export class ItemsView {
-  private readonly gradient = createToonGradient();
-  private readonly materials = createMaterials(this.gradient);
+  private readonly materials = createMaterials();
   private readonly group = new THREE.Group();
   private readonly floor: Readonly<Record<FloorItemKind, THREE.Group[]>>;
   private readonly held: readonly [HeldProps, HeldProps];
@@ -181,7 +185,7 @@ export class ItemsView {
     }
   }
 
-  /** Releases geometry, materials and the shared gradient. */
+  /** Releases geometry and materials. */
   dispose(): void {
     for (const props of this.held) {
       for (const prop of [props.chair, props.ladder]) {
@@ -191,7 +195,6 @@ export class ItemsView {
     }
     disposeTree(this.group);
     this.group.removeFromParent();
-    this.gradient.dispose();
   }
 
   /** Puts the next free prop of each kind on each item and hides the rest. */

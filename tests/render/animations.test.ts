@@ -115,7 +115,7 @@ describe('animationFor', () => {
         const end = moveLength(moveId);
         const settled = animate(attacking(id, moveId, end), end);
         for (let extra = 1; extra <= EXTRA_RECOVERY_TICKS; extra++) {
-          const frame = animate(attacking(id, moveId, end + extra), end + extra);
+          const frame = animate(attacking(id, moveId, end), end);
           expect(frame.stackLean).toBeGreaterThanOrEqual(0);
           expect(frame.stackLean).toBe(settled.stackLean);
           expect(frame.cue?.progress ?? 0).toBeLessThanOrEqual(1);

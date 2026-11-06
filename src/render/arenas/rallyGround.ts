@@ -14,14 +14,15 @@ import {
   addTents,
   MAGENTA,
   MARIGOLD,
+  NO_TINT,
   POST_COLOR,
   PURPLE,
   place,
   SPHERE_SEGMENTS,
   TEAL,
-  type ToonMaker,
 } from '../arenaProps';
 import { DEFAULT_CROWD } from '../crowd';
+import type { SurfaceMaker } from '../materials';
 import { addStageDressing } from '../stageDressing';
 import { type ArenaRecipe, createBannerTexture, HALF } from './kit';
 
@@ -33,7 +34,7 @@ const SKY_STOPS: ArenaRecipe['skyStops'] = [
   [1, '#ffd98a'],
 ];
 
-const GROUND_COLOR = 0x8d6b72;
+const GROUND_COLOR = 0x6a584c;
 const MAT_COLOR = 0xc79f7c;
 
 const STAGE_Z = -5.2;
@@ -60,17 +61,17 @@ const MIC_STALK_RADIUS = 0.022;
 const MIC_HEAD_RADIUS = 0.07;
 
 /** Adds the stage top and its striped skirt. */
-function addStage(group: THREE.Group, toon: ToonMaker): void {
+function addStage(group: THREE.Group, surface: SurfaceMaker): void {
   place(
     group,
     new THREE.BoxGeometry(STAGE_WIDTH, STAGE_TOP_THICKNESS, STAGE_DEPTH),
-    toon(STAGE_TOP_COLOR),
+    surface(STAGE_TOP_COLOR, 'wood'),
     0,
     STAGE_HEIGHT,
     STAGE_Z,
   );
   const stripeWidth = STAGE_WIDTH / SKIRT_STRIPES;
-  const stripes = SKIRT_COLORS.map((color) => toon(color));
+  const stripes = SKIRT_COLORS.map((color) => surface(color, 'fabric'));
   for (let i = 0; i < SKIRT_STRIPES; i++) {
     const material = stripes[i % stripes.length];
     if (material === undefined) continue;
@@ -86,11 +87,11 @@ function addStage(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds the podium with its microphone at the middle of the stage. */
-function addPodium(group: THREE.Group, toon: ToonMaker): void {
+function addPodium(group: THREE.Group, surface: SurfaceMaker): void {
   place(
     group,
     new THREE.BoxGeometry(PODIUM_WIDTH, PODIUM_HEIGHT, PODIUM_DEPTH),
-    toon(PURPLE),
+    surface(PURPLE, 'wood'),
     0,
     STAGE_HEIGHT + PODIUM_HEIGHT * HALF,
     STAGE_Z,
@@ -99,7 +100,7 @@ function addPodium(group: THREE.Group, toon: ToonMaker): void {
   place(
     group,
     new THREE.CylinderGeometry(MIC_STALK_RADIUS, MIC_STALK_RADIUS, MIC_HEIGHT),
-    toon(POST_COLOR),
+    surface(POST_COLOR),
     0,
     micBase + MIC_HEIGHT * HALF,
     STAGE_Z,
@@ -107,7 +108,7 @@ function addPodium(group: THREE.Group, toon: ToonMaker): void {
   place(
     group,
     new THREE.SphereGeometry(MIC_HEAD_RADIUS, SPHERE_SEGMENTS, SPHERE_SEGMENTS),
-    toon(POST_COLOR),
+    surface(POST_COLOR),
     0,
     micBase + MIC_HEIGHT,
     STAGE_Z,
@@ -115,8 +116,8 @@ function addPodium(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds the comic banner on its frame behind the stage. */
-function addBanner(group: THREE.Group, toon: ToonMaker): void {
-  const banner = new THREE.MeshBasicMaterial({ map: createBannerTexture(MAGENTA, MARIGOLD) });
+function addBanner(group: THREE.Group, surface: SurfaceMaker): void {
+  const banner = surface(NO_TINT, createBannerTexture(MAGENTA, MARIGOLD));
   place(group, new THREE.PlaneGeometry(BANNER_WIDTH, BANNER_HEIGHT), banner, 0, BANNER_Y, BANNER_Z);
   for (const side of [1, -1]) {
     place(
@@ -126,7 +127,7 @@ function addBanner(group: THREE.Group, toon: ToonMaker): void {
         BANNER_FRAME_POST_RADIUS,
         BANNER_FRAME_POST_HEIGHT,
       ),
-      toon(POST_COLOR),
+      surface(POST_COLOR),
       side * BANNER_WIDTH * HALF,
       BANNER_FRAME_POST_HEIGHT * HALF,
       BANNER_Z,
@@ -138,30 +139,52 @@ function addBanner(group: THREE.Group, toon: ToonMaker): void {
 export const RALLY_GROUND: ArenaRecipe = {
   skyStops: SKY_STOPS,
   lights: {
-    skyColor: 0xffe6cf,
-    groundColor: 0x6a4a86,
-    fill: 2,
-    keyColor: 0xffd9ad,
-    key: 2.3,
-    keyPosition: [-5, 8, 9],
+    skyColor: 0xa890c8,
+    groundColor: 0x6e4a3e,
+    fill: 0.9,
+    keyColor: 0xffdab4,
+    key: 3.1,
+    keyPosition: [-7, 7.5, 7],
+    rimColor: 0xff9a6a,
+    rim: 2.2,
+    rimPosition: [7, 4, -9],
+    env: 0.7,
+    exposure: 1,
+    studio: {
+      zenith: 0x2a1650,
+      horizon: 0xff9c60,
+      nadir: 0x3a2a30,
+      panels: [
+        { position: [0, 6, -20], size: [22, 4], color: 0xffdf9e, strength: 7 },
+        { position: [-24, 10, 8], size: [8, 8], color: 0xffb070, strength: 5 },
+        { position: [18, 16, 14], size: [10, 6], color: 0xf0b0ff, strength: 2 },
+      ],
+    },
+    fog: { color: 0x6b3a6e, near: 30, far: 95 },
+    pools: [
+      { x: -3.4, z: -1.2, radius: 4.2, color: 0xffb46e, strength: 0.14 },
+      { x: 3.4, z: 0.6, radius: 4.2, color: 0xffb46e, strength: 0.12 },
+    ],
   },
   crowd: DEFAULT_CROWD,
-  floor: (toon) => ({
-    ground: toon(GROUND_COLOR),
+  floor: (surface) => ({
+    ground: surface(GROUND_COLOR, 'earth'),
     mat: MAT_COLOR,
+    matLook: 'boards',
+    matRelief: 1,
     edgeBack: MAGENTA,
     edgeFront: MARIGOLD,
   }),
-  dress: (group, toon) => {
-    addStage(group, toon);
-    addPodium(group, toon);
-    addBanner(group, toon);
-    addLoudspeakers(group, toon);
-    addTents(group, toon);
-    addBunting(group, toon);
+  dress: (group, surface) => {
+    addStage(group, surface);
+    addPodium(group, surface);
+    addBanner(group, surface);
+    addLoudspeakers(group, surface);
+    addTents(group, surface);
+    addBunting(group, surface);
     addBulbs(group);
-    addBarrier(group, toon);
-    addHills(group, toon);
-    addStageDressing(group, toon);
+    addBarrier(group, surface);
+    addHills(group, surface);
+    addStageDressing(group, surface);
   },
 };

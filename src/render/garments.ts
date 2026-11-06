@@ -78,7 +78,7 @@ export function addHem(
   const { length, flare } = HEMS[visual.hem];
   const height = legLength * length + HEM_RISE;
   const top = hipRadius * HEM_TOP_SHARE;
-  part.outlined(taperOf(top, top * flare, height), visual.palette.shirt, {
+  part.solid(taperOf(top, top * flare, height), visual.palette.shirt, {
     position: [0, HEM_RISE - height * HALF, 0],
     scale: [1, 1, TORSO_DEPTH_SCALE],
   });
@@ -168,7 +168,7 @@ function addTail(
   const bandLength = tail.length / cloth.bands;
   for (let band = 0; band < cloth.bands; band++) {
     const drop = bandLength * (band + HALF);
-    part.outlined(
+    part.solid(
       boxOf(tail.width, bandLength, cloth.thickness),
       band % 2 === 0 ? visual.palette.drape : visual.palette.accent,
       {
@@ -190,11 +190,11 @@ export function addNeckCloth(part: PartBuilder, visual: FighterVisual, body: Bod
     for (let ring = 0; ring < cloth.ringCount; ring++) {
       const color =
         cloth.bands > 1 && ring % 2 === 0 ? visual.palette.accent : visual.palette.drape;
-      part.outlined(
-        (extra) =>
+      part.solid(
+        () =>
           new THREE.TorusGeometry(
             cloth.ringRadius,
-            cloth.ringTube + extra,
+            cloth.ringTube,
             TORUS_RADIAL_SEGMENTS,
             TORUS_TUBULAR_SEGMENTS,
           ),
@@ -231,11 +231,11 @@ const STRAP_ROUND_SEGMENTS = 6;
 function addNeckCamera(part: PartBuilder, body: BodySize): void {
   const y = body.torsoHeight * CAMERA_Y_SHARE;
   const front = body.torsoWidth * HALF * TORSO_DEPTH_SCALE + CAMERA_DEPTH * HALF;
-  part.outlined(boxOf(CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_DEPTH), CAMERA_BODY_COLOR, {
+  part.solid(boxOf(CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_DEPTH), CAMERA_BODY_COLOR, {
     position: [0, y, front],
   });
   const lensZ = front + CAMERA_DEPTH * HALF + CAMERA_LENS_LENGTH * HALF;
-  part.outlined(
+  part.solid(
     taperOf(CAMERA_LENS_RADIUS, CAMERA_LENS_RADIUS, CAMERA_LENS_LENGTH),
     CAMERA_LENS_COLOR,
     {
@@ -296,7 +296,7 @@ function addBugShell(part: PartBuilder, visual: FighterVisual, body: BodySize): 
   const halfWidth = body.torsoWidth * HALF;
   const depth = halfWidth * TORSO_DEPTH_SCALE;
   for (const side of [1, -1]) {
-    part.outlined(sphereOf(1), drape, {
+    part.solid(sphereOf(1), drape, {
       position: [
         side * body.torsoWidth * SHELL_X_SHARE,
         body.torsoHeight * SHELL_Y_SHARE,
@@ -310,7 +310,7 @@ function addBugShell(part: PartBuilder, visual: FighterVisual, body: BodySize): 
       ],
     });
     for (const height of STUB_LEG_HEIGHTS) {
-      part.outlined(capsuleOf(STUB_LEG_RADIUS, STUB_LEG_LENGTH), accent, {
+      part.solid(capsuleOf(STUB_LEG_RADIUS, STUB_LEG_LENGTH), accent, {
         position: [side * body.torsoWidth * STUB_LEG_X_SHARE, body.torsoHeight * height, 0],
         rotation: [0, 0, side * STUB_LEG_TILT],
       });
@@ -348,16 +348,12 @@ const BOTTLE_Z = 0.1;
 /** Adds a plain water bottle clipped to the belt. */
 function addBeltBottle(part: PartBuilder, body: BodySize): void {
   const x = -body.torsoWidth * BOTTLE_X_SHARE;
-  part.outlined(capsuleOf(BOTTLE_RADIUS, BOTTLE_LENGTH), BOTTLE_COLOR, {
+  part.solid(capsuleOf(BOTTLE_RADIUS, BOTTLE_LENGTH), BOTTLE_COLOR, {
     position: [x, BOTTLE_Y, BOTTLE_Z],
   });
-  part.outlined(
-    taperOf(BOTTLE_CAP_RADIUS, BOTTLE_CAP_RADIUS, BOTTLE_CAP_HEIGHT),
-    BOTTLE_CAP_COLOR,
-    {
-      position: [x, BOTTLE_Y + BOTTLE_LENGTH * HALF + BOTTLE_RADIUS, BOTTLE_Z],
-    },
-  );
+  part.solid(taperOf(BOTTLE_CAP_RADIUS, BOTTLE_CAP_RADIUS, BOTTLE_CAP_HEIGHT), BOTTLE_CAP_COLOR, {
+    position: [x, BOTTLE_Y + BOTTLE_LENGTH * HALF + BOTTLE_RADIUS, BOTTLE_Z],
+  });
 }
 
 /** Adds the worn pieces in this file that merge into the torso part. */

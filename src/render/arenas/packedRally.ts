@@ -5,8 +5,9 @@
  */
 
 import * as THREE from 'three';
-import { place, type ToonMaker } from '../arenaProps';
+import { NO_TINT, place } from '../arenaProps';
 import { type CrowdLayout, seatAt } from '../crowd';
+import type { SurfaceMaker } from '../materials';
 import { type ArenaRecipe, boxOn, createBannerTexture, flatAt, HALF, postOn } from './kit';
 
 const SKY_STOPS: ArenaRecipe['skyStops'] = [
@@ -112,19 +113,19 @@ const BALLOON_STRETCH = 1.25;
 const SPHERE_DETAIL = 14;
 
 /** Adds the rising stands and the padded rail in front of them. */
-function addStands(group: THREE.Group, toon: ToonMaker): void {
+function addStands(group: THREE.Group, surface: SurfaceMaker): void {
   for (let row = 0; row < ROWS; row++) {
     boxOn(
       group,
-      toon(STAND_COLORS[row % STAND_COLORS.length] ?? 0),
+      surface(STAND_COLORS[row % STAND_COLORS.length] ?? 0, 'plaster'),
       [STAND_WIDTH, row * ROW_RISE + ROW_RISE, ROW_DEPTH],
       0,
       0,
       FRONT_Z - row * ROW_DEPTH,
     );
   }
-  boxOn(group, toon(RAIL_COLOR), [STAND_WIDTH, RAIL_HEIGHT, RAIL_DEPTH], 0, 0, RAIL_Z);
-  const pad = toon(RAIL_PAD_COLOR);
+  boxOn(group, surface(RAIL_COLOR, 'rubber'), [STAND_WIDTH, RAIL_HEIGHT, RAIL_DEPTH], 0, 0, RAIL_Z);
+  const pad = surface(RAIL_PAD_COLOR, 'rubber');
   boxOn(
     group,
     pad,
@@ -136,34 +137,39 @@ function addStands(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Raises a blank placard on a stick above every so many seats. */
-function addPlacards(group: THREE.Group, toon: ToonMaker): void {
-  const stick = toon(STICK_COLOR);
+function addPlacards(group: THREE.Group, surface: SurfaceMaker): void {
+  const stick = surface(STICK_COLOR, 'wood');
   const seats = ROWS * PER_ROW;
   for (let seat = 0; seat < seats; seat += PLACARD_EVERY) {
     const spot = seatAt(seat, CROWD);
     const y = spot.y + PLACARD_LIFT;
     const color = PLACARD_COLORS[seat % PLACARD_COLORS.length] ?? 0;
-    boxOn(group, toon(color), PLACARD_SIZE, spot.x, y, spot.z);
+    boxOn(group, surface(color), PLACARD_SIZE, spot.x, y, spot.z);
     postOn(group, stick, STICK_RADIUS, STICK_LENGTH, spot.x, y - STICK_LENGTH, spot.z);
   }
 }
 
 /** Adds the back wall, the comic banner and the blank hoardings. */
-function addBackWall(group: THREE.Group, toon: ToonMaker): void {
-  boxOn(group, toon(WALL_COLOR), [STAND_WIDTH, WALL_HEIGHT, WALL_THICKNESS], 0, WALL_Y, WALL_Z);
-  const banner = new THREE.MeshBasicMaterial({
-    map: createBannerTexture(BANNER_PAPER, BANNER_INK),
-  });
+function addBackWall(group: THREE.Group, surface: SurfaceMaker): void {
+  boxOn(
+    group,
+    surface(WALL_COLOR, 'plaster'),
+    [STAND_WIDTH, WALL_HEIGHT, WALL_THICKNESS],
+    0,
+    WALL_Y,
+    WALL_Z,
+  );
+  const banner = surface(NO_TINT, createBannerTexture(BANNER_PAPER, BANNER_INK));
   place(group, new THREE.PlaneGeometry(BANNER_WIDTH, BANNER_HEIGHT), banner, 0, BANNER_Y, BANNER_Z);
   HOARDING_XS.forEach((x, index) => {
     const color = HOARDING_COLORS[index % HOARDING_COLORS.length] ?? 0;
-    boxOn(group, toon(color), HOARDING_SIZE, x, WALL_Y + HOARDING_LIFT, BANNER_Z);
+    boxOn(group, surface(color), HOARDING_SIZE, x, WALL_Y + HOARDING_LIFT, BANNER_Z);
   });
 }
 
 /** Adds one steel tower with a stack of speakers, on one side of the rail. */
-function addTower(group: THREE.Group, toon: ToonMaker, side: number): void {
-  const steel = toon(STEEL_COLOR);
+function addTower(group: THREE.Group, surface: SurfaceMaker, side: number): void {
+  const steel = surface(STEEL_COLOR, 'metal');
   const x = side * TOWER_X;
   for (const legX of [-TOWER_LEG_SPREAD, TOWER_LEG_SPREAD]) {
     for (const legZ of [-TOWER_LEG_SPREAD, TOWER_LEG_SPREAD]) {
@@ -191,11 +197,11 @@ function addTower(group: THREE.Group, toon: ToonMaker, side: number): void {
   }
   for (let i = 0; i < SPEAKER_STACK; i++) {
     const y = SPEAKER_BASE_Y + i * SPEAKER_SIZE[1];
-    boxOn(group, toon(SPEAKER_COLOR), SPEAKER_SIZE, x, y, TOWER_Z - SPEAKER_BACK);
+    boxOn(group, surface(SPEAKER_COLOR), SPEAKER_SIZE, x, y, TOWER_Z - SPEAKER_BACK);
     const cone = place(
       group,
       new THREE.CircleGeometry(SPEAKER_CONE_RADIUS, SPEAKER_CONE_SEGMENTS),
-      toon(CONE_COLOR),
+      surface(CONE_COLOR),
       x,
       y + SPEAKER_SIZE[1] * HALF,
       TOWER_Z + SPEAKER_CONE_FORWARD,
@@ -205,18 +211,18 @@ function addTower(group: THREE.Group, toon: ToonMaker, side: number): void {
 }
 
 /** Adds two tethered balloons, high and clear of the fighters. */
-function addBalloons(group: THREE.Group, toon: ToonMaker): void {
+function addBalloons(group: THREE.Group, surface: SurfaceMaker): void {
   for (const [x, y, z, color] of BALLOON_SPOTS) {
     const balloon = place(
       group,
       new THREE.SphereGeometry(BALLOON_RADIUS, SPHERE_DETAIL, SPHERE_DETAIL),
-      toon(color),
+      surface(color),
       x,
       y,
       z,
     );
     balloon.scale.y = BALLOON_STRETCH;
-    postOn(group, toon(STICK_COLOR), STICK_RADIUS, y - BALLOON_RADIUS, x, 0, z);
+    postOn(group, surface(STICK_COLOR, 'wood'), STICK_RADIUS, y - BALLOON_RADIUS, x, 0, z);
   }
 }
 
@@ -224,35 +230,49 @@ function addBalloons(group: THREE.Group, toon: ToonMaker): void {
 export const PACKED_RALLY: ArenaRecipe = {
   skyStops: SKY_STOPS,
   lights: {
-    skyColor: 0xffffff,
+    skyColor: 0xcfe6ff,
     groundColor: 0xb89a6a,
-    fill: 2.1,
-    keyColor: 0xfff6e0,
-    key: 2.4,
-    keyPosition: [4, 10, 8],
+    fill: 1.25,
+    keyColor: 0xfff3dc,
+    key: 3.4,
+    keyPosition: [5, 12, 6],
+    rimColor: 0xfff9ee,
+    rim: 1.1,
+    rimPosition: [-6, 6, -9],
+    env: 0.85,
+    exposure: 0.88,
+    studio: {
+      zenith: 0x3f8ed8,
+      horizon: 0xe8f3f2,
+      nadir: 0xa98c5c,
+      panels: [{ position: [14, 30, 10], size: [14, 14], color: 0xfff6e0, strength: 12 }],
+    },
+    fog: { color: 0xc7dfe8, near: 34, far: 130 },
   },
   crowd: CROWD,
-  floor: (toon) => ({
-    ground: toon(GROUND_COLOR),
+  floor: (surface) => ({
+    ground: surface(GROUND_COLOR, 'earth'),
     mat: MAT_COLOR,
+    matLook: 'woven',
+    matRelief: 0.8,
     edgeBack: MAT_EDGE_BACK,
     edgeFront: MAT_EDGE_FRONT,
   }),
-  dress: (group, toon) => {
+  dress: (group, surface) => {
     flatAt(
       group,
-      toon(FOOT_PATH_COLOR),
+      surface(FOOT_PATH_COLOR),
       FOOT_PATH_SIZE[0],
       FOOT_PATH_SIZE[1],
       0,
       FOOT_PATH_Y,
       FOOT_PATH_Z,
     );
-    addStands(group, toon);
-    addPlacards(group, toon);
-    addBackWall(group, toon);
-    addTower(group, toon, 1);
-    addTower(group, toon, -1);
-    addBalloons(group, toon);
+    addStands(group, surface);
+    addPlacards(group, surface);
+    addBackWall(group, surface);
+    addTower(group, surface, 1);
+    addTower(group, surface, -1);
+    addBalloons(group, surface);
   },
 };

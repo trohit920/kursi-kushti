@@ -5,8 +5,9 @@
  */
 
 import * as THREE from 'three';
-import { addBulbs, place, type ToonMaker } from '../arenaProps';
+import { addBulbs, NO_TINT, place } from '../arenaProps';
 import { type CrowdLayout, seatAt } from '../crowd';
+import type { SurfaceMaker } from '../materials';
 import { type ArenaRecipe, boxOn, createBannerTexture, HALF, type LiveProp, postOn } from './kit';
 import { RAIN_CEILING, rainDropHeight } from './rainMath';
 
@@ -17,12 +18,14 @@ const SKY_STOPS: ArenaRecipe['skyStops'] = [
   [1, '#8aa3a6'],
 ];
 
-const GROUND_COLOR = 0x4b3b31;
-const MAT_COLOR = 0x7c6a54;
+const GROUND_COLOR = 0x35302c;
+const MAT_COLOR = 0x4f4840;
 const MAT_EDGE_COLOR = 0xd8b13a;
 
-const PUDDLE_COLOR = 0xa8cfe0;
-const PUDDLE_OPACITY = 0.5;
+const PUDDLE_COLOR = 0x8fb0c0;
+const PUDDLE_OPACITY = 0.45;
+const PUDDLE_ROUGHNESS = 0.04;
+const PUDDLE_METALNESS = 0.55;
 const PUDDLE_Y = 0.016;
 const PUDDLE_SEGMENTS = 20;
 /** Puddles as x, z and radii, in scene units; they are flat, so they may sit on the floor. */
@@ -141,11 +144,11 @@ function tarpGeometry(width: number, depth: number, sag: number): THREE.BufferGe
 }
 
 /** Hangs a tarp on four poles. */
-function addTarp(group: THREE.Group, toon: ToonMaker, spec: TarpSpec): void {
-  const cloth = toon(spec.color);
+function addTarp(group: THREE.Group, surface: SurfaceMaker, spec: TarpSpec): void {
+  const cloth = surface(spec.color, 'fabric');
   cloth.side = THREE.DoubleSide;
   place(group, tarpGeometry(spec.width, spec.depth, spec.sag), cloth, spec.x, spec.y, spec.z);
-  const pole = toon(POLE_COLOR);
+  const pole = surface(POLE_COLOR, 'metal');
   for (const sideX of [-1, 1]) {
     for (const sideZ of [-1, 1]) {
       postOn(
@@ -163,10 +166,12 @@ function addTarp(group: THREE.Group, toon: ToonMaker, spec: TarpSpec): void {
 
 /** Adds the puddles, which are shiny flat ovals on the ground. */
 function addPuddles(group: THREE.Group): void {
-  const material = new THREE.MeshBasicMaterial({
+  const material = new THREE.MeshStandardMaterial({
     color: PUDDLE_COLOR,
     transparent: true,
     opacity: PUDDLE_OPACITY,
+    roughness: PUDDLE_ROUGHNESS,
+    metalness: PUDDLE_METALNESS,
     depthWrite: false,
   });
   for (const [x, z, radiusX, radiusZ] of PUDDLES) {
@@ -184,11 +189,9 @@ function addPuddles(group: THREE.Group): void {
 }
 
 /** Adds the stage and its soggy banner. */
-function addStage(group: THREE.Group, toon: ToonMaker): void {
-  boxOn(group, toon(STAGE_COLOR), STAGE_SIZE, 0, 0, STAGE_Z);
-  const paper = new THREE.MeshBasicMaterial({
-    map: createBannerTexture(BANNER_PAPER, BANNER_INK),
-  });
+function addStage(group: THREE.Group, surface: SurfaceMaker): void {
+  boxOn(group, surface(STAGE_COLOR, 'plaster'), STAGE_SIZE, 0, 0, STAGE_Z);
+  const paper = surface(NO_TINT, createBannerTexture(BANNER_PAPER, BANNER_INK));
   const banner = place(
     group,
     new THREE.PlaneGeometry(BANNER_WIDTH, BANNER_HEIGHT),
@@ -201,12 +204,12 @@ function addStage(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Gives every seat a dome umbrella on a thin stalk; the umbrellas stay put while people hop. */
-function addUmbrellas(group: THREE.Group, toon: ToonMaker): void {
-  const stalk = toon(STALK_COLOR);
+function addUmbrellas(group: THREE.Group, surface: SurfaceMaker): void {
+  const stalk = surface(STALK_COLOR);
   for (let seat = 0; seat < SEATS; seat++) {
     const spot = seatAt(seat, CROWD);
     const color = UMBRELLA_COLORS[seat % UMBRELLA_COLORS.length] ?? 0;
-    const dome = toon(color);
+    const dome = surface(color);
     dome.side = THREE.DoubleSide;
     place(
       group,
@@ -237,8 +240,8 @@ function addUmbrellas(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds dark hills far behind the stage. */
-function addHills(group: THREE.Group, toon: ToonMaker): void {
-  const material = toon(HILL_COLOR);
+function addHills(group: THREE.Group, surface: SurfaceMaker): void {
+  const material = surface(HILL_COLOR);
   HILL_RADII.forEach((radius, index) => {
     const x = (index - (HILL_RADII.length - 1) * HALF) * HILL_STEP_X;
     place(
@@ -303,28 +306,46 @@ function createRain(): LiveProp {
 export const MONSOON_STAGE: ArenaRecipe = {
   skyStops: SKY_STOPS,
   lights: {
-    skyColor: 0xdcefff,
-    groundColor: 0x4b5660,
-    fill: 2.3,
-    keyColor: 0xeaf3ff,
-    key: 2.2,
-    keyPosition: [3, RAIN_CEILING, 9],
+    skyColor: 0x8ca4b8,
+    groundColor: 0x2a3640,
+    fill: 0.95,
+    keyColor: 0xc4d9ee,
+    key: 2.3,
+    keyPosition: [3, RAIN_CEILING, 5],
+    rimColor: 0x9ad0ff,
+    rim: 2,
+    rimPosition: [-6, 5, -9],
+    env: 1.25,
+    exposure: 1.05,
+    studio: {
+      zenith: 0x4a6478,
+      horizon: 0x6f8f9c,
+      nadir: 0x1c242a,
+      panels: [
+        { position: [0, 26, -30], size: [36, 2.4], color: 0xffe6b0, strength: 6 },
+        { position: [-20, 34, -26], size: [7, 3], color: 0xffd080, strength: 4 },
+        { position: [20, 34, -26], size: [7, 3], color: 0xffd080, strength: 4 },
+      ],
+    },
+    fog: { color: 0x304652, near: 22, far: 70 },
   },
   crowd: CROWD,
   live: createRain,
-  floor: (toon) => ({
-    ground: toon(GROUND_COLOR),
+  floor: (surface) => ({
+    ground: surface(GROUND_COLOR, 'earth'),
     mat: MAT_COLOR,
+    matLook: 'wet',
+    matRelief: 0.9,
     edgeBack: MAT_EDGE_COLOR,
     edgeFront: MAT_EDGE_COLOR,
   }),
   onFloor: (group) => addPuddles(group),
-  dress: (group, toon) => {
-    addStage(group, toon);
-    addTarp(group, toon, TARP_MAIN);
-    for (const spec of TARP_SIDES) addTarp(group, toon, spec);
+  dress: (group, surface) => {
+    addStage(group, surface);
+    addTarp(group, surface, TARP_MAIN);
+    for (const spec of TARP_SIDES) addTarp(group, surface, spec);
     addBulbs(group);
-    addUmbrellas(group, toon);
-    addHills(group, toon);
+    addUmbrellas(group, surface);
+    addHills(group, surface);
   },
 };

@@ -5,8 +5,9 @@
  */
 
 import * as THREE from 'three';
-import { place, SPHERE_SEGMENTS, type ToonMaker } from '../arenaProps';
+import { place, SPHERE_SEGMENTS } from '../arenaProps';
 import type { CrowdLayout } from '../crowd';
+import type { SurfaceMaker } from '../materials';
 import { type ArenaRecipe, boxOn, flatAt, HALF, postOn } from './kit';
 
 const SKY_STOPS: ArenaRecipe['skyStops'] = [
@@ -15,7 +16,7 @@ const SKY_STOPS: ArenaRecipe['skyStops'] = [
 ];
 
 const FLOOR_COLOR = 0x4d3136;
-const MAT_COLOR = 0x28385f;
+const MAT_COLOR = 0x2f4a8e;
 const MAT_EDGE_COLOR = 0xe0b040;
 
 const WALL_Z = -10.2;
@@ -121,13 +122,20 @@ const PAPER_PRIME_TURN = 11;
 const PAPER_BUCKETS = 101;
 
 /** Adds the panelled wall, its rails and the warm light panels high up. */
-function addWall(group: THREE.Group, toon: ToonMaker): void {
-  boxOn(group, toon(WALL_COLOR), [WALL_WIDTH, WALL_HEIGHT, WALL_THICKNESS], 0, 0, WALL_Z);
-  const rib = toon(RIB_COLOR);
+function addWall(group: THREE.Group, surface: SurfaceMaker): void {
+  boxOn(
+    group,
+    surface(WALL_COLOR, 'wood'),
+    [WALL_WIDTH, WALL_HEIGHT, WALL_THICKNESS],
+    0,
+    0,
+    WALL_Z,
+  );
+  const rib = surface(RIB_COLOR, 'wood');
   for (let i = 0; i < RIB_COUNT; i++) {
     boxOn(group, rib, RIB_SIZE, (i - (RIB_COUNT - 1) * HALF) * RIB_STEP, 0, WALL_Z + RIB_FORWARD);
   }
-  const rail = toon(RAIL_COLOR);
+  const rail = surface(RAIL_COLOR, 'wood');
   for (const y of RAIL_HEIGHTS) {
     boxOn(group, rail, [WALL_WIDTH, RAIL_SIZE_Y, RAIL_SIZE_Z], 0, y, WALL_Z + RAIL_FORWARD);
   }
@@ -139,9 +147,9 @@ function addWall(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds the hanging globe lamps. */
-function addLamps(group: THREE.Group, toon: ToonMaker): void {
+function addLamps(group: THREE.Group, surface: SurfaceMaker): void {
   const glow = new THREE.MeshBasicMaterial({ color: LAMP_COLOR });
-  const rod = toon(LAMP_ROD_COLOR);
+  const rod = surface(LAMP_ROD_COLOR);
   for (const x of LAMP_XS) {
     place(
       group,
@@ -158,12 +166,12 @@ function addLamps(group: THREE.Group, toon: ToonMaker): void {
 /** Adds one bench segment: a seat behind a desk with small microphones. */
 function addBenchSegment(
   group: THREE.Group,
-  toon: ToonMaker,
+  surface: SurfaceMaker,
   x: number,
   z: number,
   y: number,
 ): void {
-  const cushion = toon(CUSHION_COLOR);
+  const cushion = surface(CUSHION_COLOR, 'fabric');
   boxOn(group, cushion, [BENCH_SEGMENT, BENCH_HEIGHT, BENCH_DEPTH], x, y, z - SEAT_BEHIND_DESK);
   boxOn(
     group,
@@ -173,16 +181,16 @@ function addBenchSegment(
     y,
     z - BENCH_BACK_Z,
   );
-  boxOn(group, toon(DESK_COLOR), [BENCH_SEGMENT, DESK_HEIGHT, DESK_DEPTH], x, y, z);
+  boxOn(group, surface(DESK_COLOR, 'wood'), [BENCH_SEGMENT, DESK_HEIGHT, DESK_DEPTH], x, y, z);
   boxOn(
     group,
-    toon(DESK_TOP_COLOR),
+    surface(DESK_TOP_COLOR, 'wood'),
     [BENCH_SEGMENT, DESK_TOP_HEIGHT, DESK_DEPTH + DESK_TOP_OVERHANG],
     x,
     y + DESK_HEIGHT,
     z,
   );
-  const mic = toon(MIC_COLOR);
+  const mic = surface(MIC_COLOR);
   for (let i = 0; i < MICS_PER_SEGMENT; i++) {
     const micX = x + (i - (MICS_PER_SEGMENT - 1) * HALF) * (BENCH_SEGMENT / MICS_PER_SEGMENT);
     postOn(group, mic, MIC_RADIUS, MIC_HEIGHT, micX, y + DESK_HEIGHT, z);
@@ -190,37 +198,45 @@ function addBenchSegment(
 }
 
 /** Adds the rising rows of benches, with gaps for aisles. */
-function addBenches(group: THREE.Group, toon: ToonMaker): void {
+function addBenches(group: THREE.Group, surface: SurfaceMaker): void {
   for (let row = 0; row < ROWS; row++) {
     const z = FRONT_Z - row * ROW_DEPTH;
     const y = row * ROW_RISE;
-    if (row > 0) boxOn(group, toon(DAIS_COLOR), [WALL_WIDTH, y, ROW_DEPTH], 0, 0, z - RISER_BACK);
+    if (row > 0)
+      boxOn(group, surface(DAIS_COLOR, 'wood'), [WALL_WIDTH, y, ROW_DEPTH], 0, 0, z - RISER_BACK);
     for (let i = 0; i < BENCH_SEGMENTS; i++) {
       const x = (i - (BENCH_SEGMENTS - 1) * HALF) * (BENCH_SEGMENT + BENCH_GAP);
-      addBenchSegment(group, toon, x, z, y);
+      addBenchSegment(group, surface, x, z, y);
     }
   }
 }
 
 /** Adds the plain high chair on its dais: no crest, no canopy, no words. */
-function addChair(group: THREE.Group, toon: ToonMaker): void {
-  boxOn(group, toon(DAIS_COLOR), DAIS_SIZE, 0, 0, DAIS_Z);
-  boxOn(group, toon(CHAIR_COLOR), CHAIR_BACK_SIZE, 0, CHAIR_Y, DAIS_Z - CHAIR_BACK_BEHIND);
+function addChair(group: THREE.Group, surface: SurfaceMaker): void {
+  boxOn(group, surface(DAIS_COLOR, 'wood'), DAIS_SIZE, 0, 0, DAIS_Z);
   boxOn(
     group,
-    toon(CHAIR_PANEL_COLOR),
+    surface(CHAIR_COLOR, 'wood'),
+    CHAIR_BACK_SIZE,
+    0,
+    CHAIR_Y,
+    DAIS_Z - CHAIR_BACK_BEHIND,
+  );
+  boxOn(
+    group,
+    surface(CHAIR_PANEL_COLOR, 'fabric'),
     CHAIR_PANEL_SIZE,
     0,
     CHAIR_Y + CHAIR_PANEL_LIFT,
     DAIS_Z - CHAIR_PANEL_BEHIND,
   );
-  boxOn(group, toon(CHAIR_PANEL_COLOR), CHAIR_SEAT_SIZE, 0, CHAIR_Y, DAIS_Z);
-  boxOn(group, toon(DESK_COLOR), DAIS_DESK_SIZE, 0, CHAIR_Y, DAIS_Z + DAIS_DESK_FORWARD);
+  boxOn(group, surface(CHAIR_PANEL_COLOR, 'fabric'), CHAIR_SEAT_SIZE, 0, CHAIR_Y, DAIS_Z);
+  boxOn(group, surface(DESK_COLOR, 'wood'), DAIS_DESK_SIZE, 0, CHAIR_Y, DAIS_Z + DAIS_DESK_FORWARD);
 }
 
 /** Drops papers on the floor; they lie flat, so they may sit on the fighting floor too. */
-function addPapers(group: THREE.Group, toon: ToonMaker): void {
-  const material = toon(PAPER_COLOR);
+function addPapers(group: THREE.Group, surface: SurfaceMaker): void {
+  const material = surface(PAPER_COLOR);
   for (let i = 0; i < PAPER_COUNT; i++) {
     const shareX = ((i * PAPER_PRIME_X) % PAPER_BUCKETS) / PAPER_BUCKETS;
     const shareZ = ((i * PAPER_PRIME_Z) % PAPER_BUCKETS) / PAPER_BUCKETS;
@@ -235,25 +251,43 @@ function addPapers(group: THREE.Group, toon: ToonMaker): void {
 export const ASSEMBLY_HALL: ArenaRecipe = {
   skyStops: SKY_STOPS,
   lights: {
-    skyColor: 0xfff0d8,
-    groundColor: 0x7a5a48,
-    fill: 2.2,
-    keyColor: 0xfff0dc,
-    key: 2.2,
-    keyPosition: [-3, 9, 9],
+    skyColor: 0xffe6c8,
+    groundColor: 0x5a3a26,
+    fill: 1.05,
+    keyColor: 0xffe8cc,
+    key: 2.7,
+    keyPosition: [-3, 9, 6],
+    rimColor: 0xffc98a,
+    rim: 1.3,
+    rimPosition: [6, 5, -9],
+    env: 0.75,
+    exposure: 1.05,
+    studio: {
+      zenith: 0x3a2413,
+      horizon: 0x7a5230,
+      nadir: 0x24160c,
+      panels: [
+        { position: [-8, 18, -8], size: [8, 5], color: 0xffe4ac, strength: 9 },
+        { position: [8, 18, -8], size: [8, 5], color: 0xffe4ac, strength: 9 },
+        { position: [0, 8, -22], size: [18, 2], color: 0xffd894, strength: 6 },
+      ],
+    },
+    fog: { color: 0x3c2616, near: 30, far: 90 },
   },
   crowd: CROWD,
-  floor: (toon) => ({
-    ground: toon(FLOOR_COLOR),
+  floor: (surface) => ({
+    ground: surface(FLOOR_COLOR, 'wood'),
     mat: MAT_COLOR,
+    matLook: 'carpet',
+    matRelief: 0.8,
     edgeBack: MAT_EDGE_COLOR,
     edgeFront: MAT_EDGE_COLOR,
   }),
   onFloor: addPapers,
-  dress: (group, toon) => {
-    addWall(group, toon);
-    addLamps(group, toon);
-    addBenches(group, toon);
-    addChair(group, toon);
+  dress: (group, surface) => {
+    addWall(group, surface);
+    addLamps(group, surface);
+    addBenches(group, surface);
+    addChair(group, surface);
   },
 };

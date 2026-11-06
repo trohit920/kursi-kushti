@@ -5,8 +5,9 @@
  */
 
 import * as THREE from 'three';
-import { paintedTexture, place, type ToonMaker } from '../arenaProps';
+import { paintedTexture, place } from '../arenaProps';
 import type { CrowdLayout } from '../crowd';
+import { beamMaterial, type SurfaceMaker } from '../materials';
 import {
   type ArenaRecipe,
   addBeam,
@@ -92,7 +93,7 @@ const TRUSS_SIZE: readonly [number, number, number] = [30, 0.14, 0.14];
 const TRUSS_COLOR = 0x39425e;
 const LAMP_COLOR = 0x1f2536;
 const LAMP_SIZE: readonly [number, number, number] = [0.32, 0.36, 0.32];
-const BEAM_OPACITY = 0.07;
+const BEAM_OPACITY = 0.3;
 const BEAM_RADII: readonly [number, number] = [0.13, 1.25];
 /** Beams end below the floor, so the floor cuts them in a clean oval. */
 const BEAM_END_Y = -0.6;
@@ -163,12 +164,12 @@ function createChart(heights: readonly number[]): THREE.Texture {
 }
 
 /** Adds the wall and the wall of screens. */
-function addScreens(group: THREE.Group, toon: ToonMaker): void {
-  boxOn(group, toon(WALL_COLOR), WALL_SIZE, 0, 0, WALL_Z);
+function addScreens(group: THREE.Group, surface: SurfaceMaker): void {
+  boxOn(group, surface(WALL_COLOR), WALL_SIZE, 0, 0, WALL_Z);
   const charts = CHARTS.map(
     (heights) => new THREE.MeshBasicMaterial({ color: CHART_TINT, map: createChart(heights) }),
   );
-  const frame = toon(SCREEN_FRAME_COLOR);
+  const frame = surface(SCREEN_FRAME_COLOR);
   SCREENS.forEach(([x, y, width, height], index) => {
     boxOn(
       group,
@@ -185,12 +186,12 @@ function addScreens(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds one guest desk with its glowing strip and two empty chairs. */
-function addDesk(group: THREE.Group, toon: ToonMaker, side: number, glow: number): void {
+function addDesk(group: THREE.Group, surface: SurfaceMaker, side: number, glow: number): void {
   const x = side * DESK_X;
-  boxOn(group, toon(DESK_COLOR), DESK_SIZE, x, 0, DESK_Z);
+  boxOn(group, surface(DESK_COLOR), DESK_SIZE, x, 0, DESK_Z);
   boxOn(
     group,
-    toon(DESK_TOP_COLOR),
+    surface(DESK_TOP_COLOR),
     [DESK_SIZE[0], DESK_TOP_HEIGHT, DESK_SIZE[2]],
     x,
     DESK_SIZE[1],
@@ -206,12 +207,12 @@ function addDesk(group: THREE.Group, toon: ToonMaker, side: number, glow: number
     DESK_Z + DESK_SIZE[2] * HALF + STRIP_FORWARD,
   );
   for (const chairX of CHAIR_XS) {
-    boxOn(group, toon(CHAIR_COLOR), CHAIR_SIZE, x + chairX, CHAIR_LIFT, DESK_Z - CHAIR_BEHIND);
+    boxOn(group, surface(CHAIR_COLOR), CHAIR_SIZE, x + chairX, CHAIR_LIFT, DESK_Z - CHAIR_BEHIND);
   }
 }
 
 /** Adds the curved host desk in the middle. */
-function addHostDesk(group: THREE.Group, toon: ToonMaker): void {
+function addHostDesk(group: THREE.Group, surface: SurfaceMaker): void {
   const curve = new THREE.CylinderGeometry(
     HOST_RADIUS,
     HOST_RADIUS,
@@ -222,30 +223,32 @@ function addHostDesk(group: THREE.Group, toon: ToonMaker): void {
     -HOST_ARC * HALF,
     HOST_ARC,
   );
-  place(group, curve, toon(DESK_COLOR), 0, HOST_HEIGHT * HALF, HOST_DESK_Z - HOST_RADIUS * HALF);
+  place(group, curve, surface(DESK_COLOR), 0, HOST_HEIGHT * HALF, HOST_DESK_Z - HOST_RADIUS * HALF);
 }
 
 /** Adds the lighting truss with its lamps and beams. */
-function addLighting(group: THREE.Group, toon: ToonMaker): void {
-  boxOn(group, toon(TRUSS_COLOR), TRUSS_SIZE, 0, TRUSS_Y, TRUSS_Z);
+function addLighting(group: THREE.Group, surface: SurfaceMaker): void {
+  boxOn(group, surface(TRUSS_COLOR, 'metal'), TRUSS_SIZE, 0, TRUSS_Y, TRUSS_Z);
   for (const [lampX, floorX, color] of BEAMS) {
-    boxOn(group, toon(LAMP_COLOR), LAMP_SIZE, lampX, TRUSS_Y - LAMP_SIZE[1], TRUSS_Z);
-    const beam = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: BEAM_OPACITY,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
+    boxOn(group, surface(LAMP_COLOR), LAMP_SIZE, lampX, TRUSS_Y - LAMP_SIZE[1], TRUSS_Z);
+    const beam = beamMaterial(color, BEAM_OPACITY);
     addBeam(group, beam, [lampX, TRUSS_Y, TRUSS_Z], [floorX, BEAM_END_Y, 0], BEAM_RADII);
   }
 }
 
 /** Adds a studio camera on a post either side, facing the floor, with no marks on it. */
-function addCameras(group: THREE.Group, toon: ToonMaker): void {
+function addCameras(group: THREE.Group, surface: SurfaceMaker): void {
   for (const x of CAMERA_XS) {
-    postOn(group, toon(CAMERA_COLOR), CAMERA_POST_RADIUS, CAMERA_POST_HEIGHT, x, 0, CAMERA_Z);
-    boxOn(group, toon(CAMERA_COLOR), CAMERA_BODY_SIZE, x, CAMERA_POST_HEIGHT, CAMERA_Z);
+    postOn(
+      group,
+      surface(CAMERA_COLOR, 'metal'),
+      CAMERA_POST_RADIUS,
+      CAMERA_POST_HEIGHT,
+      x,
+      0,
+      CAMERA_Z,
+    );
+    boxOn(group, surface(CAMERA_COLOR, 'metal'), CAMERA_BODY_SIZE, x, CAMERA_POST_HEIGHT, CAMERA_Z);
     const lens = place(
       group,
       new THREE.CylinderGeometry(
@@ -254,7 +257,7 @@ function addCameras(group: THREE.Group, toon: ToonMaker): void {
         LENS_LENGTH,
         LENS_SEGMENTS,
       ),
-      toon(LENS_COLOR),
+      surface(LENS_COLOR),
       x,
       CAMERA_POST_HEIGHT + CAMERA_BODY_SIZE[1] * HALF,
       CAMERA_Z + LENS_FORWARD,
@@ -276,16 +279,37 @@ function paintGrid(context: CanvasRenderingContext2D): void {
 export const DEBATE_STUDIO: ArenaRecipe = {
   skyStops: SKY_STOPS,
   lights: {
-    skyColor: 0xf2eeff,
-    groundColor: 0x5a5a9a,
-    fill: 2.4,
-    keyColor: 0xffffff,
-    key: 2.4,
-    keyPosition: [2, 9, 10],
+    skyColor: 0x5a6ab0,
+    groundColor: 0x10142c,
+    fill: 0.75,
+    keyColor: 0xe2eaff,
+    key: 3.2,
+    keyPosition: [2, 11, 5],
+    rimColor: 0x66d8ff,
+    rim: 3,
+    rimPosition: [-6, 6, -9],
+    env: 1,
+    exposure: 1.05,
+    studio: {
+      zenith: 0x050814,
+      horizon: 0x101a40,
+      nadir: 0x05070f,
+      panels: [
+        { position: [-14, 18, 6], size: [6, 10], color: 0xcfe0ff, strength: 12 },
+        { position: [14, 18, 6], size: [6, 10], color: 0xffc8ec, strength: 9 },
+        { position: [0, 8, -24], size: [30, 5], color: 0x4a78ff, strength: 5 },
+      ],
+    },
+    fog: { color: 0x0a0f24, near: 30, far: 85 },
+    pools: [
+      { x: -4.2, z: -0.8, radius: 3.6, color: 0x66c8ff, strength: 0.28 },
+      { x: 4.2, z: -0.8, radius: 3.6, color: 0xff6ac0, strength: 0.24 },
+      { x: 0, z: 1.8, radius: 4, color: 0xe2eaff, strength: 0.24 },
+    ],
   },
   crowd: CROWD,
-  floor: (toon) => ({
-    ground: toon(
+  floor: (surface) => ({
+    ground: surface(
       NO_TINT,
       tiledTexture(
         GRID_SIZE,
@@ -295,15 +319,17 @@ export const DEBATE_STUDIO: ArenaRecipe = {
       ),
     ),
     mat: MAT_COLOR,
+    matLook: 'panel',
+    matRelief: 0.15,
     edgeBack: EDGE_CYAN,
     edgeFront: EDGE_PINK,
   }),
-  dress: (group, toon) => {
-    addScreens(group, toon);
-    addDesk(group, toon, -1, EDGE_CYAN);
-    addDesk(group, toon, 1, EDGE_PINK);
-    addHostDesk(group, toon);
-    addLighting(group, toon);
-    addCameras(group, toon);
+  dress: (group, surface) => {
+    addScreens(group, surface);
+    addDesk(group, surface, -1, EDGE_CYAN);
+    addDesk(group, surface, 1, EDGE_PINK);
+    addHostDesk(group, surface);
+    addLighting(group, surface);
+    addCameras(group, surface);
   },
 };

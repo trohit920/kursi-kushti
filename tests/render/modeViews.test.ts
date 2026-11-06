@@ -1,15 +1,24 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { getFighterDef } from '../../src/core/data/fighters';
+import { ARENA_DEPTH, ARENA_WIDTH } from '../../src/core/constants';
+import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import type { NoMansRules, TlcRules } from '../../src/core/modes/modeTypes';
 import { safeRectAt } from '../../src/core/modes/noMans';
 import { ITEM_FLOOR_CAP } from '../../src/core/modes/tlc';
 import { riseKoAge } from '../../src/render/animations';
-import { FrameSubjects } from '../../src/render/cameraFraming';
+import {
+  FrameSubjects,
+  frameCamera,
+  projectPoint,
+  safeFrameFor,
+} from '../../src/render/cameraFraming';
 import { ItemsView } from '../../src/render/itemsView';
 import { ModeView } from '../../src/render/modeView';
 import { createRig } from '../../src/render/rig';
 import { SafeFloorView } from '../../src/render/safeFloorView';
+import { worldToSceneX, worldToSceneZ } from '../../src/render/viewMath';
+import { fighterOf } from '../core/helpers';
+import { animate } from './animate';
 
 /** Draw budget of everything TLC can show at once: a full floor and both hands full. */
 const TLC_MAX_DRAW_CALLS = 24;
@@ -31,6 +40,19 @@ const FULL_FLOOR: TlcRules = {
   ticksToSpawn: 100,
   nextItemId: 5,
 };
+
+/** Points the camera is asked to keep in view for one floor item. */
+const ITEM_FRAME_POINTS = 3;
+const NEAR_ITEM_INSET = 120;
+const WIDTH = 1280;
+const HEIGHT = 720;
+const ASPECT = WIDTH / HEIGHT;
+/** Table size as drawn, with its ring. */
+const TABLE_DRAWN_WIDTH = 2;
+const TABLE_DRAWN_DEPTH = 2;
+const WALK_TICKS_CHECKED = 120;
+/** The floor, in scene units. */
+const FLOOR_Y = 0;
 
 /** Counts the draw calls and triangles of everything visible under a node. */
 function visibleCost(root: THREE.Object3D): { calls: number; triangles: number } {
@@ -99,6 +121,26 @@ describe('ItemsView', () => {
     const centre = new THREE.Box3().setFromObject(prop).getCenter(new THREE.Vector3());
     expect(centre.x).toBeLessThan(-0.2);
     view.dispose();
+  });
+
+  it.each(Object.keys(FIGHTERS))('keeps a chair carried by %s above the floor at a walk', (id) => {
+    const rig = createRig(getFighterDef(id).visual);
+    const hands: [THREE.Group, THREE.Group] = [rig.rightHand, new THREE.Group()];
+    const view = new ItemsView(new THREE.Scene(), hands);
+    view.sync({ ...FULL_FLOOR, items: [], held: [{ kind: 'chair', hitsLeft: 3 }, null] }, [
+      false,
+      false,
+    ]);
+    const chair = rig.rightHand.children.find((child) => child.visible) as THREE.Object3D;
+    const box = new THREE.Box3();
+    const walker = { ...fighterOf(id, ARENA_WIDTH / 2, 1), action: 'walk' as const };
+    for (let tick = 0; tick < WALK_TICKS_CHECKED; tick++) {
+      rig.applyFrame(animate(walker, tick), tick);
+      rig.root.updateMatrixWorld(true);
+      expect(box.setFromObject(chair).min.y).toBeGreaterThanOrEqual(FLOOR_Y);
+    }
+    view.dispose();
+    rig.dispose();
   });
 
   it('stays inside its draw budget with everything out', () => {
@@ -203,7 +245,31 @@ describe('ModeView', () => {
     expect(wanted.count).toBe(4);
     wanted.clear();
     view.frame(FULL_FLOOR, wanted, []);
-    expect(wanted.count).toBe(FULL_FLOOR.items.length);
+    expect(wanted.count).toBe(FULL_FLOOR.items.length * ITEM_FRAME_POINTS);
+  });
+
+  it('frames a table by its reach, so one by the near edge does not crop', () => {
+    const view = new ModeView(new THREE.Scene(), fists(), () => false);
+    const wanted = new FrameSubjects();
+    wanted.addFighter(0, 0);
+    wanted.addFighter(1, 0);
+    const nearEdge = ARENA_DEPTH - NEAR_ITEM_INSET;
+    const table = { id: 1, kind: 'table', x: ARENA_WIDTH / 2, z: nearEdge } as const;
+    view.frame({ ...FULL_FLOOR, items: [table] }, wanted, []);
+    const pose = frameCamera(wanted, ASPECT, safeFrameFor(WIDTH, HEIGHT, false));
+    const x = worldToSceneX(table.x);
+    const z = worldToSceneZ(table.z);
+    for (const sideX of [-1, 1]) {
+      const seen = projectPoint(
+        pose,
+        x + (sideX * TABLE_DRAWN_WIDTH) / 2,
+        0,
+        z + TABLE_DRAWN_DEPTH / 2,
+        ASPECT,
+      );
+      expect(seen.y).toBeGreaterThan(-1);
+      expect(Math.abs(seen.x)).toBeLessThan(1);
+    }
   });
 
   it('keeps the whole of a fighter flat on the floor in view', () => {

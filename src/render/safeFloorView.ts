@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { ARENA_DEPTH, ARENA_WIDTH } from '../core/constants';
 import type { FloorRect, NoMansRules } from '../core/modes/modeTypes';
-import { disposeTree } from './toon';
+import { disposeTree, overlayMaterial } from './materials';
 import { WORLD_UNITS_PER_SCENE_UNIT, worldToSceneX, worldToSceneZ } from './viewMath';
 
 const WHOLE_FLOOR: FloorRect = { minX: 0, maxX: ARENA_WIDTH, minZ: 0, maxZ: ARENA_DEPTH };
@@ -39,7 +39,7 @@ const scratchQuaternion = new THREE.Quaternion();
 function createRing(color: number, opacity: number, y: number): THREE.InstancedMesh {
   const geometry = new THREE.PlaneGeometry(1, 1);
   geometry.rotateX(-Math.PI * HALF);
-  const material = new THREE.MeshBasicMaterial({
+  const material = overlayMaterial({
     color,
     transparent: true,
     opacity,

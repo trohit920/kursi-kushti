@@ -49,16 +49,16 @@ export function addBeard(
 ): void {
   if (style === 'none') return;
   const shape = BEARDS[style];
-  part.outlined(capOf(radius, shape.share), color, { rotation: [Math.PI - shape.tilt, 0, 0] });
+  part.solid(capOf(radius, shape.share), color, { rotation: [Math.PI - shape.tilt, 0, 0] });
   const [chinX, chinY, chinZ] = shape.chinAt;
-  part.outlined(sphereOf(shape.chinSize * radius), color, {
+  part.solid(sphereOf(shape.chinSize * radius), color, {
     position: [chinX * radius, chinY * radius, chinZ * radius],
     scale: shape.chinStretch,
   });
   if (style !== 'full') return;
   const [strapX, strapY, strapZ] = BEARD_STRAP_AT;
   for (const side of [1, -1]) {
-    part.outlined(sphereOf(BEARD_STRAP_SIZE * radius), color, {
+    part.solid(sphereOf(BEARD_STRAP_SIZE * radius), color, {
       position: [side * strapX * radius, strapY * radius, strapZ * radius],
       scale: BEARD_STRAP_STRETCH,
     });
@@ -84,12 +84,12 @@ export function addPlainCap(part: PartBuilder, radius: number, color: number): v
   const tilt = [CAP_BACK_TILT, 0, 0] as const;
   const y = CAP_RISE * radius;
   const z = CAP_BACK * radius;
-  part.outlined(
-    (extra) =>
+  part.solid(
+    () =>
       new THREE.CylinderGeometry(
-        CAP_TOP_RADIUS * radius + extra,
-        CAP_BOTTOM_RADIUS * radius + extra,
-        CAP_HEIGHT * radius + extra,
+        CAP_TOP_RADIUS * radius,
+        CAP_BOTTOM_RADIUS * radius,
+        CAP_HEIGHT * radius,
         CAP_SEGMENTS,
       ),
     color,
@@ -141,7 +141,7 @@ function addSegment(
     new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.clone().normalize()),
   );
   const middle = start.addScaledVector(span, HALF);
-  part.outlined(capsuleOf(radius, span.length()), color, {
+  part.solid(capsuleOf(radius, span.length()), color, {
     position: [middle.x, middle.y, middle.z],
     rotation: [spin.x, spin.y, spin.z],
   });
@@ -158,18 +158,18 @@ function addAntenna(part: PartBuilder, radius: number, color: number, side: 1 | 
   });
   const tip = points[points.length - 1];
   if (tip !== undefined) {
-    part.outlined(sphereOf(ANTENNA_TIP_SIZE * radius), color, { position: tip });
+    part.solid(sphereOf(ANTENNA_TIP_SIZE * radius), color, { position: tip });
   }
 }
 
 /** Adds the comic bug hood: a shell over the head with bulging eyes, antennae and small mandibles. */
 export function addBugHood(part: PartBuilder, radius: number, shell: number, trim: number): void {
-  part.outlined(capOf(radius * HOOD_GROWTH, HOOD_SHARE), shell, { rotation: [HOOD_TILT, 0, 0] });
+  part.solid(capOf(radius * HOOD_GROWTH, HOOD_SHARE), shell, { rotation: [HOOD_TILT, 0, 0] });
   const [eyeX, eyeY, eyeZ] = BUG_EYE_AT;
   const [glintX, glintY, glintZ] = BUG_GLINT_SHIFT;
   const [jawX, jawY, jawZ] = MANDIBLE_AT;
   for (const side of [1, -1] as const) {
-    part.outlined(sphereOf(BUG_EYE_SIZE * radius), BUG_EYE_COLOR, {
+    part.solid(sphereOf(BUG_EYE_SIZE * radius), BUG_EYE_COLOR, {
       position: [side * eyeX * radius, eyeY * radius, eyeZ * radius],
     });
     part.unlit(dotGeometry(BUG_GLINT_SIZE * radius), BUG_GLINT_COLOR, {
@@ -179,7 +179,7 @@ export function addBugHood(part: PartBuilder, radius: number, shell: number, tri
         (eyeZ + glintZ) * radius,
       ],
     });
-    part.outlined(sphereOf(MANDIBLE_SIZE * radius), trim, {
+    part.solid(sphereOf(MANDIBLE_SIZE * radius), trim, {
       position: [side * jawX * radius, jawY * radius, jawZ * radius],
       scale: MANDIBLE_STRETCH,
     });

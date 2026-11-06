@@ -22,6 +22,7 @@ import {
   buildWhiteboard,
 } from './handProps';
 import { buildBigCamera, buildLongScarf } from './handPropsMoving';
+import { overlayMaterial } from './materials';
 import { boxOf, capsuleOf, PartBuilder, type RigMaterials, sphereOf, taperOf } from './rigParts';
 
 const HALF = 0.5;
@@ -44,9 +45,9 @@ const HANDLE_LENGTH = 0.18;
 
 /** Builds a big loudhailer pointing out along the forearm. */
 function buildMegaphone(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
+  const part = new PartBuilder('hard');
   const y = -MEGAPHONE_LENGTH * HALF;
-  part.outlined(taperOf(MEGAPHONE_NECK, MEGAPHONE_MOUTH, MEGAPHONE_LENGTH), STEEL, {
+  part.solid(taperOf(MEGAPHONE_NECK, MEGAPHONE_MOUTH, MEGAPHONE_LENGTH), STEEL, {
     position: [0, y, 0],
   });
   part.lit(new THREE.TorusGeometry(MEGAPHONE_MOUTH, MEGAPHONE_RIM), MEGAPHONE_RIM_COLOR, {
@@ -57,7 +58,7 @@ function buildMegaphone(materials: RigMaterials): THREE.Group {
     position: [0, -MEGAPHONE_LENGTH - THROAT_GAP, 0],
     rotation: [Math.PI * HALF, 0, 0],
   });
-  part.outlined(capsuleOf(HANDLE_RADIUS, HANDLE_LENGTH), DARK, {
+  part.solid(capsuleOf(HANDLE_RADIUS, HANDLE_LENGTH), DARK, {
     position: [0, -HANDLE_LENGTH, -MEGAPHONE_NECK * 2],
   });
   return part.build(materials);
@@ -85,15 +86,11 @@ const CHART_BOB_SIZE = 0.06;
 
 /** Builds the panels of floating charts: bar charts with no labels, around the fighter. */
 function buildCharts(materials: RigMaterials): BuiltMoveProp {
-  const part = new PartBuilder();
+  const part = new PartBuilder('hard');
   for (const [x, y, z] of CHART_SPOTS) {
-    part.outlined(
-      boxOf(CHART_PANEL_WIDTH, CHART_PANEL_HEIGHT, CHART_PANEL_THICK),
-      CHART_PANEL_COLOR,
-      {
-        position: [x, y, z],
-      },
-    );
+    part.solid(boxOf(CHART_PANEL_WIDTH, CHART_PANEL_HEIGHT, CHART_PANEL_THICK), CHART_PANEL_COLOR, {
+      position: [x, y, z],
+    });
     CHART_BAR_HEIGHTS.forEach((height, index) => {
       part.unlit(
         new THREE.BoxGeometry(CHART_BAR_WIDTH, height, CHART_PANEL_THICK),
@@ -143,7 +140,7 @@ function buildFlyers(look: FlyerLook): BuiltMoveProp {
   const color = new THREE.Color(look.color);
   const mesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(width, height, depth),
-    new THREE.MeshBasicMaterial({ color }),
+    overlayMaterial({ color }),
     look.count,
   );
   mesh.frustumCulled = false;
@@ -188,15 +185,10 @@ const RIBBON_TILT = 0.5;
 
 /** Builds a pair of ceremonial ribbon-cutting scissors, far too big, trailing a bit of ribbon. */
 export function buildScissors(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
+  const part = new PartBuilder('hard');
   for (const side of [1, -1]) {
-    part.outlined(
-      (extra) =>
-        new THREE.ConeGeometry(
-          SCISSOR_BLADE_WIDTH + extra,
-          SCISSOR_BLADE_LENGTH + extra,
-          SCISSOR_BLADE_SIDES,
-        ),
+    part.solid(
+      () => new THREE.ConeGeometry(SCISSOR_BLADE_WIDTH, SCISSOR_BLADE_LENGTH, SCISSOR_BLADE_SIDES),
       STEEL,
       {
         position: [
@@ -212,7 +204,7 @@ export function buildScissors(materials: RigMaterials): THREE.Group {
       position: [side * SCISSOR_LOOP_X, 0, 0],
     });
   }
-  part.outlined(sphereOf(SCISSOR_PIVOT_RADIUS), BRASS, { position: [0, SCISSOR_PIVOT_Y, 0] });
+  part.solid(sphereOf(SCISSOR_PIVOT_RADIUS), BRASS, { position: [0, SCISSOR_PIVOT_Y, 0] });
   part.lit(new THREE.BoxGeometry(RIBBON_LENGTH, RIBBON_WIDTH, RIBBON_THICK), RIBBON, {
     position: [0, -SCISSOR_BLADE_LENGTH * RIBBON_ALONG_BLADE, 0],
     rotation: [0, 0, RIBBON_TILT],
@@ -236,16 +228,16 @@ const COUCH_CUSHION_HEIGHT = 0.14;
 
 /** Builds a plain couch that appears behind the fighter, with empty cushions. */
 function buildCouch(materials: RigMaterials): THREE.Group {
-  const part = new PartBuilder();
-  part.outlined(boxOf(COUCH_WIDTH, COUCH_BACK_HEIGHT, COUCH_THICK), COUCH_COLOR, {
+  const part = new PartBuilder('hard');
+  part.solid(boxOf(COUCH_WIDTH, COUCH_BACK_HEIGHT, COUCH_THICK), COUCH_COLOR, {
     position: [0, COUCH_BACK_HEIGHT * HALF, COUCH_BEHIND],
   });
   const seatZ = COUCH_BEHIND + COUCH_SEAT_DEPTH * HALF;
-  part.outlined(boxOf(COUCH_WIDTH, COUCH_SEAT_HEIGHT, COUCH_SEAT_DEPTH), COUCH_COLOR, {
+  part.solid(boxOf(COUCH_WIDTH, COUCH_SEAT_HEIGHT, COUCH_SEAT_DEPTH), COUCH_COLOR, {
     position: [0, COUCH_SEAT_HEIGHT * HALF, seatZ],
   });
   for (const side of [1, -1]) {
-    part.outlined(boxOf(COUCH_ARM_WIDTH, COUCH_ARM_HEIGHT, COUCH_SEAT_DEPTH), COUCH_COLOR, {
+    part.solid(boxOf(COUCH_ARM_WIDTH, COUCH_ARM_HEIGHT, COUCH_SEAT_DEPTH), COUCH_COLOR, {
       position: [side * (COUCH_WIDTH - COUCH_ARM_WIDTH) * HALF, COUCH_ARM_HEIGHT * HALF, seatZ],
     });
   }

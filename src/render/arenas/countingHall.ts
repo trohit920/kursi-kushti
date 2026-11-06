@@ -5,8 +5,9 @@
  */
 
 import * as THREE from 'three';
-import { paintedTexture, place, type ToonMaker } from '../arenaProps';
+import { paintedTexture, place } from '../arenaProps';
 import type { CrowdLayout } from '../crowd';
+import type { SurfaceMaker } from '../materials';
 import {
   type ArenaRecipe,
   boxOn,
@@ -175,17 +176,24 @@ function createBoardTexture(salt: number): THREE.Texture {
 }
 
 /** Adds the wall, its darker lower half and the board row. */
-function addWall(group: THREE.Group, toon: ToonMaker): void {
-  boxOn(group, toon(WALL_COLOR), [WALL_WIDTH, WALL_HEIGHT, WALL_THICKNESS], 0, 0, WALL_Z);
+function addWall(group: THREE.Group, surface: SurfaceMaker): void {
   boxOn(
     group,
-    toon(WAINSCOT_COLOR),
+    surface(WALL_COLOR, 'plaster'),
+    [WALL_WIDTH, WALL_HEIGHT, WALL_THICKNESS],
+    0,
+    0,
+    WALL_Z,
+  );
+  boxOn(
+    group,
+    surface(WAINSCOT_COLOR),
     [WALL_WIDTH, WAINSCOT_HEIGHT, WAINSCOT_THICKNESS],
     0,
     0,
     WALL_Z + WAINSCOT_FORWARD,
   );
-  const frame = toon(BOARD_FRAME_COLOR);
+  const frame = surface(BOARD_FRAME_COLOR, 'wood');
   BOARD_XS.forEach((x, index) => {
     const [width, height] = BOARD_SIZE;
     boxOn(
@@ -211,9 +219,9 @@ function addWall(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds the hanging strip lights that give the room its flat cold light. */
-function addTubes(group: THREE.Group, toon: ToonMaker): void {
+function addTubes(group: THREE.Group, surface: SurfaceMaker): void {
   const glow = new THREE.MeshBasicMaterial({ color: TUBE_COLOR });
-  const housing = toon(TUBE_HOUSING_COLOR);
+  const housing = surface(TUBE_HOUSING_COLOR);
   for (const z of TUBE_ZS) {
     for (let i = 0; i < TUBE_COUNT; i++) {
       const x = (i - (TUBE_COUNT - 1) * HALF) * TUBE_STEP_X;
@@ -231,21 +239,33 @@ function addTubes(group: THREE.Group, toon: ToonMaker): void {
 }
 
 /** Adds one steel box with its lid and bare slot. */
-function addSteelBox(group: THREE.Group, toon: ToonMaker, x: number, y: number, z: number): void {
-  boxOn(group, toon(BOX_COLOR), BOX_SIZE, x, y, z);
-  boxOn(group, toon(LID_COLOR), LID_SIZE, x, y + BOX_SIZE[1], z);
-  boxOn(group, toon(SLOT_COLOR), SLOT_SIZE, x, y + BOX_SIZE[1] + LID_SIZE[1], z);
+function addSteelBox(
+  group: THREE.Group,
+  surface: SurfaceMaker,
+  x: number,
+  y: number,
+  z: number,
+): void {
+  boxOn(group, surface(BOX_COLOR, 'metal'), BOX_SIZE, x, y, z);
+  boxOn(group, surface(LID_COLOR, 'metal'), LID_SIZE, x, y + BOX_SIZE[1], z);
+  boxOn(group, surface(SLOT_COLOR), SLOT_SIZE, x, y + BOX_SIZE[1] + LID_SIZE[1], z);
 }
 
 /** Adds a strapped stack of paper bundles. */
-function addBundles(group: THREE.Group, toon: ToonMaker, x: number, y: number, z: number): void {
+function addBundles(
+  group: THREE.Group,
+  surface: SurfaceMaker,
+  x: number,
+  y: number,
+  z: number,
+): void {
   for (let layer = 0; layer < BUNDLE_LAYERS; layer++) {
-    boxOn(group, toon(PAPER_COLOR), BUNDLE_SIZE, x, y + layer * BUNDLE_SIZE[1], z);
+    boxOn(group, surface(PAPER_COLOR), BUNDLE_SIZE, x, y + layer * BUNDLE_SIZE[1], z);
   }
   const strapHeight = BUNDLE_LAYERS * BUNDLE_SIZE[1] + STRAP_PROUD;
   boxOn(
     group,
-    toon(STRAP_COLOR),
+    surface(STRAP_COLOR),
     [STRAP_WIDTH, strapHeight, BUNDLE_SIZE[2] + STRAP_PROUD],
     x,
     y,
@@ -256,36 +276,36 @@ function addBundles(group: THREE.Group, toon: ToonMaker, x: number, y: number, z
 /** Adds one table with its legs and what sits on it. */
 function addTable(
   group: THREE.Group,
-  toon: ToonMaker,
+  surface: SurfaceMaker,
   index: number,
   z: number,
   lift: number,
 ): void {
   const x = (index - (TABLE_COUNT - 1) * HALF) * (TABLE_WIDTH + TABLE_GAP);
   const top = lift + TABLE_HEIGHT;
-  boxOn(group, toon(CLOTH_COLOR), [TABLE_WIDTH, TABLE_TOP, TABLE_DEPTH], x, top, z);
-  const leg = toon(LEG_COLOR);
+  boxOn(group, surface(CLOTH_COLOR, 'fabric'), [TABLE_WIDTH, TABLE_TOP, TABLE_DEPTH], x, top, z);
+  const leg = surface(LEG_COLOR, 'metal');
   for (const side of [-1, 1]) {
     postOn(group, leg, LEG_RADIUS, top, x + side * TABLE_WIDTH * LEG_SPREAD_SHARE, 0, z);
   }
   if (lift === 0) {
     const frontZ = z + TABLE_DEPTH * HALF;
-    boxOn(group, toon(SKIRT_COLOR), [TABLE_WIDTH, top, SKIRT_DEPTH], x, 0, frontZ);
+    boxOn(group, surface(SKIRT_COLOR, 'fabric'), [TABLE_WIDTH, top, SKIRT_DEPTH], x, 0, frontZ);
   }
-  const surface = top + TABLE_TOP;
+  const tableTop = top + TABLE_TOP;
   const [first = 0, second = 0] = BOX_EVERY_TABLE;
   if (index % 2 === 0) {
-    addSteelBox(group, toon, x + first, surface, z);
-    addBundles(group, toon, x + second, surface, z);
+    addSteelBox(group, surface, x + first, tableTop, z);
+    addBundles(group, surface, x + second, tableTop, z);
   } else {
-    addBundles(group, toon, x + first, surface, z);
-    addSteelBox(group, toon, x + second, surface, z);
+    addBundles(group, surface, x + first, tableTop, z);
+    addSteelBox(group, surface, x + second, tableTop, z);
   }
 }
 
 /** Adds the low rail between the clerks and the fighting floor. */
-function addRail(group: THREE.Group, toon: ToonMaker): void {
-  const steel = toon(RAIL_COLOR);
+function addRail(group: THREE.Group, surface: SurfaceMaker): void {
+  const steel = surface(RAIL_COLOR, 'metal');
   boxOn(
     group,
     steel,
@@ -322,16 +342,33 @@ function paintTile(context: CanvasRenderingContext2D): void {
 export const COUNTING_HALL: ArenaRecipe = {
   skyStops: SKY_STOPS,
   lights: {
-    skyColor: 0xf2f9ff,
-    groundColor: 0x75848a,
-    fill: 2.2,
-    keyColor: 0xf0f8ff,
-    key: 2.2,
-    keyPosition: [-2, 10, 8],
+    skyColor: 0xdff3ee,
+    groundColor: 0x6d7c78,
+    fill: 1.15,
+    keyColor: 0xe8f7f2,
+    key: 2.7,
+    keyPosition: [-1.5, 11, 3.5],
+    rimColor: 0xbfe2ea,
+    rim: 1,
+    rimPosition: [5, 5, -9],
+    env: 0.55,
+    exposure: 1,
+    studio: {
+      zenith: 0x56686c,
+      horizon: 0x6c8084,
+      nadir: 0x2c3438,
+      panels: [
+        { position: [-9, 20, -12], size: [14, 1.2], color: 0xeaffff, strength: 14 },
+        { position: [9, 20, -12], size: [14, 1.2], color: 0xeaffff, strength: 14 },
+        { position: [-9, 20, -3], size: [14, 1.2], color: 0xeaffff, strength: 14 },
+        { position: [9, 20, -3], size: [14, 1.2], color: 0xeaffff, strength: 14 },
+      ],
+    },
+    fog: { color: 0x4a5a60, near: 30, far: 90 },
   },
   crowd: CROWD,
-  floor: (toon) => ({
-    ground: toon(
+  floor: (surface) => ({
+    ground: surface(
       NO_TINT,
       tiledTexture(
         TILE_TEXTURE_SIZE,
@@ -341,15 +378,17 @@ export const COUNTING_HALL: ArenaRecipe = {
       ),
     ),
     mat: MAT_COLOR,
+    matLook: 'lino',
+    matRelief: 0.7,
     edgeBack: TAPE_COLOR,
     edgeFront: TAPE_COLOR,
   }),
-  dress: (group, toon) => {
-    addWall(group, toon);
-    addTubes(group, toon);
+  dress: (group, surface) => {
+    addWall(group, surface);
+    addTubes(group, surface);
     for (const row of TABLE_ROWS) {
-      for (let i = 0; i < TABLE_COUNT; i++) addTable(group, toon, i, row.z, row.lift);
+      for (let i = 0; i < TABLE_COUNT; i++) addTable(group, surface, i, row.z, row.lift);
     }
-    addRail(group, toon);
+    addRail(group, surface);
   },
 };

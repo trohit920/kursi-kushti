@@ -11,7 +11,7 @@ import { ARENA_DEPTH, ARENA_WIDTH } from '../core/constants';
 import { getMove } from '../core/data/moves';
 import { DIRECTION_SCALE } from '../core/geometry';
 import type { Telegraph } from '../core/types';
-import { disposeTree } from './toon';
+import { disposeTree, overlayMaterial } from './materials';
 import {
   telegraphProgress,
   WORLD_UNITS_PER_SCENE_UNIT,
@@ -84,7 +84,7 @@ function flatMaterial(
   clips: readonly THREE.Plane[],
   map: THREE.Texture | null = null,
 ): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
+  return overlayMaterial({
     transparent: true,
     opacity,
     depthWrite: false,
