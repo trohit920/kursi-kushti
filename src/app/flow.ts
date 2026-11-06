@@ -8,21 +8,9 @@ import { AudioManager } from '../audio/audioManager';
 import type { TrackId } from '../audio/music';
 import { sfxForEvent } from '../audio/sfxMap';
 import type { DifficultyId } from '../core/ai/difficulty';
-import {
-  type CustomFighterSpec,
-  newCustomId,
-  removeCustomSpec,
-  resolveFighterDef,
-  saveCustomSpec,
-} from '../core/customFighter';
+import { type CustomFighterSpec, newCustomId, resolveFighterDef } from '../core/customFighter';
 import { type ArenaId, MATCH_TYPES, type MatchTypeId } from '../core/matchTypes';
-import {
-  awardMatch,
-  awardRun,
-  purchaseUnlock,
-  type RunResult,
-  type SaveData,
-} from '../core/progression';
+import type { RunResult, SaveData } from '../core/progression';
 import type { FighterDef, GameEvent, MatchState } from '../core/types';
 import { KEY_LAYOUTS } from '../input/keyboard';
 import { PortraitStage } from '../render/portrait';
@@ -53,8 +41,9 @@ import { Game, type MatchSetup } from './game';
 import { buildMatchResult } from './matchResult';
 import { createMatchSession, type LiveSession } from './matchSession';
 import { type FightBanner, RunFlow } from './runFlow';
+import { SaveKeeper } from './saveKeeper';
 import { randomSeed } from './seed';
-import { browserStore, loadSave, type SaveStore, writeSave } from './storage';
+import { browserStore } from './storage';
 
 const HOTSEAT_LABEL = '2 Players';
 const PLAYER_ONE = 'Player 1';
@@ -80,9 +69,7 @@ export class AppFlow {
   readonly audio: AudioManager = new AudioManager();
   private readonly elements: FlowElements;
   private readonly router: Router;
-  private readonly store: SaveStore | null = browserStore();
-  private save: SaveData;
-  private storageAvailable: boolean;
+  private readonly keeper: SaveKeeper = new SaveKeeper(browserStore());
   private stage: PortraitStage | null = null;
   private session: LiveSession | null = null;
   private difficulty: DifficultyId | null = null;
@@ -94,10 +81,7 @@ export class AppFlow {
     this.elements = elements;
     this.router = new Router(elements.screens, () => this.audio.play('blip'));
     this.audio.unlockOnFirstGesture(window);
-    const loaded = loadSave(this.store);
-    this.save = loaded.save;
-    this.audio.setVolumes(this.save.options);
-    this.storageAvailable = loaded.storageAvailable;
+    this.audio.setVolumes(this.keeper.save.options);
     this.runs = new RunFlow({
       requireDef: (fighterId) => this.requireDef(fighterId),
       showPlain: (screen) => this.showPlain(screen),
@@ -120,6 +104,11 @@ export class AppFlow {
         stop: () => this.audio.stopAll(),
       },
     });
+  }
+
+  /** The save as it is now. */
+  private get save(): SaveData {
+    return this.keeper.save;
   }
 
   /** Plays the sound of each event of one simulation step. */
@@ -252,7 +241,7 @@ export class AppFlow {
       soloPick: this.soloPick(),
       matchLabel: this.selectLabel(difficulty),
       save: this.save,
-      storageAvailable: this.storageAvailable,
+      storageAvailable: this.keeper.storageAvailable,
       firstCursor: this.startCursor(focusId),
       preview: (side, fighterId) => this.stage?.show(side, this.defOf(fighterId)),
       buy: (fighterId) => this.buy(fighterId),
@@ -331,31 +320,21 @@ export class AppFlow {
 
   /** Stores a made or edited fighter and returns to select with it under the cursor. */
   private saveCustom(mode: SelectMode, spec: CustomFighterSpec): void {
-    const customFighters = saveCustomSpec(this.save.customFighters, spec);
-    this.save = { ...this.save, customFighters };
-    this.persist();
+    this.keeper.saveCustom(spec);
     this.showSelect(mode, spec.id);
   }
 
   /** Deletes a made fighter. Its leaderboard entries stay and read as retired. */
   private deleteCustom(mode: SelectMode, id: string): void {
-    const customFighters = removeCustomSpec(this.save.customFighters, id);
-    this.save = { ...this.save, customFighters };
-    this.persist();
+    this.keeper.deleteCustom(id);
     this.lastFirstCursor = null;
     this.showSelect(mode);
   }
 
   /** Buys a fighter and stores the save. */
   private buy(fighterId: string): { save: SaveData; storageAvailable: boolean } {
-    this.save = purchaseUnlock(this.save, fighterId);
-    this.persist();
-    return { save: this.save, storageAvailable: this.storageAvailable };
-  }
-
-  /** Stores the save, and remembers whether that worked. */
-  private persist(): void {
-    this.storageAvailable = writeSave(this.store, this.save).storageAvailable;
+    this.keeper.buy(fighterId);
+    return { save: this.save, storageAvailable: this.keeper.storageAvailable };
   }
 
   /** Turns a finished selection into a match setup, with fresh randomness from the app layer. */
@@ -430,11 +409,9 @@ export class AppFlow {
 
   /** Awards a finished run, once, because the run flow calls this as it drops the run; shows results. */
   private finishRun(result: RunResult, lastOpponentId: string | null): void {
-    const before = this.save;
-    this.save = awardRun(before, result);
-    this.persist();
-    const model = runResultsModel(before, this.save, result);
-    const screen = resultsScreen(model, this.storageAvailable, {
+    const { before, after } = this.keeper.awardRun(result);
+    const model = runResultsModel(before, after, result);
+    const screen = resultsScreen(model, this.keeper.storageAvailable, {
       rematch: () => this.runs.begin(result.kind, result.playerFighterId, result.difficulty),
       changeFighter: () => this.showSelect('ai'),
       mainMenu: () => this.showMenu(),
@@ -457,14 +434,12 @@ export class AppFlow {
       this.runs.fightEnded(state);
       return;
     }
-    const before = this.save;
     const result = buildMatchResult(state, setup);
-    this.save = awardMatch(before, result);
-    this.persist();
+    const { before, after } = this.keeper.awardMatch(result);
     this.game.stop();
     const names = [setup.defs[0].name, setup.defs[1].name] as const;
-    const model = resultsModel({ before, after: this.save, result, state, names });
-    const screen = resultsScreen(model, this.storageAvailable, {
+    const model = resultsModel({ before, after, result, state, names });
+    const screen = resultsScreen(model, this.keeper.storageAvailable, {
       rematch: () => this.startMatch({ ...setup, seed: randomSeed() }),
       changeFighter: () => this.showSelect(setup.mode),
       mainMenu: () => this.showMenu(),
