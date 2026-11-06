@@ -24,9 +24,7 @@ function rig(compact: boolean) {
 describe('PadInput', () => {
   it('reports no input with no pads', () => {
     const { input } = rig(false);
-    const [first, second] = input.poll();
-    expect(first).toEqual(NO_INPUT);
-    expect(second).toEqual(NO_INPUT);
+    expect(input.poll()).toBeNull();
   });
 
   it('holds back a button that was down when the match started, until it is released', () => {
@@ -34,12 +32,12 @@ describe('PadInput', () => {
     const pad = fakePad(0);
     pads.push(pad);
     pad.pressed.add(PAD_BUTTON.a);
-    expect(input.poll()[0].jump).toBe(false);
-    expect(input.poll()[0].jump).toBe(false);
+    expect(input.poll()?.[0].jump).toBe(false);
+    expect(input.poll()?.[0].jump).toBe(false);
     pad.pressed.delete(PAD_BUTTON.a);
-    expect(input.poll()[0].jump).toBe(false);
+    expect(input.poll()?.[0].jump).toBe(false);
     pad.pressed.add(PAD_BUTTON.a);
-    expect(input.poll()[0].jump).toBe(true);
+    expect(input.poll()?.[0].jump).toBe(true);
   });
 
   it('gives player 1 the first pad and player 2 the second', () => {
@@ -48,7 +46,7 @@ describe('PadInput', () => {
     input.poll();
     pads[0]?.pressed.add(PAD_BUTTON.x);
     pads[1]?.pressed.add(PAD_BUTTON.y);
-    const [first, second] = input.poll();
+    const [first, second] = input.poll() ?? [];
     expect(first).toEqual({ ...NO_INPUT, punch: true });
     expect(second).toEqual({ ...NO_INPUT, kick: true });
   });
@@ -60,9 +58,9 @@ describe('PadInput', () => {
     input.poll();
     pad.pressed.add(PAD_BUTTON.x);
     pad.axes[0] = 1;
-    expect(input.poll()[0]).toEqual({ ...NO_INPUT, punch: true, right: true });
+    expect(input.poll()?.[0]).toEqual({ ...NO_INPUT, punch: true, right: true });
     pads[0] = null;
-    expect(input.poll()[0]).toEqual(NO_INPUT);
+    expect(input.poll()).toBeNull();
   });
 
   it('leaves nothing stuck when the pad comes back with buttons still down', () => {
@@ -71,15 +69,15 @@ describe('PadInput', () => {
     pads.push(pad);
     input.poll();
     pad.pressed.add(PAD_BUTTON.x);
-    expect(input.poll()[0].punch).toBe(true);
+    expect(input.poll()?.[0].punch).toBe(true);
     pads[0] = null;
     input.poll();
     pads[0] = pad;
-    expect(input.poll()[0].punch).toBe(false);
+    expect(input.poll()?.[0].punch).toBe(false);
     pad.pressed.delete(PAD_BUTTON.x);
     input.poll();
     pad.pressed.add(PAD_BUTTON.x);
-    expect(input.poll()[0].punch).toBe(true);
+    expect(input.poll()?.[0].punch).toBe(true);
   });
 
   it('holds back what is down after a rearm, as at a resume', () => {
@@ -88,9 +86,9 @@ describe('PadInput', () => {
     pads.push(pad);
     input.poll();
     pad.pressed.add(PAD_BUTTON.rightTrigger);
-    expect(input.poll()[0].super).toBe(true);
+    expect(input.poll()?.[0].super).toBe(true);
     input.rearm();
-    expect(input.poll()[0].super).toBe(false);
+    expect(input.poll()?.[0].super).toBe(false);
   });
 
   it('moves a lone second pad to player 1 when only one person plays', () => {
@@ -98,7 +96,7 @@ describe('PadInput', () => {
     pads[1] = fakePad(1);
     input.poll();
     pads[1]?.pressed.add(PAD_BUTTON.b);
-    expect(input.poll()[0].special).toBe(true);
+    expect(input.poll()?.[0].special).toBe(true);
   });
 
   it('ignores a pad that is listed but not connected', () => {
@@ -107,6 +105,6 @@ describe('PadInput', () => {
     pad.connected = false;
     pad.pressed.add(PAD_BUTTON.x);
     pads.push(pad);
-    expect(input.poll()[0]).toEqual(NO_INPUT);
+    expect(input.poll()).toBeNull();
   });
 });

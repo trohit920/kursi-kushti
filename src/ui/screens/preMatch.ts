@@ -19,6 +19,17 @@ export interface PreMatchSide {
   owner: string;
 }
 
+/** Says whether the fight can start with the devices at hand, and when that changes. */
+export interface PreMatchGate {
+  /** True while the fight must not start, with the reason on screen. */
+  blocked(): boolean;
+  /** Calls back when the answer may have changed; returns the way to stop listening. */
+  subscribe(listener: () => void): () => void;
+}
+
+const GATE_MESSAGE = '2 Players needs a keyboard or two gamepads.';
+const TOUCH_LINE = 'Left stick walks. Tap Jump, Punch, Kick, Special, Super or Parry.';
+
 /** What the pre-match screen shows. */
 export interface PreMatchOptions {
   sides: readonly [PreMatchSide, PreMatchSide];
@@ -27,6 +38,8 @@ export interface PreMatchOptions {
   onFight(): void;
   /** Null when this moment cannot be left. */
   onBack: (() => void) | null;
+  /** Blocks Fight while the devices cannot play this match; absent means never blocked. */
+  gate?: PreMatchGate;
 }
 
 /** Builds a player's column: owner, fighter name and key list. */
@@ -36,6 +49,7 @@ function buildSide(side: PreMatchSide, index: number): HTMLElement {
     element('p', 'prematch-owner', side.owner),
     element('h2', 'prematch-name', side.name),
   );
+  if (index === 0) column.append(element('p', 'prematch-touch-line', TOUCH_LINE));
   if (side.layout !== null) column.append(buildControls(side.layout));
   return column;
 }
@@ -62,14 +76,30 @@ function buildBanner(banner: NonNullable<PreMatchOptions['banner']>): HTMLElemen
 /** Builds the pre-match screen. */
 export function preMatchScreen(options: PreMatchOptions): Screen {
   const node = screenRoot('prematch');
+  const gate = options.gate;
+  if (options.sides[1].layout === null) node.classList.add('vs-ai');
   const fight = new MenuList(
-    [{ label: 'Fight!', onSelect: options.onFight }],
+    [
+      {
+        label: 'Fight!',
+        onSelect: () => (gate?.blocked() === true ? undefined : options.onFight()),
+      },
+    ],
     'menu-list fight-list',
     REMATCH_ARM_DELAY_MS,
   );
+  const message = element('p', 'prematch-gate', GATE_MESSAGE);
+  message.setAttribute('role', 'status');
+  const refresh = (): void => {
+    const blocked = gate?.blocked() === true;
+    message.hidden = !blocked;
+    fight.node.hidden = blocked;
+  };
+  refresh();
+  const stop = gate?.subscribe(refresh);
   if (options.onBack !== null) node.append(backButton(options.onBack));
   if (options.banner !== null) node.append(buildBanner(options.banner));
-  node.append(buildSide(options.sides[0], 0), buildSide(options.sides[1], 1), fight.node);
+  node.append(buildSide(options.sides[0], 0), buildSide(options.sides[1], 1), message, fight.node);
   return {
     name: 'prematch',
     node,
@@ -78,6 +108,9 @@ export function preMatchScreen(options: PreMatchOptions): Screen {
       if (event.code === 'Escape') options.onBack?.();
       else fight.onKey(event);
     },
-    dispose: () => fight.dispose(),
+    dispose: () => {
+      stop?.();
+      fight.dispose();
+    },
   };
 }

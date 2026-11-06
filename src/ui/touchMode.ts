@@ -4,53 +4,67 @@
  * anything that lays out around the controls can listen for the change.
  */
 
-import { isTouchEnvironment } from '../input/touch';
+import { type PointerKind, TouchState } from '../input/touch';
 
 const COARSE_QUERY = '(pointer: coarse)';
-const TOUCH_POINTER = 'touch';
 const TOUCH_CLASS = 'touch-ui';
+const POINTER_KINDS: ReadonlySet<string> = new Set(['mouse', 'touch', 'pen']);
 
-/** Watches the pointer kind and keeps the body class in step. */
+/** Watches the pointer kind and keeps the body class in step; a mouse brings the D-pad back. */
 export class TouchMode {
   private readonly listeners = new Set<() => void>();
-  private coarse: boolean;
-  private touchSeen = false;
+  private readonly state: TouchState;
   private readonly query: MediaQueryList | null;
 
   constructor() {
     this.query = typeof window.matchMedia === 'function' ? window.matchMedia(COARSE_QUERY) : null;
-    this.coarse = this.query?.matches ?? false;
+    this.state = new TouchState(this.query?.matches ?? false);
     this.query?.addEventListener('change', this.onQueryChange);
     window.addEventListener('pointerdown', this.onPointerDown, { capture: true, passive: true });
+    window.addEventListener('keydown', this.onKeyDown, { capture: true, passive: true });
     this.apply();
   }
 
-  /** True when the page should show touch controls. */
+  /** True when the page should show touch controls: the last pointer used was a finger. */
   isTouch(): boolean {
-    return isTouchEnvironment(this.coarse, this.touchSeen);
+    return this.state.isTouch();
   }
 
-  /** Calls back whenever touch mode turns on or off; returns the way to stop listening. */
+  /** True when the device's main pointer is a finger, which is what the rotate prompt needs. */
+  isCoarsePrimary(): boolean {
+    return this.state.isCoarsePrimary();
+  }
+
+  /** True once a physical key has been pressed on this page. */
+  keyboardUsed(): boolean {
+    return this.state.keyboardUsed();
+  }
+
+  /** Calls back whenever touch mode, the primary pointer or keyboard use changes. */
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
   private readonly onQueryChange = (event: MediaQueryListEvent): void => {
-    this.update(event.matches, this.touchSeen);
+    this.settle(this.state.setCoarse(event.matches));
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (event.pointerType === TOUCH_POINTER && !this.touchSeen) this.update(this.coarse, true);
+    if (POINTER_KINDS.has(event.pointerType)) {
+      this.settle(this.state.pointer(event.pointerType as PointerKind));
+    }
   };
 
-  /** Stores new facts and tells listeners when the answer changed. */
-  private update(coarse: boolean, touchSeen: boolean): void {
-    const before = this.isTouch();
-    this.coarse = coarse;
-    this.touchSeen = touchSeen;
+  /** Only real key presses count; the pad menus send synthetic ones. */
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.isTrusted) this.settle(this.state.keyPressed());
+  };
+
+  /** Puts the touch class on the body and tells listeners when something changed. */
+  private settle(changed: boolean): void {
     this.apply();
-    if (before !== this.isTouch()) for (const listener of [...this.listeners]) listener();
+    if (changed) for (const listener of [...this.listeners]) listener();
   }
 
   /** Puts the touch class on the body to match. */

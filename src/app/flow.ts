@@ -43,6 +43,7 @@ import { failureSentence } from './failure';
 import { Game, type LoopPart, type MatchSetup } from './game';
 import { createMatchSession, type LiveSession } from './matchSession';
 import { PauseFlow } from './pauseFlow';
+import { hotseatGate } from './preMatchGate';
 import { ResultsFlow } from './resultsFlow';
 import { type FightBanner, RunFlow } from './runFlow';
 import { SaveKeeper } from './saveKeeper';
@@ -429,6 +430,7 @@ export class AppFlow {
       banner,
       onFight: () => this.startMatch(setup),
       onBack,
+      gate: isHotseat ? hotseatGate() : undefined,
     });
     this.showWithStage(screen, DUEL_ANCHORS);
     this.stage?.show(0, first);

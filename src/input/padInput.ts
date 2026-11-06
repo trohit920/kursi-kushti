@@ -23,9 +23,18 @@ export interface RawPad {
 /** Returns the pads the browser knows, with null for empty slots; absent in browsers without the API. */
 export type PadSource = () => ArrayLike<RawPad | null>;
 
-/** The browser's pads, or none where the Gamepad API is missing. */
+/** Time of the animation frame cachedPads was read in; one frame reads the browser once. */
+let cachedFrame: CSSNumberish | null = null;
+let cachedPads: ArrayLike<RawPad | null> | null = null;
+
+/** The browser's pads, shared by every reader in one animation frame, or none where the Gamepad API is missing. */
 export function browserPads(): ArrayLike<RawPad | null> {
-  return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+  if (typeof navigator.getGamepads !== 'function') return [];
+  const frame = document.timeline.currentTime;
+  if (frame !== null && frame === cachedFrame && cachedPads !== null) return cachedPads;
+  cachedPads = navigator.getGamepads();
+  cachedFrame = frame;
+  return cachedPads;
 }
 
 /** Copies a pad's axes and pressed flags into a reused snapshot. */
@@ -83,13 +92,13 @@ export class PadInput {
   }
 
   /** Reads the pads once and returns player 1's and player 2's frames; the objects are reused. */
-  poll(): readonly [InputFrame, InputFrame] {
+  poll(): readonly [InputFrame, InputFrame] | null {
     const pads = this.source();
     this.updateAssignment(pads);
     this.readSlot(this.slots[0], this.assignment[0], pads);
     this.readSlot(this.slots[1], this.assignment[1], pads);
     this.rearmed = false;
-    return this.frames;
+    return this.assignment[0] === null && this.assignment[1] === null ? null : this.frames;
   }
 
   /** Re-assigns pads to players when the set of connected pads has changed. */

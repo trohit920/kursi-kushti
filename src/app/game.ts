@@ -66,7 +66,7 @@ export interface MatchSession {
    * Reads the gamepads once for a frame: player 1's frame and player 2's frame. Absent means no
    * pads; the frames may be reused by the session, so the game uses them before the next read.
    */
-  readPads?(): readonly [InputFrame, InputFrame];
+  readPads?(): readonly [InputFrame, InputFrame] | null;
   /** Forgets every held key and press, when the match pauses; absent means nothing to forget. */
   releaseInput?(): void;
   /** Starts taking input again after a pause; absent means nothing was stopped. */

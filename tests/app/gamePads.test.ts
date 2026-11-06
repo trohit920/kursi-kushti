@@ -19,7 +19,7 @@ const VERSUS_AI: MatchSetup = { ...BASE, mode: 'ai', difficulty: 'mla' };
 
 /** Builds a game whose session reports the given pad frames and counts how often they are read. */
 function gameWithPads(
-  pads: readonly [InputFrame, InputFrame],
+  pads: readonly [InputFrame, InputFrame] | null,
   held: ReadonlySet<string> = new Set(),
 ) {
   const reads = { count: 0 };
@@ -87,6 +87,14 @@ describe('Game with gamepads', () => {
     game.start(VERSUS_AI);
     game.advance(ONE_STEP_MS * MAX_STEPS_PER_FRAME);
     expect(reads.count).toBe(1);
+  });
+
+  it('plays on the keyboard alone when the session reports no pad', () => {
+    const { game } = gameWithPads(null, new Set(['KeyD']));
+    game.start(VERSUS_AI);
+    const startX = game.getState().fighters[0].x;
+    runPastIntro(game);
+    expect(game.getState().fighters[0].x).toBeGreaterThan(startX);
   });
 
   it('plays without pads when the session has none', () => {

@@ -22,9 +22,72 @@ const SECTOR_SIN = 0.383;
 /** Slack on the sector edge once a direction is held, so a thumb on the edge does not flicker. */
 const SECTOR_HYSTERESIS = 0.08;
 
-/** True for a device whose main pointer is coarse or that has delivered a touch. */
-export function isTouchEnvironment(coarsePointer: boolean, touchSeen: boolean): boolean {
-  return coarsePointer || touchSeen;
+/** The kinds of pointer a browser reports. */
+export type PointerKind = 'mouse' | 'touch' | 'pen';
+
+/** Players needed for hotseat: two, each on a keyboard half or a pad. */
+const HOTSEAT_PADS = 2;
+
+/**
+ * What the page knows about how it is being used. The touch controls follow the last pointer kind
+ * used, so a touchscreen laptop goes back to the D-pad when the mouse is picked up; the primary
+ * pointer decides only until one has been used, and alone for the rotate prompt. Each change method
+ * returns true when something a listener could read has changed.
+ */
+export class TouchState {
+  private coarse: boolean;
+  private lastKind: PointerKind | null = null;
+  private keyUsed = false;
+
+  constructor(coarsePrimary: boolean) {
+    this.coarse = coarsePrimary;
+  }
+
+  /** True when touch controls should show now. */
+  isTouch(): boolean {
+    if (this.lastKind === null) return this.coarse;
+    return this.lastKind === 'touch';
+  }
+
+  /** True when the device's main pointer is a finger, whatever was used last. */
+  isCoarsePrimary(): boolean {
+    return this.coarse;
+  }
+
+  /** True once a physical key has been pressed. */
+  keyboardUsed(): boolean {
+    return this.keyUsed;
+  }
+
+  /** Records the primary pointer kind. */
+  setCoarse(coarsePrimary: boolean): boolean {
+    const changed = this.coarse !== coarsePrimary;
+    this.coarse = coarsePrimary;
+    return changed;
+  }
+
+  /** Records a pointer going down. */
+  pointer(kind: PointerKind): boolean {
+    const before = this.isTouch();
+    this.lastKind = kind;
+    return before !== this.isTouch();
+  }
+
+  /** Records a physical key press. */
+  keyPressed(): boolean {
+    const changed = !this.keyUsed;
+    this.keyUsed = true;
+    return changed;
+  }
+}
+
+/** True when a 2 Players match cannot be played: touch only, fewer than two pads, no keyboard seen. */
+export function hotseatNeedsDevices(
+  isTouch: boolean,
+  padCount: number,
+  keyboardUsed: boolean,
+): boolean {
+  return isTouch && padCount < HOTSEAT_PADS && !keyboardUsed;
 }
 
 /** True when a touch device is held upright, where the arena would be a thin strip. */

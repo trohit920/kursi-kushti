@@ -40,6 +40,15 @@ describe('stepMenuPad', () => {
     expect(run(state, pad([0.8, 0]), 16)).toEqual([{ control: 'right', repeat: false }]);
   });
 
+  it('lets only the dominant stick axis fire, and holds until the stick is clearly back', () => {
+    const state = createMenuPadState();
+    expect(run(state, pad([0.7, 0.65]), 0)).toEqual([{ control: 'right', repeat: false }]);
+    expect(run(state, pad([0.45, 0.4]), 16)).toEqual([]);
+    expect(run(state, pad([0.3, 0.0]), 32)).toEqual([]);
+    expect(run(state, pad([0.7, 0.1]), 48)).toEqual([{ control: 'right', repeat: false }]);
+    expect(run(state, pad([0.1, 0.7]), 64)).toEqual([{ control: 'down', repeat: false }]);
+  });
+
   it('maps A to confirm, B to back and Start to start', () => {
     const state = createMenuPadState();
     expect(run(state, pad([], [PAD_BUTTON.a]), 0)).toEqual([{ control: 'confirm', repeat: false }]);

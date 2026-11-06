@@ -31,7 +31,7 @@ function buildPrompt(): HTMLElement {
   return root;
 }
 
-/** Shows the cover while a touch device is upright. */
+/** Shows the cover while a device whose main pointer is a finger is upright. */
 export class RotatePrompt {
   private readonly root = buildPrompt();
   private readonly touch: TouchMode;
@@ -59,7 +59,7 @@ export class RotatePrompt {
     const show = shouldShowRotatePrompt(
       window.innerWidth,
       window.innerHeight,
-      this.touch.isTouch(),
+      this.touch.isCoarsePrimary(),
     );
     if (show === this.shown) return;
     this.shown = show;
