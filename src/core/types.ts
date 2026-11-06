@@ -39,9 +39,36 @@ export type FighterAction =
   | 'guardBroken'
   | 'ko';
 
-/** Placeholder for an in-progress attack; Task 3 defines its fields. */
+/** Ground warning zone of a special or super; Task 9 fills in the zone logic. */
+export interface ZoneDef {
+  /** Offset from the attacker centre along facing, in world units. */
+  offset: number;
+  /** Width extending forward from the offset, in world units. */
+  width: number;
+}
+
+/** Static definition of one attack; durations are in ticks, distances in world units. */
+export interface MoveDef {
+  id: string;
+  kind: 'light' | 'finisher' | 'special' | 'super';
+  startup: number;
+  active: number;
+  recovery: number;
+  damage: number;
+  hitstun: number;
+  blockstun: number;
+  reach: number;
+  knockback: number;
+  guardBreak: boolean;
+  zone: ZoneDef | null;
+}
+
+/** An attack in progress; frame counts ticks since the attack started. */
 export interface ActiveAttack {
-  kind: string;
+  moveId: string;
+  frame: number;
+  hasHit: boolean;
+  connected: boolean;
 }
 
 /** Full simulation state of one fighter. */
@@ -63,7 +90,18 @@ export interface FighterState {
 }
 
 /** Something that happened during a step, for audio and visual feedback; later tasks add members. */
-export type GameEvent = { type: 'roundStart' };
+export type GameEvent =
+  | { type: 'roundStart' }
+  | {
+      type: 'hit';
+      attacker: 0 | 1;
+      defender: 0 | 1;
+      moveId: string;
+      damage: number;
+      x: number;
+      y: number;
+      blocked: boolean;
+    };
 
 /** High-level stage of a match. */
 export type MatchPhase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';

@@ -38,8 +38,11 @@ export function integrate(fighter: FighterState): void {
   }
 }
 
-/** Sets idle, walk or jump from the current movement when no other action owns the fighter. */
+/** Sets idle, walk or jump from the current movement, leaving attack, stun and later actions. */
 export function updateMovementAction(fighter: FighterState): void {
+  const isMovementAction =
+    fighter.action === 'idle' || fighter.action === 'walk' || fighter.action === 'jump';
+  if (!isMovementAction) return;
   if (!fighter.grounded) fighter.action = 'jump';
   else fighter.action = fighter.velocityX === 0 ? 'idle' : 'walk';
 }

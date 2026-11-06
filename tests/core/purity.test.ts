@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const CORE_DIR = join(__dirname, '..', '..', 'src', 'core');
@@ -13,9 +13,20 @@ const FORBIDDEN: ReadonlyArray<[string, RegExp]> = [
   ['Math.sin', /Math\.sin/],
   ['Math.cos', /Math\.cos/],
   ['performance', /\bperformance\b/],
-  ['import leaving src/core', /(?:from|import)\s*\(?\s*['"]\.\.\//],
   ['bare package import', /from\s+['"][^./]/],
 ];
+
+const RELATIVE_IMPORT = /(?:from|import)\s*\(?\s*['"](\.[^'"]*)['"]/g;
+
+/** Returns the files whose relative imports resolve to a path outside src/core. */
+function filesImportingOutsideCore(files: string[]): string[] {
+  return files.filter((file) =>
+    [...readFileSync(file, 'utf8').matchAll(RELATIVE_IMPORT)].some(([, specifier]) => {
+      const target = relative(CORE_DIR, resolve(dirname(file), specifier ?? ''));
+      return target.startsWith('..') || isAbsolute(target);
+    }),
+  );
+}
 
 function listSources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -30,6 +41,10 @@ describe('core purity', () => {
 
   it('finds core sources to scan', () => {
     expect(sources.length).toBeGreaterThan(0);
+  });
+
+  it('has no import resolving outside src/core', () => {
+    expect(filesImportingOutsideCore(sources)).toEqual([]);
   });
 
   for (const [label, pattern] of FORBIDDEN) {

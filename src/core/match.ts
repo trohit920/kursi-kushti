@@ -3,6 +3,14 @@
  * physics helpers in order, and returns the new state without touching its input.
  */
 
+import {
+  advanceAttack,
+  applyKnockback,
+  canAct,
+  resolveHits,
+  startAttack,
+  tickActionTimers,
+} from './attacks';
 import { MAX_HEALTH, START_X, TICKS_PER_SECOND } from './constants';
 import {
   applyJumpInput,
@@ -83,19 +91,32 @@ function cloneMatch(state: MatchState): MatchState {
   };
 }
 
-/** Advances one tick: movement, facing and body separation. Input state is never mutated. */
+/** Runs one fighter's timers, input handling and movement for the tick. */
+function stepFighter(fighter: FighterState, input: InputFrame): void {
+  tickActionTimers(fighter);
+  advanceAttack(fighter);
+  if (canAct(fighter)) {
+    applyWalkInput(fighter, input);
+    applyJumpInput(fighter, input);
+    startAttack(fighter, input);
+  } else {
+    fighter.velocityX = 0;
+  }
+  integrate(fighter);
+  applyKnockback(fighter);
+  updateMovementAction(fighter);
+  fighter.previousInput = { ...input };
+}
+
+/** Advances one tick: movement, attacks, separation and hits. Input state is never mutated. */
 export function stepMatch(state: MatchState, inputs: [InputFrame, InputFrame]): MatchState {
   const next = cloneMatch(state);
   next.tick += 1;
   next.fighters.forEach((fighter, index) => {
-    const input = inputs[index] ?? NO_INPUT;
-    applyWalkInput(fighter, input);
-    applyJumpInput(fighter, input);
-    integrate(fighter);
-    updateMovementAction(fighter);
-    fighter.previousInput = { ...input };
+    stepFighter(fighter, inputs[index] ?? NO_INPUT);
   });
   separateFighters(next.fighters);
   updateFacing(next.fighters);
+  resolveHits(next);
   return next;
 }
