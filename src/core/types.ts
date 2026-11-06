@@ -162,11 +162,59 @@ export interface FighterPalette {
   hair: number;
   /** Sleeves and shirt front. */
   shirt: number;
-  /** Waistcoat over the torso. */
+  /** Waistcoat, vest or blazer over the torso. */
   vest: number;
   trousers: number;
   shoes: number;
+  /** Cape or shawl cloth, for the fighters that wear one. */
+  drape: number;
 }
+
+/** Outline of the hair on a fighter's head. */
+export type HairStyle =
+  | 'quiff'
+  | 'sidePart'
+  | 'shaved'
+  | 'floppy'
+  | 'receding'
+  | 'combed'
+  | 'spiky'
+  | 'mane';
+
+/** Shape of a moustache, if any. */
+export type MoustacheStyle = 'none' | 'curved' | 'handlebar';
+
+/** Set of the eyebrows. */
+export type BrowStyle = 'angry' | 'raised' | 'bushy' | 'worried';
+
+/** Set of the mouth. */
+export type MouthStyle = 'flat' | 'open' | 'smirk';
+
+/** How the arms are covered: fitted sleeves, bare arms, or sleeves far too big. */
+export type SleeveStyle = 'fitted' | 'none' | 'baggy';
+
+/** Neutral costume pieces and props a fighter always has on. */
+export type WornProp =
+  | 'spectacles'
+  | 'sunglasses'
+  | 'headset'
+  | 'backpack'
+  | 'cape'
+  | 'shawl'
+  | 'blazer'
+  | 'fileStack'
+  | 'laptop'
+  | 'beltMegaphone';
+
+/** Comic props that appear only during a special or a super. */
+export type MoveProp =
+  | 'megaphone'
+  | 'floatingCharts'
+  | 'flyingFiles'
+  | 'giantScissors'
+  | 'clapperboard'
+  | 'noticeBoard'
+  | 'silverSpoon';
 
 /** Plain-data look of a fighter's model; the render layer reads it, the core never renders it. */
 export interface FighterVisual {
@@ -183,8 +231,16 @@ export interface FighterVisual {
   /** Head size relative to the base head, in percent. */
   headScalePct: number;
   palette: FighterPalette;
-  moustache: boolean;
-  spectacles: boolean;
+  hair: HairStyle;
+  moustache: MoustacheStyle;
+  brows: BrowStyle;
+  mouth: MouthStyle;
+  sleeves: SleeveStyle;
+  worn: readonly WornProp[];
+  /** Prop that appears in the special, or null when the body does the work. */
+  specialProp: MoveProp | null;
+  /** Prop that appears in the super, or null when the body does the work. */
+  superProp: MoveProp | null;
 }
 
 /** Static definition of one fighter: tuning, signature moves and model look. */

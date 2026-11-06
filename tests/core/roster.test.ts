@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import { getMove } from '../../src/core/data/moves';
-import type { FighterDef } from '../../src/core/types';
+import type { FighterDef, WornProp } from '../../src/core/types';
 import { ROSTER_IDS } from './helpers';
 
 const ROSTER_SIZE = 8;
+/** Least gap between the lightest and darkest skin tone, summed over the three channels. */
+const SKIN_RANGE_FLOOR = 180;
 
 /** Words that must never appear in a fighter or move name: party names, religions, real people. */
 const BANNED_WORDS = [
@@ -212,5 +214,31 @@ describe('roster', () => {
     const palette = getFighterDef(id).visual.palette;
     const forbidden = Object.entries(palette).filter(([, colour]) => isForbiddenColour(colour));
     expect(forbidden).toEqual([]);
+  });
+
+  it('spreads skin tones across a natural range, with a tone of their own for everyone', () => {
+    const tones = defs.map((def) => def.visual.palette.skin);
+    expect(new Set(tones).size).toBe(ROSTER_SIZE);
+    const brightness = tones.map((tone) => {
+      const [red, green, blue] = channels(tone);
+      return red + green + blue;
+    });
+    expect(Math.max(...brightness) - Math.min(...brightness)).toBeGreaterThan(SKIN_RANGE_FLOOR);
+  });
+
+  it('wears spectacles on one fighter only and sunglasses on another, so eyewear is no shorthand', () => {
+    const wearing = (prop: WornProp): string[] =>
+      defs.filter((def) => def.visual.worn.includes(prop)).map((def) => def.id);
+    expect(wearing('spectacles')).toEqual(['filebabu']);
+    expect(wearing('sunglasses')).toEqual(['retake']);
+  });
+
+  it('gives every fighter a hairstyle of their own', () => {
+    expect(new Set(defs.map((def) => def.visual.hair)).size).toBe(ROSTER_SIZE);
+  });
+
+  it('gives every fighter a different set of worn things or sleeves', () => {
+    const outfits = defs.map((def) => `${def.visual.sleeves}:${def.visual.worn.join()}`);
+    expect(new Set(outfits).size).toBe(ROSTER_SIZE);
   });
 });

@@ -1,0 +1,166 @@
+/**
+ * The cheering rally crowd: three instanced meshes (bodies, heads, raised arms), so hundreds of
+ * faceless people cost three draw calls. A slow wave runs along the rows and big moments make
+ * everyone jump, with the hop itself a pure function. Under reduced motion the crowd holds still.
+ */
+
+import * as THREE from 'three';
+
+/** Excitement of a crowd at rest. */
+export const RESTING_CROWD = 0;
+/** Excitement right after the biggest moment. */
+export const CHEER_MAX = 1;
+
+const ROWS = 3;
+const PER_ROW = 62;
+const SEATS = ROWS * PER_ROW;
+const FRONT_Z = -3.5;
+const ROW_DEPTH = 0.42;
+const START_X = -16;
+const STEP_X = 0.52;
+const BODY_RADIUS = 0.2;
+const BODY_LENGTH = 0.3;
+const BODY_Y = 0.36;
+const HEAD_RADIUS = 0.14;
+const HEAD_Y = 0.76;
+const ARM_RADIUS = 0.05;
+const ARM_LENGTH = 0.42;
+/** Where a raised arm leaves the body, above the seat. */
+const ARM_BASE_Y = 0.56;
+const ARM_SPREAD = 0.22;
+/** Prime steps that scatter the crowd without a random generator. */
+const JITTER_PRIME = 37;
+const JITTER_BUCKETS = 11;
+const JITTER_RANGE = 0.22;
+const HALF = 0.5;
+const SHIRTS: readonly number[] = [0x3d2f5c, 0x2b4f5e, 0x5c2f55, 0x6a5330, 0x332a4a, 0x7a3a4a];
+/** A wide, natural range of skin tones, spread evenly through the seats. */
+const SKIN_TONES: readonly number[] = [0x4f3324, 0x6e4c3a, 0x8a5f43, 0xa3744f, 0xbd8d68, 0xd3a988];
+const FALLBACK_COLOR = 0x35244a;
+/** Leaves instance colours untinted. */
+const INSTANCE_TINT = 0xffffff;
+const LOW_POLY_RADIAL = 7;
+const LOW_POLY_CAP = 2;
+const LOW_POLY_SPHERE = 8;
+const LOW_POLY_SPHERE_ROWS = 6;
+
+const WAVE_PHASE_PER_TICK = 0.09;
+const WAVE_PHASE_PER_SEAT = 0.34;
+const ROW_PHASE = 1.1;
+const REST_HOP = 0.035;
+const CHEER_HOP = 0.28;
+const CHEER_PHASE_PER_TICK = 0.42;
+const CHEER_SEAT_SCATTER = 2.399;
+/** Share of the cheer left after one tick. */
+const CHEER_KEEP_PER_TICK = 0.985;
+const CHEER_FLOOR = 0.004;
+
+/** Height of one seat's occupant above their seat, in scene units; zero under reduced motion. */
+export function crowdHop(seat: number, clock: number, cheer: number, reduced: boolean): number {
+  if (reduced) return 0;
+  const row = Math.trunc(seat / PER_ROW);
+  const wave = Math.sin(clock * WAVE_PHASE_PER_TICK - seat * WAVE_PHASE_PER_SEAT - row * ROW_PHASE);
+  const jump = Math.abs(Math.sin(clock * CHEER_PHASE_PER_TICK + seat * CHEER_SEAT_SCATTER));
+  return Math.max(0, wave) * REST_HOP + jump * cheer * CHEER_HOP;
+}
+
+/** Fades excitement over elapsed ticks, reaching rest for good below a small floor. */
+export function decayCheer(cheer: number, elapsedTicks: number): number {
+  const faded = cheer * CHEER_KEEP_PER_TICK ** elapsedTicks;
+  return faded < CHEER_FLOOR ? RESTING_CROWD : faded;
+}
+
+/** Seat position of one occupant. */
+interface Seat {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Works out where a seat is; the same seat always lands in the same place. */
+function seatAt(index: number): Seat {
+  const row = Math.trunc(index / PER_ROW);
+  const jitter = (((index * JITTER_PRIME) % JITTER_BUCKETS) / JITTER_BUCKETS - HALF) * JITTER_RANGE;
+  return {
+    x: START_X + (index % PER_ROW) * STEP_X + row * STEP_X * HALF + jitter,
+    y: jitter,
+    z: FRONT_Z - row * ROW_DEPTH,
+  };
+}
+
+/** Builds a toon material for instance colours. */
+type CrowdToon = (color: number) => THREE.MeshToonMaterial;
+
+/** A built crowd in a scene. */
+export class Crowd {
+  readonly group = new THREE.Group();
+  private readonly bodies: THREE.InstancedMesh;
+  private readonly heads: THREE.InstancedMesh;
+  private readonly arms: THREE.InstancedMesh;
+  private readonly seats: Seat[] = [];
+  private readonly matrix = new THREE.Matrix4();
+  private clock = 0;
+  private cheer = RESTING_CROWD;
+  private drawnStill = false;
+
+  constructor(toon: CrowdToon) {
+    this.bodies = new THREE.InstancedMesh(
+      new THREE.CapsuleGeometry(BODY_RADIUS, BODY_LENGTH, LOW_POLY_CAP, LOW_POLY_RADIAL),
+      toon(INSTANCE_TINT),
+      SEATS,
+    );
+    this.heads = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(HEAD_RADIUS, LOW_POLY_SPHERE, LOW_POLY_SPHERE_ROWS),
+      toon(INSTANCE_TINT),
+      SEATS,
+    );
+    this.arms = new THREE.InstancedMesh(
+      new THREE.CapsuleGeometry(ARM_RADIUS, ARM_LENGTH, LOW_POLY_CAP, LOW_POLY_RADIAL),
+      toon(INSTANCE_TINT),
+      SEATS,
+    );
+    const color = new THREE.Color();
+    for (let i = 0; i < SEATS; i++) {
+      this.seats.push(seatAt(i));
+      const shirt = color.setHex(SHIRTS[i % SHIRTS.length] ?? FALLBACK_COLOR);
+      this.bodies.setColorAt(i, shirt);
+      this.arms.setColorAt(i, shirt);
+      this.heads.setColorAt(i, color.setHex(SKIN_TONES[i % SKIN_TONES.length] ?? FALLBACK_COLOR));
+    }
+    for (const mesh of [this.bodies, this.heads, this.arms]) mesh.frustumCulled = false;
+    this.group.add(this.bodies, this.heads, this.arms);
+    this.place(false);
+  }
+
+  /** Makes the crowd jump; amount is 0 to 1, and a smaller moment never calms a bigger one. */
+  roar(amount: number): void {
+    this.cheer = Math.min(CHEER_MAX, Math.max(this.cheer, amount));
+  }
+
+  /** Advances the wave and the fading cheer by the ticks since the last frame. */
+  update(elapsedTicks: number, reduced: boolean): void {
+    if (reduced && this.drawnStill) return;
+    this.clock += elapsedTicks;
+    this.cheer = decayCheer(this.cheer, elapsedTicks);
+    this.place(reduced);
+    this.drawnStill = reduced;
+  }
+
+  /** Moves every occupant to this moment's height; arms grow out of the bodies with the cheer. */
+  private place(reduced: boolean): void {
+    const armScale = reduced ? 0 : this.cheer;
+    const armReach = (ARM_LENGTH * HALF + ARM_RADIUS) * armScale;
+    for (let i = 0; i < SEATS; i++) {
+      const seat = this.seats[i];
+      if (seat === undefined) continue;
+      const y = seat.y + crowdHop(i, this.clock, this.cheer, reduced);
+      this.bodies.setMatrixAt(i, this.matrix.makeTranslation(seat.x, y + BODY_Y, seat.z));
+      this.heads.setMatrixAt(i, this.matrix.makeTranslation(seat.x, y + HEAD_Y, seat.z));
+      const side = i % 2 === 0 ? 1 : -1;
+      this.matrix.makeScale(armScale, armScale, armScale);
+      this.matrix.setPosition(seat.x + side * ARM_SPREAD, y + ARM_BASE_Y + armReach, seat.z);
+      this.arms.setMatrixAt(i, this.matrix);
+    }
+    for (const mesh of [this.bodies, this.heads, this.arms]) mesh.instanceMatrix.needsUpdate = true;
+  }
+}

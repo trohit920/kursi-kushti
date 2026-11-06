@@ -35,7 +35,7 @@ const PLAYER_TWO = 'Player 2';
 /** Stage slots of the select and pre-match screens, as shares of the half-width from the centre. */
 const DUEL_ANCHORS = [-0.25, 0.25] as const;
 /** Stage slots on the results screen: winner, then the loser, clear of the text on the left. */
-const RESULTS_ANCHORS = [0.12, 0.6] as const;
+const RESULTS_ANCHORS = [0.16, 0.62] as const;
 
 /** Page parts the flow needs. */
 export interface FlowElements {
@@ -273,7 +273,7 @@ export class AppFlow {
       return;
     }
     const loser = state.winner === 0 ? 1 : 0;
-    this.stage?.show(0, setup.fighterIds[state.winner]);
-    this.stage?.show(1, setup.fighterIds[loser], true);
+    this.stage?.show(0, setup.fighterIds[state.winner], 'winner');
+    this.stage?.show(1, setup.fighterIds[loser], 'knockedOut');
   }
 }

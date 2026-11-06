@@ -1,0 +1,285 @@
+import { describe, expect, it } from 'vitest';
+import { JUMP_VELOCITY } from '../../src/core/constants';
+import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
+import { getMove } from '../../src/core/data/moves';
+import { createFighter } from '../../src/core/rounds';
+import type { FighterAction, FighterState } from '../../src/core/types';
+import {
+  type AnimationContext,
+  type AnimationFrame,
+  animationFor,
+  blendFrames,
+  MAX_JOINT_STEP_PER_TICK,
+  type PoseKey,
+  sampleKeys,
+  stanceOf,
+} from '../../src/render/animations';
+import type { JointAngles } from '../../src/render/poses';
+
+const TICKS = 120;
+const ROSTER = Object.keys(FIGHTERS);
+const MOVEMENT_ACTIONS: readonly FighterAction[] = [
+  'idle',
+  'walk',
+  'jump',
+  'hitstun',
+  'blockstun',
+  'block',
+  'guardBroken',
+  'ko',
+];
+const STUN_TICKS = 60;
+
+/** Builds a fighter of the roster in an action, at a point `tick` ticks into that action. */
+function inAction(id: string, action: FighterAction, tick: number): FighterState {
+  const base = createFighter(id, 800, 1);
+  if (action === 'walk') return { ...base, action, velocityX: base.facing };
+  if (action === 'jump') {
+    return { ...base, action, grounded: false, velocityY: JUMP_VELOCITY - tick };
+  }
+  return { ...base, action, actionTicks: Math.max(0, STUN_TICKS - tick) };
+}
+
+/** Builds a fighter a number of frames into a move. */
+function attacking(id: string, moveId: string, frame: number): FighterState {
+  const attack = { moveId, frame, hasHit: false, connected: false };
+  return { ...createFighter(id, 800, 1), action: 'attack', attack };
+}
+
+/** Every move one fighter can start. */
+function movesOf(id: string): string[] {
+  const def = getFighterDef(id);
+  return [
+    'punch',
+    'kick',
+    ...def.combos.map((combo) => combo.finisherMoveId),
+    def.specialMoveId,
+    def.superMoveId,
+  ];
+}
+
+/** Frames in the life of a move. */
+function moveLength(moveId: string): number {
+  const move = getMove(moveId);
+  return move.startup + move.active + move.recovery;
+}
+
+/** Largest change of any joint between two poses, in radians. */
+function largestStep(from: JointAngles, to: JointAngles): number {
+  const joints = Object.keys(from) as Array<keyof JointAngles>;
+  return Math.max(...joints.map((joint) => Math.abs(from[joint] - to[joint])));
+}
+
+/** True when every number of a frame is finite. */
+function isFiniteFrame(frame: AnimationFrame): boolean {
+  const values = [
+    ...Object.values(frame.pose),
+    frame.squash,
+    frame.capeFlow,
+    frame.stackLean,
+    frame.cue?.reveal ?? 0,
+    frame.cue?.progress ?? 0,
+  ];
+  return values.every(Number.isFinite);
+}
+
+describe('animationFor', () => {
+  describe.each(ROSTER)('%s', (id) => {
+    it.each(MOVEMENT_ACTIONS)('is finite across 120 ticks of %s', (action) => {
+      for (let tick = 0; tick < TICKS; tick++) {
+        const context: AnimationContext = { impactAge: tick, koAge: tick, winAge: null };
+        expect(isFiniteFrame(animationFor(inAction(id, action, tick), tick, context))).toBe(true);
+      }
+    });
+
+    it('is finite for every frame of every move across 120 ticks', () => {
+      for (const moveId of movesOf(id)) {
+        for (let tick = 0; tick < TICKS; tick++) {
+          const frame = tick % moveLength(moveId);
+          expect(isFiniteFrame(animationFor(attacking(id, moveId, frame), tick))).toBe(true);
+        }
+      }
+    });
+
+    it.each(MOVEMENT_ACTIONS.filter((action) => action !== 'hitstun'))(
+      'moves continuously through %s',
+      (action) => {
+        let last: AnimationFrame | null = null;
+        for (let tick = 0; tick < TICKS; tick++) {
+          const context: AnimationContext = { impactAge: null, koAge: tick, winAge: null };
+          const current = animationFor(inAction(id, action, tick), tick, context);
+          if (last !== null) {
+            expect(largestStep(last.pose, current.pose)).toBeLessThan(MAX_JOINT_STEP_PER_TICK);
+          }
+          last = current;
+        }
+      },
+    );
+
+    it.each(movesOf(id))('interpolates %s without a jump', (moveId) => {
+      let last = stanceOf(id);
+      for (let frame = 0; frame < moveLength(moveId); frame++) {
+        const current = animationFor(attacking(id, moveId, frame), frame).pose;
+        expect(largestStep(last, current)).toBeLessThan(MAX_JOINT_STEP_PER_TICK);
+        last = current;
+      }
+      expect(largestStep(last, stanceOf(id))).toBeLessThan(MAX_JOINT_STEP_PER_TICK);
+    });
+
+    it('rises continuously into its win pose', () => {
+      let last = stanceOf(id);
+      for (let tick = 0; tick < TICKS; tick++) {
+        const context: AnimationContext = { impactAge: null, koAge: null, winAge: tick };
+        const current = animationFor(inAction(id, 'idle', tick), tick, context).pose;
+        expect(largestStep(last, current)).toBeLessThan(MAX_JOINT_STEP_PER_TICK);
+        last = current;
+      }
+    });
+
+    it('is deterministic', () => {
+      for (let tick = 0; tick < TICKS; tick++) {
+        const fighter = attacking(id, getFighterDef(id).superMoveId, tick % 90);
+        const context: AnimationContext = { impactAge: tick, koAge: null, winAge: null };
+        expect(animationFor(fighter, tick, context)).toEqual(animationFor(fighter, tick, context));
+      }
+    });
+  });
+
+  it('gives every fighter its own stance', () => {
+    const stances = ROSTER.map((id) => JSON.stringify(stanceOf(id)));
+    expect(new Set(stances).size).toBe(ROSTER.length);
+  });
+
+  it.each(['specialMoveId', 'superMoveId'] as const)('gives every %s its own windup', (key) => {
+    const windups = ROSTER.map((id) => {
+      const moveId = getFighterDef(id)[key];
+      const frame = getMove(moveId).startup - 1;
+      return JSON.stringify(animationFor(attacking(id, moveId, frame), 0).pose);
+    });
+    expect(new Set(windups).size).toBe(ROSTER.length);
+  });
+
+  it('anticipates a punch by pulling back before it swings forward', () => {
+    const windup = animationFor(attacking('chhote', 'punch', 3), 0).pose;
+    const strike = animationFor(attacking('chhote', 'punch', getMove('punch').startup), 0).pose;
+    expect(windup.rightShoulder).toBeLessThan(stanceOf('chhote').rightShoulder);
+    expect(strike.rightShoulder).toBeGreaterThan(1);
+  });
+
+  it('follows through past the strike before it settles', () => {
+    const move = getMove('kick');
+    const strike = animationFor(attacking('canteen', 'kick', move.startup), 0).pose;
+    const frames = Array.from({ length: move.recovery }, (_, offset) => {
+      const frame = move.startup + move.active + offset;
+      return animationFor(attacking('canteen', 'kick', frame), 0).pose.rightHip;
+    });
+    expect(Math.max(...frames)).toBeGreaterThan(strike.rightHip);
+  });
+
+  it('squashes on the tick of an impact, stretches after it, then settles', () => {
+    const fighter = inAction('bhashan', 'hitstun', 0);
+    const at = (impactAge: number): number =>
+      animationFor(fighter, 0, { impactAge, koAge: null, winAge: null }).squash;
+    expect(at(0)).toBeLessThan(0.9);
+    const rebound = Math.max(...Array.from({ length: 20 }, (_, age) => at(age)));
+    expect(rebound).toBeGreaterThan(1.02);
+    expect(at(90)).toBeCloseTo(1, 3);
+  });
+
+  it('does not squash without an impact', () => {
+    expect(animationFor(inAction('bhashan', 'idle', 0), 0).squash).toBe(1);
+  });
+
+  it('flops a KO over and leaves the body flat and still', () => {
+    const fighter = inAction('filebabu', 'ko', 0);
+    const at = (koAge: number): JointAngles =>
+      animationFor(fighter, koAge, { impactAge: null, koAge, winAge: null }).pose;
+    expect(at(0).bodyPitch).toBeGreaterThan(-0.5);
+    expect(at(600).bodyPitch).toBeLessThan(-1.4);
+    expect(at(600)).toEqual(at(900));
+  });
+
+  it('shows a settled KO when no age is given, as on the results screen', () => {
+    const settled = animationFor(inAction('retake', 'ko', 0), 0).pose;
+    expect(settled.bodyPitch).toBeLessThan(-1.4);
+  });
+
+  it('gives every fighter a different win pose', () => {
+    const poses = ROSTER.map((id) =>
+      JSON.stringify(
+        animationFor(inAction(id, 'idle', 0), 0, { impactAge: null, koAge: null, winAge: 60 }).pose,
+      ),
+    );
+    expect(new Set(poses).size).toBe(ROSTER.length);
+  });
+
+  it.each([
+    ['bhashan', 'bhashan_special', 'megaphone'],
+    ['bhashan', 'bhashan_super', 'megaphone'],
+    ['dashboard', 'dashboard_special', 'floatingCharts'],
+    ['filebabu', 'filebabu_super', 'flyingFiles'],
+    ['ilaka', 'ilaka_super', 'giantScissors'],
+    ['retake', 'retake_super', 'clapperboard'],
+  ])('brings out the prop of %s in %s', (id, moveId, prop) => {
+    const frame = getMove(moveId).startup;
+    const { cue } = animationFor(attacking(id, moveId, frame), 0);
+    expect(cue?.prop).toBe(prop);
+    expect(cue?.reveal).toBe(1);
+  });
+
+  it('has no prop in a plain punch', () => {
+    expect(animationFor(attacking('bhashan', 'punch', 5), 0).cue).toBeNull();
+  });
+
+  it('puts the prop away by the end of the move', () => {
+    const moveId = 'bhashan_special';
+    const { cue } = animationFor(attacking('bhashan', moveId, moveLength(moveId) - 1), 0);
+    expect(cue?.reveal ?? 0).toBeLessThan(0.2);
+  });
+
+  it('walks a slow fighter through fewer steps than a quick one', () => {
+    const swing = (id: string): number => {
+      const walker = inAction(id, 'walk', 0);
+      return Math.abs(animationFor(walker, 5).pose.leftHip);
+    };
+    expect(swing('dumdaar')).toBeLessThan(swing('canteen'));
+  });
+});
+
+describe('sampleKeys', () => {
+  const low = { ...stanceOf('bhashan'), spineBend: 0 };
+  const high = { ...low, spineBend: 1 };
+  const keys: PoseKey[] = [
+    { at: 0, pose: low, squash: 1, ease: 'linear' },
+    { at: 10, pose: high, squash: 0.5, ease: 'linear' },
+  ];
+
+  it.each([
+    [-5, 0],
+    [0, 0],
+    [5, 0.5],
+    [10, 1],
+    [50, 1],
+  ])('at time %d puts the joint at %d', (time, expected) => {
+    expect(sampleKeys(keys, time).pose.spineBend).toBeCloseTo(expected);
+  });
+
+  it('interpolates squash along with the joints', () => {
+    expect(sampleKeys(keys, 5).squash).toBeCloseTo(0.75);
+  });
+
+  it('eases out quickly at the start of a segment', () => {
+    const eased: PoseKey[] = [keys[0] as PoseKey, { ...(keys[1] as PoseKey), ease: 'out' }];
+    expect(sampleKeys(eased, 5).pose.spineBend).toBeGreaterThan(0.5);
+  });
+});
+
+describe('blendFrames', () => {
+  it('returns the endpoints at 0 and 1', () => {
+    const from = animationFor(inAction('ilaka', 'idle', 0), 0);
+    const to = animationFor(attacking('ilaka', 'ilaka_super', 40), 0);
+    expect(blendFrames(from, to, 0).pose).toEqual(from.pose);
+    expect(blendFrames(from, to, 1).pose).toEqual(to.pose);
+    expect(blendFrames(from, to, 1).cue).toEqual(to.cue);
+  });
+});

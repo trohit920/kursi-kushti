@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { getFighterDef } from '../core/data/fighters';
 import { createFighter } from '../core/rounds';
 import type { FighterState } from '../core/types';
-import { poseFor } from './poses';
+import { type AnimationContext, animationFor, RESTING_CONTEXT } from './animations';
 import { createRig, type FighterRig } from './rig';
 import { createToonGradient, disposeTree } from './toon';
 import { createWebGlRenderer, MAX_PIXEL_RATIO, releaseWebGlRenderer } from './webgl';
@@ -16,8 +16,8 @@ import { createWebGlRenderer, MAX_PIXEL_RATIO, releaseWebGlRenderer } from './we
 const CAMERA_FOV_DEGREES = 24;
 const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 60;
-/** Scene units from the bottom to the top of the canvas. */
-const VISIBLE_HEIGHT = 4;
+/** Scene units from the bottom to the top of the canvas; room for the tallest prop on a podium. */
+const VISIBLE_HEIGHT = 4.4;
 /** Share of the canvas height below the floor line, left clear for the roster strip. */
 const GROUND_SCREEN_FRACTION = 0.3;
 const CAMERA_TILT_HEIGHT = 0.5;
@@ -27,6 +27,10 @@ const HALF_TURN_DEGREES = 180;
 const FIGHTER_YAW = 0.5;
 /** Yaw of a knocked-out fighter, so the body lies along the screen and reads as flat on the floor. */
 const KNOCKED_OUT_YAW = 1.3;
+/** Shift of a knocked-out fighter away from the head, which centres the body on the podium. */
+const KNOCKED_OUT_CENTERING = 0.62;
+/** Ticks a pose has been running when motion is reduced: fully risen, or fully down, and still. */
+const SETTLED_AGE_TICKS = 120;
 const TICKS_PER_MS = 0.06;
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -51,10 +55,23 @@ const SIDES = [0, 1] as const;
 /** Where a slot stands, as a share of the half-width from the centre: -1 left edge, 1 right edge. */
 export type StageAnchors = readonly [number, number];
 
+/** How a fighter stands on a podium. */
+export type StageMood = 'ready' | 'winner' | 'knockedOut';
+
 /** What a slot shows. */
 interface StageFighter {
   rig: FighterRig;
   state: FighterState;
+  mood: StageMood;
+  /** Stage time at which the slot was filled, in ticks; null until the first frame draws it. */
+  shownAtTick: number | null;
+}
+
+/** Animation context of a mood some ticks after the fighter appeared. */
+function contextOf(mood: StageMood, age: number): AnimationContext {
+  if (mood === 'winner') return { ...RESTING_CONTEXT, winAge: age };
+  if (mood === 'knockedOut') return { ...RESTING_CONTEXT, koAge: age };
+  return RESTING_CONTEXT;
 }
 
 /** Builds a podium with an inverted-hull outline, standing with its top at floor level. */
@@ -133,8 +150,8 @@ export class PortraitStage {
     this.scheduleFrame();
   }
 
-  /** Puts a fighter on a slot's podium, or clears it with null; knockedOut lays the fighter flat. */
-  show(side: 0 | 1, fighterId: string | null, knockedOut = false): void {
+  /** Puts a fighter on a slot's podium in a mood, or clears the slot with null. */
+  show(side: 0 | 1, fighterId: string | null, mood: StageMood = 'ready'): void {
     const current = this.fighters[side];
     if (current !== null) {
       this.scene.remove(current.rig.root);
@@ -144,9 +161,9 @@ export class PortraitStage {
     if (fighterId !== null) {
       const rig = createRig(getFighterDef(fighterId).visual);
       const state = createFighter(fighterId, WORLD_X, side === 0 ? 1 : -1);
-      if (knockedOut) state.action = 'ko';
+      if (mood === 'knockedOut') state.action = 'ko';
       this.scene.add(rig.root);
-      this.fighters[side] = { rig, state };
+      this.fighters[side] = { rig, state, mood, shownAtTick: null };
     }
     this.placeSlots();
     this.scheduleFrame();
@@ -176,7 +193,10 @@ export class PortraitStage {
     const tick = reduced ? 0 : Math.trunc(nowMs * TICKS_PER_MS);
     for (const side of SIDES) {
       const fighter = this.fighters[side];
-      if (fighter !== null) fighter.rig.applyPose(poseFor(fighter.state, tick));
+      if (fighter === null) continue;
+      fighter.shownAtTick ??= tick;
+      const age = reduced ? SETTLED_AGE_TICKS : tick - fighter.shownAtTick;
+      fighter.rig.applyFrame(animationFor(fighter.state, tick, contextOf(fighter.mood, age)), tick);
     }
     this.renderer.render(this.scene, this.camera);
     if (!reduced) this.scheduleFrame();
@@ -190,8 +210,9 @@ export class PortraitStage {
       this.podiums[side].position.x = x;
       const fighter = this.fighters[side];
       if (fighter === null) continue;
-      fighter.rig.root.position.x = x;
-      const yaw = fighter.state.action === 'ko' ? KNOCKED_OUT_YAW : FIGHTER_YAW;
+      const isOut = fighter.state.action === 'ko';
+      fighter.rig.root.position.x = isOut ? x - KNOCKED_OUT_CENTERING : x;
+      const yaw = isOut ? KNOCKED_OUT_YAW : FIGHTER_YAW;
       fighter.rig.root.rotation.y = fighter.state.facing * yaw;
     }
   }

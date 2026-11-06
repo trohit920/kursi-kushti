@@ -6,9 +6,9 @@
 
 import * as THREE from 'three';
 import {
+  addBarrier,
   addBulbs,
   addBunting,
-  addCrowd,
   addHills,
   addLoudspeakers,
   addTents,
@@ -22,6 +22,9 @@ import {
   TEAL,
   type ToonMaker,
 } from './arenaProps';
+import { Crowd } from './crowd';
+import { mergeStaticMeshes } from './mergeStatic';
+import { addStageDressing } from './stageDressing';
 import { createToonGradient, disposeTree } from './toon';
 
 const SKY_STOPS: ReadonlyArray<[number, string]> = [
@@ -86,6 +89,7 @@ const HALF = 0.5;
 export interface Arena {
   group: THREE.Group;
   background: THREE.Texture;
+  crowd: Crowd;
   dispose(): void;
 }
 
@@ -242,8 +246,15 @@ function addLights(group: THREE.Group): void {
 /** Builds the arena. */
 export function createArena(): Arena {
   const gradient = createToonGradient();
-  const toon: ToonMaker = (color, map) =>
-    new THREE.MeshToonMaterial({ color, map: map ?? null, gradientMap: gradient });
+  const materials = new Map<string, THREE.MeshToonMaterial>();
+  const toon: ToonMaker = (color, map) => {
+    const key = `${color}:${map?.uuid ?? ''}`;
+    const known = materials.get(key);
+    if (known !== undefined) return known;
+    const made = new THREE.MeshToonMaterial({ color, map: map ?? null, gradientMap: gradient });
+    materials.set(key, made);
+    return made;
+  };
   const group = new THREE.Group();
   addGround(group, toon);
   addStage(group, toon);
@@ -253,13 +264,18 @@ export function createArena(): Arena {
   addTents(group, toon);
   addBunting(group, toon);
   addBulbs(group);
-  addCrowd(group, toon);
+  addBarrier(group, toon);
   addHills(group, toon);
+  addStageDressing(group, toon);
+  mergeStaticMeshes(group);
+  const crowd = new Crowd(toon);
+  group.add(crowd.group);
   addLights(group);
   const background = createSky();
   return {
     group,
     background,
+    crowd,
     dispose(): void {
       disposeTree(group);
       gradient.dispose();

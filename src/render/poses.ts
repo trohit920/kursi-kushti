@@ -28,9 +28,12 @@ export interface JointAngles {
   rightHip: number;
   leftKnee: number;
   rightKnee: number;
+  /** Both legs swung outward from the hips, for a wide stance. */
+  legSpread: number;
 }
 
-const GUARD: JointAngles = {
+/** Fighting stance shared by all fighters; each one's own stance is built on it. */
+export const GUARD: JointAngles = {
   bodyPitch: 0.06,
   bodyTurn: 0,
   spineBend: 0.08,
@@ -47,6 +50,7 @@ const GUARD: JointAngles = {
   rightHip: -0.12,
   leftKnee: 0.46,
   rightKnee: 0.24,
+  legSpread: 0,
 };
 
 const PUNCH_WINDUP: JointAngles = {
@@ -392,7 +396,7 @@ function strikePose(
 }
 
 /** Key poses of an attack: where it winds up and where it strikes. */
-function keyPosesFor(move: MoveDef): { windup: JointAngles; strike: JointAngles } {
+export function keyPosesFor(move: MoveDef): { windup: JointAngles; strike: JointAngles } {
   if (move.kind === 'special') return { windup: SPECIAL_WINDUP, strike: SPECIAL_STRIKE };
   if (move.kind === 'super') return { windup: SUPER_WINDUP, strike: SUPER_STRIKE };
   return move.id === 'kick'
@@ -462,7 +466,8 @@ export function pelvisHeight(
 ): number {
   const footDrop = (hip: number, knee: number): number => {
     const thighAngle = hip - pose.bodyPitch;
-    return thighLength * Math.cos(thighAngle) + shinLength * Math.cos(thighAngle - knee);
+    const reach = thighLength * Math.cos(thighAngle) + shinLength * Math.cos(thighAngle - knee);
+    return reach * Math.cos(pose.legSpread);
   };
   return Math.max(
     footDrop(pose.leftHip, pose.leftKnee),

@@ -44,3 +44,14 @@
 - Dev only (`import.meta.env.DEV`): `window.__neta` now has `getState()` (null between matches), `renderer()`, `stageRenderer()`, `eventLog()`, `shake()`, `setState()`. `renderer` and `eventLog` became functions because they change per match.
 - Known limits: no way to leave a match early until the pause menu (Task 19). No touch controls in hotseat (ruling R22). The results screen's 600 ms button delay reuses `rematchGuard`.
 - Next: Task 16 onward.
+
+## Task 16 checkpoint (caricature art and animation; phase 4)
+- Shipped: per-fighter silhouettes and props, keyed animation, KO flop, win poses, instanced crowd, stage dressing. Contact sheet in `docs/screenshots/phase4-roster.png`, mid-match in `phase4-match.png`.
+- Look data: `FighterVisual` (`src/core/types.ts`) gained `hair`, `moustache`, `brows`, `mouth`, `sleeves`, `worn` and `specialProp`/`superProp`, all plain data. `moustache` is now a style, `spectacles` moved into `worn`. Models are generated in `rig.ts`, `rigHead.ts`, `rigHair.ts`, `costumes.ts`, `moveProps.ts` and `cloth.ts`.
+- Merging: `PartBuilder` (`rigParts.ts`) merges one rigid body part into a toon mesh, a hull and an unlit mesh with vertex colours, so a fighter is about 25 draw calls and has four materials. `mergeStatic.ts` bakes the arena to one mesh per material. Sparks are one `InstancedMesh`; they shrink rather than fade because instances share one opacity. Budget checked per rig in `tests/render/rig.test.ts` and live through `renderer.info`.
+- Animation: `animationFor(fighter, tick, context)` in `animations.ts` returns an `AnimationFrame` (pose, squash, cape flow, stack lean, prop cue). `poseFor` stays the base for movement and stuns. `context` holds what state cannot say: ticks since a hit, a KO and a win, tracked by `MatchView` from events. Signature pose data is in `rosterPosesA.ts`/`rosterPosesB.ts`. `poseFor`'s attack branch is now only reached by its own tests.
+- Rulings taken: Dr. Dashboard wears a headset instead of glasses, so eyewear belongs to File Babu (square frames) and Retake Raja (sunglasses). Ilaka's super uses the giant ribbon scissors to fit Grand Inauguration; Retake's super uses the clapperboard. Chhote gets a silver spoon and Canteen a blank notice board, matching their move names.
+- Skin tones were reassigned so they do not track status, heroism or archetype; the crowd has a wide range too.
+- Reduced motion: no shake, no body flash, no squash on impact, rings capped, crowd holds still.
+- Results screen: the KO'd fighter is centred on the podium (`KNOCKED_OUT_CENTERING`), `RESULTS_ANCHORS` moved, and a fallen stack stays upright on the body rather than reaching off screen.
+- Dev server note: QA draws the contact sheet by importing the real render modules from the running dev server; no sheet code is in the repo.

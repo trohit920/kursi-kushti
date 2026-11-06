@@ -1,7 +1,8 @@
 /**
  * Combat effects: spark bursts, expanding rings and camera shake, driven by game events. Sparks
- * and rings come from fixed pools created once, so a long match allocates and leaks nothing.
- * Events are consumed per simulation step; update() then advances the effects once per frame.
+ * share one instanced mesh, so a full burst is one draw call, and rings come from a fixed pool, so a
+ * long match allocates and leaks nothing. Events are consumed per simulation step; update() then
+ * advances the effects once per frame. Under reduced motion rings stay small and nothing shakes.
  */
 
 import * as THREE from 'three';
@@ -29,11 +30,13 @@ const SHAKE_FREQUENCY_X = 2.3;
 const SHAKE_FREQUENCY_Y = 3.1;
 const FIGHTER_CHEST_Y = 110;
 const FADE_START = 0.5;
+/** Largest ring radius under reduced motion, in scene units. */
+const REDUCED_RING_SIZE = 0.9;
 
-/** One pooled spark. */
+/** One pooled spark; it shrinks away, as instances share one opacity. */
 interface Spark {
-  mesh: THREE.Mesh;
-  material: THREE.MeshBasicMaterial;
+  position: THREE.Vector3;
+  angle: number;
   velocityX: number;
   velocityY: number;
   ticksLeft: number;
@@ -67,6 +70,9 @@ export interface ShakeOffset {
 export class Fx {
   private readonly group = new THREE.Group();
   private readonly sparks: Spark[] = [];
+  private readonly sparkMesh: THREE.InstancedMesh;
+  private readonly sparkTransform = new THREE.Object3D();
+  private readonly tint = new THREE.Color();
   private readonly rings: Ring[] = [];
   private readonly sparkGeometry = new THREE.PlaneGeometry(SPARK_LENGTH, SPARK_THICKNESS);
   private readonly ringGeometry = new THREE.RingGeometry(RING_INNER, 1, RING_SEGMENTS);
@@ -78,7 +84,24 @@ export class Fx {
 
   constructor(scene: THREE.Scene, hooks: FxHooks) {
     this.hooks = hooks;
-    for (let i = 0; i < PARTICLE_POOL; i++) this.sparks.push(this.createSpark());
+    this.sparkMesh = new THREE.InstancedMesh(
+      this.sparkGeometry,
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+      PARTICLE_POOL,
+    );
+    this.sparkMesh.frustumCulled = false;
+    this.sparkMesh.visible = false;
+    this.group.add(this.sparkMesh);
+    for (let i = 0; i < PARTICLE_POOL; i++) {
+      this.sparks.push({
+        position: new THREE.Vector3(),
+        angle: 0,
+        velocityX: 0,
+        velocityY: 0,
+        ticksLeft: 0,
+      });
+      this.sparkMesh.setColorAt(i, this.tint.set(0xffffff));
+    }
     for (let i = 0; i < RING_POOL; i++) this.rings.push(this.createRing());
     scene.add(this.group);
   }
@@ -95,7 +118,11 @@ export class Fx {
   update(elapsedTicks: number): void {
     this.clockTicks += elapsedTicks;
     this.shakeTicksLeft = Math.max(0, this.shakeTicksLeft - elapsedTicks);
-    for (const spark of this.sparks) this.advanceSpark(spark, elapsedTicks);
+    this.sparks.forEach((spark, index) => {
+      this.advanceSpark(spark, index, elapsedTicks);
+    });
+    this.sparkMesh.instanceMatrix.needsUpdate = true;
+    this.sparkMesh.visible = this.sparks.some((spark) => spark.ticksLeft > 0);
     for (const ring of this.rings) this.advanceRing(ring, elapsedTicks);
   }
 
@@ -112,14 +139,15 @@ export class Fx {
   /** Number of sparks and rings currently visible, for diagnostics. */
   liveCount(): number {
     return (
-      this.sparks.filter((spark) => spark.mesh.visible).length +
+      this.sparks.filter((spark) => spark.ticksLeft > 0).length +
       this.rings.filter((ring) => ring.mesh.visible).length
     );
   }
 
   /** Releases every pooled geometry and material. */
   dispose(): void {
-    for (const spark of this.sparks) spark.material.dispose();
+    (this.sparkMesh.material as THREE.Material).dispose();
+    this.sparkMesh.dispose();
     for (const ring of this.rings) ring.material.dispose();
     this.sparkGeometry.dispose();
     this.ringGeometry.dispose();
@@ -130,7 +158,12 @@ export class Fx {
   private run(plan: FxPlan): void {
     const point = this.pointOf(plan.anchor);
     for (let i = 0; i < plan.particles; i++) this.spawnSpark(point, plan.color);
-    if (plan.ring !== null) this.spawnRing(point, plan.ring.color, plan.ring.size);
+    if (plan.ring !== null) {
+      const size = this.hooks.reduceMotion()
+        ? Math.min(plan.ring.size, REDUCED_RING_SIZE)
+        : plan.ring.size;
+      this.spawnRing(point, plan.ring.color, size);
+    }
     if (plan.shake > this.shakeStrength * (this.shakeTicksLeft / SHAKE_TICKS)) {
       this.shakeStrength = plan.shake;
       this.shakeTicksLeft = SHAKE_TICKS;
@@ -149,15 +182,6 @@ export class Fx {
     return new THREE.Vector3(worldToSceneX(anchor.world.x), worldToSceneY(anchor.world.y), FX_Z);
   }
 
-  /** Builds one hidden spark. */
-  private createSpark(): Spark {
-    const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
-    const mesh = new THREE.Mesh(this.sparkGeometry, material);
-    mesh.visible = false;
-    this.group.add(mesh);
-    return { mesh, material, velocityX: 0, velocityY: 0, ticksLeft: 0 };
-  }
-
   /** Builds one hidden ring. */
   private createRing(): Ring {
     const material = new THREE.MeshBasicMaterial({
@@ -173,7 +197,8 @@ export class Fx {
 
   /** Starts a spark from a free pool slot, fanning out by a fixed angle sequence (no randomness). */
   private spawnSpark(point: THREE.Vector3, color: number): void {
-    const spark = this.sparks.find((candidate) => candidate.ticksLeft <= 0);
+    const index = this.sparks.findIndex((candidate) => candidate.ticksLeft <= 0);
+    const spark = this.sparks[index];
     if (spark === undefined) return;
     this.spawnCount += 1;
     const angle = this.spawnCount * GOLDEN_ANGLE;
@@ -182,10 +207,10 @@ export class Fx {
     spark.velocityX = Math.cos(angle) * speed;
     spark.velocityY = Math.sin(angle) * speed;
     spark.ticksLeft = SPARK_LIFE_TICKS;
-    spark.material.color.setHex(color);
-    spark.mesh.position.copy(point);
-    spark.mesh.rotation.z = angle;
-    spark.mesh.visible = true;
+    spark.angle = angle;
+    spark.position.copy(point);
+    this.sparkMesh.setColorAt(index, this.tint.setHex(color));
+    if (this.sparkMesh.instanceColor !== null) this.sparkMesh.instanceColor.needsUpdate = true;
   }
 
   /** Starts a ring from a free pool slot. */
@@ -200,20 +225,21 @@ export class Fx {
     ring.mesh.visible = true;
   }
 
-  /** Moves, fades and retires one spark. */
-  private advanceSpark(spark: Spark, elapsedTicks: number): void {
-    if (spark.ticksLeft <= 0) return;
-    spark.ticksLeft -= elapsedTicks;
-    if (spark.ticksLeft <= 0) {
-      spark.ticksLeft = 0;
-      spark.mesh.visible = false;
-      return;
+  /** Moves, shrinks and retires one spark. */
+  private advanceSpark(spark: Spark, index: number, elapsedTicks: number): void {
+    const transform = this.sparkTransform;
+    if (spark.ticksLeft > 0) {
+      spark.ticksLeft = Math.max(0, spark.ticksLeft - elapsedTicks);
+      spark.velocityY -= SPARK_GRAVITY * elapsedTicks;
+      spark.position.x += spark.velocityX * elapsedTicks;
+      spark.position.y += spark.velocityY * elapsedTicks;
     }
-    spark.velocityY -= SPARK_GRAVITY * elapsedTicks;
-    spark.mesh.position.x += spark.velocityX * elapsedTicks;
-    spark.mesh.position.y += spark.velocityY * elapsedTicks;
+    transform.position.copy(spark.position);
+    transform.rotation.z = spark.angle;
     const life = spark.ticksLeft / SPARK_LIFE_TICKS;
-    spark.material.opacity = Math.min(1, life / FADE_START);
+    transform.scale.setScalar(Math.min(1, life / FADE_START));
+    transform.updateMatrix();
+    this.sparkMesh.setMatrixAt(index, transform.matrix);
   }
 
   /** Grows, fades and retires one ring. */

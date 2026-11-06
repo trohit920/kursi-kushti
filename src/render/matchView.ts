@@ -6,10 +6,16 @@
 
 import * as THREE from 'three';
 import { SHIELD_HP } from '../core/constants';
-import type { FighterVisual, GameEvent, MatchState } from '../core/types';
+import type { FighterState, FighterVisual, GameEvent, MatchPhase, MatchState } from '../core/types';
+import {
+  type AnimationContext,
+  type AnimationFrame,
+  animationFor,
+  blendFrames,
+} from './animations';
 import { type Arena, createArena } from './arena';
 import { Fx, type ShakeOffset } from './fx';
-import { blendPose, fighterAtRest, type JointAngles, poseFor } from './poses';
+import { fighterAtRest } from './poses';
 import { createRig, type FighterRig } from './rig';
 import { TelegraphView } from './telegraphView';
 import { disposeTree } from './toon';
@@ -31,10 +37,8 @@ const CAMERA_FAR = 120;
 const CAMERA_TILT_HEIGHT = 0.9;
 /** Share of the gap the camera closes per tick. */
 const CAMERA_RATE = 0.09;
-/** Share of the gap a pose closes per tick. */
-const POSE_RATE = 0.55;
-/** Slower pose change for the fall to the floor on a KO. */
-const KO_POSE_RATE = 0.14;
+/** Share of the gap a pose closes per tick; keyed tracks already ease, so this only softens joins. */
+const POSE_RATE = 0.7;
 /** Share of the gap the facing turn closes per tick. */
 const FACING_RATE = 0.3;
 /** Yaw of a fighter away from facing the camera, in radians: a three-quarter view. */
@@ -61,12 +65,42 @@ const SHADOW_COLOR_STOPS: ReadonlyArray<[number, string]> = [
 const HALF = 0.5;
 const FIGHTER_SIDES = [0, 1] as const;
 
+/** Crowd excitement of each big moment, 0 to 1. */
+const ROAR_HIT = 0.16;
+const ROAR_BIG_HIT = 0.6;
+const ROAR_PERFECT = 0.55;
+const ROAR_GUARD_BREAK = 0.7;
+const ROAR_SUPER = 0.8;
+const ROAR_KO = 1;
+/** Damage from which a hit makes the crowd jump. */
+const BIG_HIT_DAMAGE = 100;
+
+/** Returns how much an event excites the crowd, 0 for none. */
+function roarOf(event: GameEvent): number {
+  switch (event.type) {
+    case 'hit':
+      return event.damage >= BIG_HIT_DAMAGE ? ROAR_BIG_HIT : ROAR_HIT;
+    case 'perfectBlock':
+      return ROAR_PERFECT;
+    case 'guardBreak':
+      return ROAR_GUARD_BREAK;
+    case 'superStart':
+      return ROAR_SUPER;
+    case 'ko':
+      return ROAR_KO;
+    default:
+      return 0;
+  }
+}
+
 /** Per-fighter render data. */
 interface FighterSlot {
   rig: FighterRig;
   shadow: THREE.Mesh;
   shadowMaterial: THREE.MeshBasicMaterial;
-  pose: JointAngles | null;
+  frame: AnimationFrame | null;
+  /** Ticks since a hit last landed, a KO began and a win began; null when none is running. */
+  ages: AnimationContext;
   /** Interpolated x of the fighter, in world units. */
   worldX: number;
   facing: number;
@@ -105,7 +139,16 @@ function createSlot(scene: THREE.Scene, visual: FighterVisual): FighterSlot {
   shadow.rotation.x = -Math.PI * HALF;
   shadow.position.y = SHADOW_Y;
   scene.add(rig.root, shadow);
-  return { rig, shadow, shadowMaterial, pose: null, worldX: 0, facing: 0, flashTicksLeft: 0 };
+  return {
+    rig,
+    shadow,
+    shadowMaterial,
+    frame: null,
+    ages: { impactAge: null, koAge: null, winAge: null },
+    worldX: 0,
+    facing: 0,
+    flashTicksLeft: 0,
+  };
 }
 
 /** Draws a match into a canvas. */
@@ -148,6 +191,10 @@ export class MatchView {
   /** Reacts to one step's events: hits, blocks and breaks spawn effects. */
   consume(events: readonly GameEvent[]): void {
     this.fx.consume(events);
+    for (const event of events) {
+      this.arena.crowd.roar(roarOf(event));
+      this.noteAges(event);
+    }
   }
 
   /** Draws the state; alpha is how far this frame sits between the previous and current ticks. */
@@ -157,6 +204,7 @@ export class MatchView {
     for (const side of FIGHTER_SIDES) this.syncFighter(side, previous, state, alpha, elapsedTicks);
     this.telegraphs.sync(state.telegraphs, state.tick + alpha);
     this.fx.update(Math.max(0, elapsedTicks));
+    this.arena.crowd.update(Math.max(0, elapsedTicks), this.reducedMotion.matches);
     this.syncCamera(elapsedTicks);
     this.renderer.render(this.scene, this.camera);
   }
@@ -187,7 +235,10 @@ export class MatchView {
       this.current = state;
       this.renderTime = state.tick + alpha;
       this.frame = null;
-      for (const slot of this.slots) slot.pose = null;
+      for (const slot of this.slots) {
+        slot.frame = null;
+        slot.ages = { impactAge: null, koAge: null, winAge: null };
+      }
       return 0;
     }
     if (state.tick !== this.current?.tick) {
@@ -212,15 +263,19 @@ export class MatchView {
     const before = fighterAtRest(previous.fighters[side], previous.phase);
     const after = fighterAtRest(state.fighters[side], state.phase);
     const position = interpolatePosition(before, after, alpha);
-    const target = blendPose(poseFor(before, previous.tick), poseFor(after, state.tick), alpha);
-    const rate = after.action === 'ko' ? KO_POSE_RATE : POSE_RATE;
-    const isFirstFrame = slot.pose === null;
-    const pose =
-      slot.pose === null
+    const ages = this.agesFor(slot, after, state.phase, elapsedTicks);
+    const target = blendFrames(
+      animationFor(before, previous.tick, ages),
+      animationFor(after, state.tick, ages),
+      alpha,
+    );
+    const isFirstFrame = slot.frame === null;
+    const frame =
+      slot.frame === null
         ? target
-        : blendPose(slot.pose, target, smoothingFactor(rate, elapsedTicks));
-    slot.pose = pose;
-    slot.rig.applyPose(pose);
+        : blendFrames(slot.frame, target, smoothingFactor(POSE_RATE, elapsedTicks));
+    slot.frame = frame;
+    slot.rig.applyFrame(frame, state.tick + alpha);
 
     slot.facing = isFirstFrame
       ? after.facing
@@ -229,7 +284,7 @@ export class MatchView {
     const sceneX = worldToSceneX(position.x);
     const sceneY = worldToSceneY(position.y);
     slot.rig.root.position.set(sceneX, sceneY, 0);
-    slot.rig.root.rotation.y = slot.facing * (BASE_YAW + pose.bodyTurn);
+    slot.rig.root.rotation.y = slot.facing * (BASE_YAW + frame.pose.bodyTurn);
 
     slot.flashTicksLeft = Math.max(0, slot.flashTicksLeft - elapsedTicks);
     slot.rig.setFlash((slot.flashTicksLeft / FLASH_TICKS) * FLASH_STRENGTH);
@@ -241,6 +296,41 @@ export class MatchView {
     slot.shadow.position.x = sceneX;
     slot.shadow.scale.set(scale, scale * SHADOW_DEPTH_SCALE, 1);
     slot.shadowMaterial.opacity = SHADOW_OPACITY * scale;
+  }
+
+  /** Starts the clocks an event sets off. */
+  private noteAges(event: GameEvent): void {
+    if (event.type === 'hit' && !event.blocked) this.slots[event.defender].ages.impactAge = 0;
+    if (event.type === 'ko') this.slots[event.fighter].ages.koAge = 0;
+    if (event.type === 'roundEnd' && event.winner !== null)
+      this.slots[event.winner].ages.winAge = 0;
+    if (event.type === 'roundStart') {
+      for (const slot of this.slots) slot.ages = { impactAge: null, koAge: null, winAge: null };
+    }
+  }
+
+  /** Advances a fighter's clocks and returns the context to draw this frame with. */
+  private agesFor(
+    slot: FighterSlot,
+    fighter: FighterState,
+    phase: MatchPhase,
+    elapsedTicks: number,
+  ): AnimationContext {
+    const advance = (age: number | null): number | null =>
+      age === null ? null : age + Math.max(0, elapsedTicks);
+    const ages = slot.ages;
+    ages.impactAge = advance(ages.impactAge);
+    ages.koAge = fighter.action === 'ko' ? advance(ages.koAge) : null;
+    const roundIsOver = phase === 'roundEnd' || phase === 'matchEnd';
+    if (!roundIsOver) ages.winAge = null;
+    if (fighter.grounded) ages.winAge = advance(ages.winAge);
+    const reduced = this.reducedMotion.matches;
+    const flying = !fighter.grounded;
+    return {
+      impactAge: reduced ? null : ages.impactAge,
+      koAge: ages.koAge,
+      winAge: flying ? null : ages.winAge,
+    };
   }
 
   /** Eases the camera toward the framing of both fighters. */

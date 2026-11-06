@@ -1,6 +1,6 @@
 /**
- * Set dressing around the arena: loudspeakers, striped tents, bunting, bulbs, a faceless crowd
- * and distant hills, plus the small shared helpers and palette the arena is built with.
+ * Set dressing around the arena: loudspeakers, striped tents, bunting, bulbs, the barrier in front
+ * of the crowd and distant hills, plus the small shared helpers and palette the arena is built with.
  * Colours are purple, teal, magenta and marigold only; there are no flags or symbols.
  */
 
@@ -67,25 +67,6 @@ const BULB_COUNT = 22;
 const BULB_FROM: readonly [number, number, number] = [-6.5, 3.75, -6.3];
 const BULB_TO: readonly [number, number, number] = [6.5, 3.75, -6.3];
 const BULB_SAG = 0.22;
-const CROWD_Z = -3.5;
-const CROWD_DEPTH_STEP = 0.42;
-const CROWD_ROWS = 3;
-const CROWD_PER_ROW = 62;
-const CROWD_START_X = -16;
-const CROWD_STEP_X = 0.52;
-const CROWD_BODY_RADIUS = 0.2;
-const CROWD_BODY_LENGTH = 0.3;
-const CROWD_HEIGHT = 0.36;
-const CROWD_HEAD_RADIUS = 0.14;
-const CROWD_HEAD_Y = 0.76;
-/** Prime steps that scatter the crowd without a random generator. */
-const CROWD_JITTER_PRIME = 37;
-const CROWD_JITTER_BUCKETS = 11;
-const CROWD_JITTER_RANGE = 0.22;
-const CROWD_SHIRTS: readonly number[] = [0x3d2f5c, 0x2b4f5e, 0x5c2f55, 0x6a5330, 0x332a4a];
-const CROWD_SKIN: readonly number[] = [0x6e4c3a, 0x5e4132, 0x7a5540];
-const CAPSULE_CAP_SEGMENTS = 4;
-const CAPSULE_RADIAL_SEGMENTS = 10;
 const BARRIER_Z = -2.7;
 const BARRIER_HEIGHT = 0.36;
 const BARRIER_THICKNESS = 0.06;
@@ -275,42 +256,8 @@ export function addBulbs(group: THREE.Group): void {
   }
 }
 
-/** Adds rows of faceless onlookers behind a barrier, using instancing to keep draw calls low. */
-export function addCrowd(group: THREE.Group, toon: ToonMaker): void {
-  const count = CROWD_ROWS * CROWD_PER_ROW;
-  const bodies = new THREE.InstancedMesh(
-    new THREE.CapsuleGeometry(
-      CROWD_BODY_RADIUS,
-      CROWD_BODY_LENGTH,
-      CAPSULE_CAP_SEGMENTS,
-      CAPSULE_RADIAL_SEGMENTS,
-    ),
-    toon(NO_TINT),
-    count,
-  );
-  const heads = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(CROWD_HEAD_RADIUS, SPHERE_SEGMENTS, SPHERE_SEGMENTS),
-    toon(NO_TINT),
-    count,
-  );
-  const matrix = new THREE.Matrix4();
-  const color = new THREE.Color();
-  for (let i = 0; i < count; i++) {
-    const row = Math.trunc(i / CROWD_PER_ROW);
-    const jitter =
-      (((i * CROWD_JITTER_PRIME) % CROWD_JITTER_BUCKETS) / CROWD_JITTER_BUCKETS - HALF) *
-      CROWD_JITTER_RANGE;
-    const x =
-      CROWD_START_X + (i % CROWD_PER_ROW) * CROWD_STEP_X + row * CROWD_STEP_X * HALF + jitter;
-    const z = CROWD_Z - row * CROWD_DEPTH_STEP;
-    matrix.makeTranslation(x, CROWD_HEIGHT + jitter, z);
-    bodies.setMatrixAt(i, matrix);
-    bodies.setColorAt(i, color.setHex(CROWD_SHIRTS[i % CROWD_SHIRTS.length] ?? POST_COLOR));
-    matrix.makeTranslation(x, CROWD_HEAD_Y + jitter, z);
-    heads.setMatrixAt(i, matrix);
-    heads.setColorAt(i, color.setHex(CROWD_SKIN[i % CROWD_SKIN.length] ?? POST_COLOR));
-  }
-  group.add(bodies, heads);
+/** Adds the rail between the crowd and the fighting mat. */
+export function addBarrier(group: THREE.Group, toon: ToonMaker): void {
   place(
     group,
     new THREE.BoxGeometry(BARRIER_WIDTH, BARRIER_THICKNESS, BARRIER_THICKNESS),
