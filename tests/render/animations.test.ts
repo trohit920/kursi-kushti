@@ -10,7 +10,11 @@ import {
   animationFor,
   blendFrames,
   MAX_JOINT_STEP_PER_TICK,
+  motionContext,
+  motionFrame,
   type PoseKey,
+  RESTING_CONTEXT,
+  SETTLED_AGE_TICKS,
   sampleKeys,
   stanceOf,
 } from '../../src/render/animations';
@@ -166,6 +170,36 @@ describe('animationFor', () => {
     expect(strike.rightShoulder).toBeGreaterThan(1);
   });
 
+  it('straightens the punching arm out in front during active frames', () => {
+    const { pose } = animationFor(attacking('chhote', 'punch', getMove('punch').startup), 0);
+    expect(pose.rightShoulder).toBeGreaterThan(1);
+    expect(pose.rightElbow).toBeLessThan(0.5);
+  });
+
+  it('raises the kicking leg in front during active frames', () => {
+    const { pose } = animationFor(attacking('chhote', 'kick', getMove('kick').startup), 0);
+    expect(pose.rightHip).toBeGreaterThan(1);
+    expect(pose.rightKnee).toBeLessThan(0.5);
+  });
+
+  it('eases back to the stance across recovery', () => {
+    const move = getMove('punch');
+    const start = move.startup + move.active;
+    const early = animationFor(attacking('chhote', 'punch', start), 0).pose;
+    const late = animationFor(attacking('chhote', 'punch', start + move.recovery - 1), 0).pose;
+    const stance = stanceOf('chhote').rightShoulder;
+    expect(Math.abs(late.rightShoulder - stance)).toBeLessThan(
+      Math.abs(early.rightShoulder - stance),
+    );
+  });
+
+  it('raises the arms higher in a special windup than in a punch windup', () => {
+    const special = getMove('canteen_special');
+    const windup = animationFor(attacking('canteen', 'canteen_special', special.startup - 6), 0);
+    const punch = animationFor(attacking('canteen', 'punch', getMove('punch').startup - 2), 0);
+    expect(windup.pose.leftShoulder).toBeGreaterThan(punch.pose.leftShoulder + 0.5);
+  });
+
   it('follows through past the strike before it settles', () => {
     const move = getMove('kick');
     const strike = animationFor(attacking('canteen', 'kick', move.startup), 0).pose;
@@ -243,6 +277,42 @@ describe('animationFor', () => {
       return Math.abs(animationFor(walker, 5).pose.leftHip);
     };
     expect(swing('dumdaar')).toBeLessThan(swing('canteen'));
+  });
+});
+
+describe('reduced motion', () => {
+  const running: AnimationContext = { impactAge: 2, koAge: 3, winAge: 4 };
+
+  it('skips impacts and settles KO and win poses at once', () => {
+    expect(motionContext(running, true)).toEqual({
+      impactAge: null,
+      koAge: SETTLED_AGE_TICKS,
+      winAge: SETTLED_AGE_TICKS,
+    });
+  });
+
+  it('does not invent a KO or a win that is not happening', () => {
+    expect(motionContext(RESTING_CONTEXT, true)).toEqual(RESTING_CONTEXT);
+  });
+
+  it('leaves the context alone when motion is allowed', () => {
+    expect(motionContext(running, false)).toBe(running);
+  });
+
+  it('removes squash and stretch from every frame, and only when reduced', () => {
+    const move = getMove('dumdaar_special');
+    const frame = animationFor(attacking('dumdaar', 'dumdaar_special', move.startup), 0);
+    expect(frame.squash).not.toBe(1);
+    expect(motionFrame(frame, true).squash).toBe(1);
+    expect(motionFrame(frame, true).pose).toEqual(frame.pose);
+    expect(motionFrame(frame, false)).toBe(frame);
+  });
+
+  it('draws a KO flat from its first tick', () => {
+    const fighter = inAction('filebabu', 'ko', 0);
+    const context = motionContext({ impactAge: null, koAge: 0, winAge: null }, true);
+    const { pose } = animationFor(fighter, 0, context);
+    expect(pose.bodyPitch).toBeLessThan(-1.4);
   });
 });
 

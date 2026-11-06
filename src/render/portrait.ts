@@ -8,7 +8,13 @@ import * as THREE from 'three';
 import { getFighterDef } from '../core/data/fighters';
 import { createFighter } from '../core/rounds';
 import type { FighterState } from '../core/types';
-import { type AnimationContext, animationFor, RESTING_CONTEXT } from './animations';
+import {
+  type AnimationContext,
+  animationFor,
+  motionContext,
+  motionFrame,
+  RESTING_CONTEXT,
+} from './animations';
 import { createRig, type FighterRig } from './rig';
 import { createToonGradient, disposeTree } from './toon';
 import { createWebGlRenderer, MAX_PIXEL_RATIO, releaseWebGlRenderer } from './webgl';
@@ -29,8 +35,6 @@ const FIGHTER_YAW = 0.5;
 const KNOCKED_OUT_YAW = 1.3;
 /** Shift of a knocked-out fighter away from the head, which centres the body on the podium. */
 const KNOCKED_OUT_CENTERING = 0.62;
-/** Ticks a pose has been running when motion is reduced: fully risen, or fully down, and still. */
-const SETTLED_AGE_TICKS = 120;
 const TICKS_PER_MS = 0.06;
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -195,8 +199,9 @@ export class PortraitStage {
       const fighter = this.fighters[side];
       if (fighter === null) continue;
       fighter.shownAtTick ??= tick;
-      const age = reduced ? SETTLED_AGE_TICKS : tick - fighter.shownAtTick;
-      fighter.rig.applyFrame(animationFor(fighter.state, tick, contextOf(fighter.mood, age)), tick);
+      const ages = contextOf(fighter.mood, tick - fighter.shownAtTick);
+      const frame = animationFor(fighter.state, tick, motionContext(ages, reduced));
+      fighter.rig.applyFrame(motionFrame(frame, reduced), tick);
     }
     this.renderer.render(this.scene, this.camera);
     if (!reduced) this.scheduleFrame();

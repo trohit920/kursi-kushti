@@ -1,7 +1,8 @@
 /**
  * Costumes: the worn props that give each fighter a silhouette (cape, shawl, blazer, backpack, file
- * stack, laptop, belt megaphone) and the comic props of specials and supers. Every prop is a neutral
- * everyday object with no symbols, flags or text. Static pieces merge into the body parts they ride on.
+ * stack, laptop, belt megaphone), and the showing and hiding of the move props built in moveProps.ts.
+ * Every prop is a neutral everyday object with no symbols, flags or text; static pieces merge into the
+ * body parts they ride on.
  */
 
 import * as THREE from 'three';

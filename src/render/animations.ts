@@ -62,6 +62,9 @@ export interface AnimationContext {
 /** Context of a fighter with nothing special going on. */
 export const RESTING_CONTEXT: AnimationContext = { impactAge: null, koAge: null, winAge: null };
 
+/** An age at which every timed pose has finished: risen, or down, and still, in ticks. */
+export const SETTLED_AGE_TICKS = 120;
+
 /** Share of the startup spent pulling back; the rest swings through. */
 const WINDUP_SHARE = 0.6;
 /** Share of a special's or super's startup at which the windup is held until the release. */
@@ -440,6 +443,21 @@ export function blendFrames(
     stackLean: from.stackLean + (to.stackLean - from.stackLean) * amount,
     cue: to.cue,
   };
+}
+
+/** The context a view should animate with: reduced motion skips impacts and jumps to settled poses. */
+export function motionContext(ages: AnimationContext, reduced: boolean): AnimationContext {
+  if (!reduced) return ages;
+  return {
+    impactAge: null,
+    koAge: ages.koAge === null ? null : SETTLED_AGE_TICKS,
+    winAge: ages.winAge === null ? null : SETTLED_AGE_TICKS,
+  };
+}
+
+/** The frame a view should draw: reduced motion keeps the body's shape, with no squash or stretch. */
+export function motionFrame(frame: AnimationFrame, reduced: boolean): AnimationFrame {
+  return reduced ? { ...frame, squash: 1 } : frame;
 }
 
 /** Returns the frame of a fighter at a tick; the same inputs always give the same frame. */

@@ -203,7 +203,7 @@ function addSunglasses(part: PartBuilder, radius: number): void {
   });
 }
 
-/** Adds a call-centre headset with a boom microphone, in place of glasses for the technocrat. */
+/** Adds a presenter headset with a boom microphone, in place of glasses for the technocrat. */
 function addHeadset(part: PartBuilder, radius: number): void {
   const band = new THREE.TorusGeometry(
     HEADSET_BAND_RADIUS * radius,

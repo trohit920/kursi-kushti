@@ -12,11 +12,13 @@ export const RESTING_CROWD = 0;
 export const CHEER_MAX = 1;
 
 const ROWS = 3;
-const PER_ROW = 62;
-const SEATS = ROWS * PER_ROW;
+/** Seats per row: wide enough for the widest framing at any aspect ratio, and no wider. */
+const PER_ROW = 54;
+/** Everyone in the crowd. */
+export const CROWD_SEATS = ROWS * PER_ROW;
 const FRONT_Z = -3.5;
 const ROW_DEPTH = 0.42;
-const START_X = -16;
+const START_X = -13.9;
 const STEP_X = 0.52;
 const BODY_RADIUS = 0.2;
 const BODY_LENGTH = 0.3;
@@ -33,9 +35,12 @@ const JITTER_PRIME = 37;
 const JITTER_BUCKETS = 11;
 const JITTER_RANGE = 0.22;
 const HALF = 0.5;
-const SHIRTS: readonly number[] = [0x3d2f5c, 0x2b4f5e, 0x5c2f55, 0x6a5330, 0x332a4a, 0x7a3a4a];
-/** A wide, natural range of skin tones, spread evenly through the seats. */
-const SKIN_TONES: readonly number[] = [0x4f3324, 0x6e4c3a, 0x8a5f43, 0xa3744f, 0xbd8d68, 0xd3a988];
+/** Seven shirts against six skin tones: the lengths share no factor, so every pairing occurs. */
+const SHIRTS: readonly number[] = [
+  0x3d2f5c, 0x2b4f5e, 0x5c2f55, 0x6a5330, 0x332a4a, 0x7a3a4a, 0x4a3f6b,
+];
+/** A wide, natural range of skin tones, out of order so neighbours do not form a gradient. */
+const SKIN_TONES: readonly number[] = [0x8a5f43, 0xd3a988, 0x4f3324, 0xbd8d68, 0x6e4c3a, 0xa3744f];
 const FALLBACK_COLOR = 0x35244a;
 /** Leaves instance colours untinted. */
 const INSTANCE_TINT = 0xffffff;
@@ -70,15 +75,23 @@ export function decayCheer(cheer: number, elapsedTicks: number): number {
   return faded < CHEER_FLOOR ? RESTING_CROWD : faded;
 }
 
+/** Colours of one seat's occupant; a skin tone never decides the shirt, or the other way round. */
+export function crowdLook(seat: number): { shirt: number; skin: number } {
+  return {
+    shirt: SHIRTS[seat % SHIRTS.length] ?? FALLBACK_COLOR,
+    skin: SKIN_TONES[seat % SKIN_TONES.length] ?? FALLBACK_COLOR,
+  };
+}
+
 /** Seat position of one occupant. */
-interface Seat {
+export interface Seat {
   x: number;
   y: number;
   z: number;
 }
 
 /** Works out where a seat is; the same seat always lands in the same place. */
-function seatAt(index: number): Seat {
+export function seatAt(index: number): Seat {
   const row = Math.trunc(index / PER_ROW);
   const jitter = (((index * JITTER_PRIME) % JITTER_BUCKETS) / JITTER_BUCKETS - HALF) * JITTER_RANGE;
   return {
@@ -107,25 +120,26 @@ export class Crowd {
     this.bodies = new THREE.InstancedMesh(
       new THREE.CapsuleGeometry(BODY_RADIUS, BODY_LENGTH, LOW_POLY_CAP, LOW_POLY_RADIAL),
       toon(INSTANCE_TINT),
-      SEATS,
+      CROWD_SEATS,
     );
     this.heads = new THREE.InstancedMesh(
       new THREE.SphereGeometry(HEAD_RADIUS, LOW_POLY_SPHERE, LOW_POLY_SPHERE_ROWS),
       toon(INSTANCE_TINT),
-      SEATS,
+      CROWD_SEATS,
     );
     this.arms = new THREE.InstancedMesh(
       new THREE.CapsuleGeometry(ARM_RADIUS, ARM_LENGTH, LOW_POLY_CAP, LOW_POLY_RADIAL),
       toon(INSTANCE_TINT),
-      SEATS,
+      CROWD_SEATS,
     );
     const color = new THREE.Color();
-    for (let i = 0; i < SEATS; i++) {
+    for (let i = 0; i < CROWD_SEATS; i++) {
       this.seats.push(seatAt(i));
-      const shirt = color.setHex(SHIRTS[i % SHIRTS.length] ?? FALLBACK_COLOR);
-      this.bodies.setColorAt(i, shirt);
-      this.arms.setColorAt(i, shirt);
-      this.heads.setColorAt(i, color.setHex(SKIN_TONES[i % SKIN_TONES.length] ?? FALLBACK_COLOR));
+      const look = crowdLook(i);
+      color.setHex(look.shirt);
+      this.bodies.setColorAt(i, color);
+      this.arms.setColorAt(i, color);
+      this.heads.setColorAt(i, color.setHex(look.skin));
     }
     for (const mesh of [this.bodies, this.heads, this.arms]) mesh.frustumCulled = false;
     this.group.add(this.bodies, this.heads, this.arms);
@@ -149,8 +163,9 @@ export class Crowd {
   /** Moves every occupant to this moment's height; arms grow out of the bodies with the cheer. */
   private place(reduced: boolean): void {
     const armScale = reduced ? 0 : this.cheer;
+    this.arms.visible = armScale > 0;
     const armReach = (ARM_LENGTH * HALF + ARM_RADIUS) * armScale;
-    for (let i = 0; i < SEATS; i++) {
+    for (let i = 0; i < CROWD_SEATS; i++) {
       const seat = this.seats[i];
       if (seat === undefined) continue;
       const y = seat.y + crowdHop(i, this.clock, this.cheer, reduced);

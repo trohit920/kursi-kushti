@@ -1,7 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { CHEER_MAX, crowdHop, decayCheer, RESTING_CROWD } from '../../src/render/crowd';
+import {
+  CHEER_MAX,
+  CROWD_SEATS,
+  crowdHop,
+  crowdLook,
+  decayCheer,
+  RESTING_CROWD,
+  seatAt,
+} from '../../src/render/crowd';
+import { CAMERA_FOV_DEGREES, frameCamera } from '../../src/render/viewMath';
 
-const SEATS = 186;
+const SEATS = CROWD_SEATS;
+const HALF_TURN_DEGREES = 180;
+const MIN_TONES = 6;
+const MIN_SHIRT_TOTAL = 7;
+const ASPECTS: readonly number[] = [0.46, 1, 1.33, 1.78, 2.16, 2.33, 3];
+/** Fighter positions in world units: both walls, close at a wall, close in the middle. */
+const FIGHTER_SPOTS: ReadonlyArray<readonly [number, number]> = [
+  [0, 1600],
+  [0, 110],
+  [1490, 1600],
+  [745, 855],
+];
+
+/** Half the width the camera sees at a depth behind the fighters, in scene units. */
+function visibleHalfWidth(distance: number, depth: number, aspect: number): number {
+  const halfAngle = (CAMERA_FOV_DEGREES * Math.PI) / (2 * HALF_TURN_DEGREES);
+  return (distance + depth) * Math.tan(halfAngle) * aspect;
+}
 
 describe('crowdHop', () => {
   it('never pushes anyone below their seat', () => {
@@ -37,5 +63,41 @@ describe('decayCheer', () => {
     const faded = decayCheer(CHEER_MAX, 10);
     expect(faded).toBeLessThan(CHEER_MAX);
     expect(decayCheer(faded, 100000)).toBe(RESTING_CROWD);
+  });
+});
+
+describe('crowdLook', () => {
+  const looks = Array.from({ length: SEATS }, (_, seat) => crowdLook(seat));
+  const tones = [...new Set(looks.map((look) => look.skin))];
+
+  it('has a range of skin tones and shirts', () => {
+    expect(tones.length).toBeGreaterThanOrEqual(MIN_TONES);
+    expect(new Set(looks.map((look) => look.shirt)).size).toBeGreaterThanOrEqual(MIN_SHIRT_TOTAL);
+  });
+
+  it.each(tones)('puts skin tone %i in more than one shirt', (tone) => {
+    const shirts = looks.filter((look) => look.skin === tone).map((look) => look.shirt);
+    expect(new Set(shirts).size).toBeGreaterThan(1);
+  });
+
+  it('puts every skin tone in every shirt', () => {
+    const pairs = new Set(looks.map((look) => `${look.skin}:${look.shirt}`));
+    expect(pairs.size).toBe(tones.length * new Set(looks.map((look) => look.shirt)).size);
+  });
+});
+
+describe('seatAt', () => {
+  it.each(ASPECTS)('fills the widest view at aspect %d with seats', (aspect) => {
+    const seats = Array.from({ length: SEATS }, (_, seat) => seatAt(seat));
+    const backZ = Math.min(...seats.map((seat) => seat.z));
+    const frontZ = Math.max(...seats.map((seat) => seat.z));
+    const row = seats.filter((seat) => seat.z === frontZ).map((seat) => seat.x);
+    for (const [first, second] of FIGHTER_SPOTS) {
+      const frame = frameCamera(first, second, aspect);
+      const half = visibleHalfWidth(frame.distance, -frontZ, aspect);
+      expect(Math.min(...row)).toBeLessThanOrEqual(frame.centerX - half);
+      expect(Math.max(...row)).toBeGreaterThanOrEqual(frame.centerX + half);
+    }
+    expect(backZ).toBeLessThan(frontZ);
   });
 });

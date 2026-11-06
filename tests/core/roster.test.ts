@@ -61,6 +61,10 @@ const SAFFRON_RED_FLOOR = 0xe0;
 const SAFFRON_GREEN_LOW = 0x80;
 const SAFFRON_GREEN_HIGH = 0xb8;
 const SAFFRON_BLUE_CEIL = 0x60;
+const SAFFRON_HUE_MIN = 10;
+const SAFFRON_HUE_MAX = 50;
+const SAFFRON_FAMILY_SATURATION = 0.55;
+const SAFFRON_FAMILY_VALUE = 0.7;
 const CHANNEL_MASK = 0xff;
 const RED_SHIFT = 16;
 const GREEN_SHIFT = 8;
@@ -85,6 +89,29 @@ function isForbiddenColour(colour: number): boolean {
     green <= SAFFRON_GREEN_HIGH &&
     blue <= SAFFRON_BLUE_CEIL;
   return white || isGreen || saffron;
+}
+
+/** Hue of a colour in degrees, with its saturation and brightness in 0..1. */
+function hueOf(colour: number): { hue: number; saturation: number; value: number } {
+  const [red, green, blue] = channels(colour);
+  const top = Math.max(red, green, blue);
+  const span = top - Math.min(red, green, blue);
+  let hue = 0;
+  if (span > 0 && top === red) hue = (((green - blue) / span + 6) % 6) * 60;
+  else if (span > 0 && top === green) hue = ((blue - red) / span + 2) * 60;
+  else if (span > 0) hue = ((red - green) / span + 4) * 60;
+  return { hue, saturation: top === 0 ? 0 : span / top, value: top / CHANNEL_MASK };
+}
+
+/** True for vivid oranges of any shade that could read as saffron-coded, coral included. */
+function isSaffronFamily(colour: number): boolean {
+  const { hue, saturation, value } = hueOf(colour);
+  return (
+    hue >= SAFFRON_HUE_MIN &&
+    hue <= SAFFRON_HUE_MAX &&
+    saturation >= SAFFRON_FAMILY_SATURATION &&
+    value >= SAFFRON_FAMILY_VALUE
+  );
 }
 
 /** Every player-facing name of a fighter: its own name, archetype and the names of its moves. */
@@ -214,6 +241,23 @@ describe('roster', () => {
     const palette = getFighterDef(id).visual.palette;
     const forbidden = Object.entries(palette).filter(([, colour]) => isForbiddenColour(colour));
     expect(forbidden).toEqual([]);
+  });
+
+  it.each(ROSTER_IDS)('keeps %s clothes out of the whole saffron family', (id) => {
+    const { skin: _skin, ...clothes } = getFighterDef(id).visual.palette;
+    const coded = Object.entries(clothes).filter(([, colour]) => isSaffronFamily(colour));
+    expect(coded).toEqual([]);
+  });
+
+  it.each([
+    [0xff9933, true],
+    [0xf26d4f, true],
+    [0xe8891c, true],
+    [0xc2263f, false],
+    [0x5bc4ff, false],
+    [0x7a5c3e, false],
+  ])('classes %i as saffron family: %s', (colour, expected) => {
+    expect(isSaffronFamily(colour)).toBe(expected);
   });
 
   it('spreads skin tones across a natural range, with a tone of their own for everyone', () => {

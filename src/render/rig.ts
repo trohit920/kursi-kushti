@@ -2,7 +2,7 @@
  * Builds a chunky toy-like fighter from primitives as a joint hierarchy and applies animation frames
  * to it. The model faces local +Z, with its feet at the root's origin; its look comes entirely
  * from a plain FighterVisual, so a glTF rig could replace this behind the same interface. Each rigid
- * body part merges into a few meshes, which keeps a whole fighter under thirty draw calls.
+ * body part merges into a few meshes; tests/render/rig.test.ts holds every fighter to a draw-call budget.
  */
 
 import * as THREE from 'three';

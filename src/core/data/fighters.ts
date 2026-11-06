@@ -50,7 +50,7 @@ const BHASHAN: FighterDef = {
     palette: {
       skin: 0xb57a52,
       hair: 0x241a22,
-      shirt: 0xf26d4f,
+      shirt: 0xc2263f,
       vest: 0x2c2f6e,
       trousers: 0x6a568f,
       shoes: 0x241a22,

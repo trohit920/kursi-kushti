@@ -12,6 +12,8 @@ import {
   type AnimationFrame,
   animationFor,
   blendFrames,
+  motionContext,
+  motionFrame,
 } from './animations';
 import { type Arena, createArena } from './arena';
 import { Fx, type ShakeOffset } from './fx';
@@ -264,10 +266,14 @@ export class MatchView {
     const after = fighterAtRest(state.fighters[side], state.phase);
     const position = interpolatePosition(before, after, alpha);
     const ages = this.agesFor(slot, after, state.phase, elapsedTicks);
-    const target = blendFrames(
-      animationFor(before, previous.tick, ages),
-      animationFor(after, state.tick, ages),
-      alpha,
+    const reduced = this.reducedMotion.matches;
+    const target = motionFrame(
+      blendFrames(
+        animationFor(before, previous.tick, ages),
+        animationFor(after, state.tick, ages),
+        alpha,
+      ),
+      reduced,
     );
     const isFirstFrame = slot.frame === null;
     const frame =
@@ -324,13 +330,8 @@ export class MatchView {
     const roundIsOver = phase === 'roundEnd' || phase === 'matchEnd';
     if (!roundIsOver) ages.winAge = null;
     if (fighter.grounded) ages.winAge = advance(ages.winAge);
-    const reduced = this.reducedMotion.matches;
-    const flying = !fighter.grounded;
-    return {
-      impactAge: reduced ? null : ages.impactAge,
-      koAge: ages.koAge,
-      winAge: flying ? null : ages.winAge,
-    };
+    const showing = { ...ages, winAge: fighter.grounded ? ages.winAge : null };
+    return motionContext(showing, this.reducedMotion.matches);
   }
 
   /** Eases the camera toward the framing of both fighters. */
