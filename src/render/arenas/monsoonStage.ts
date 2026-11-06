@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { addBulbs, NO_TINT, place } from '../arenaProps';
-import { type CrowdLayout, seatAt } from '../crowd';
+import type { CrowdLayout } from '../crowd';
 import type { SurfaceMaker } from '../materials';
 import { type ArenaRecipe, boxOn, createBannerTexture, HALF, type LiveProp, postOn } from './kit';
 import { RAIN_CEILING, rainDropHeight } from './rainMath';
@@ -89,18 +89,16 @@ const CROWD: CrowdLayout = {
   stepX: 1.02,
   shirts: [0x4a5660, 0x5d5548, 0x3f4f5e, 0x60504f],
   lowDetail: true,
+  canopy: {
+    radius: 0.55,
+    y: 1.32,
+    stalkRadius: 0.016,
+    stalkHeight: 0.6,
+    stalkDrop: 0.5,
+    stalkColor: 0x22282e,
+    colors: [0x1e2733, 0x9c3540, 0xc8a02f, 0x2e7f86, 0x31507a],
+  },
 };
-const SEATS = CROWD.rows * CROWD.perRow;
-const UMBRELLA_RADIUS = 0.55;
-const UMBRELLA_Y = 1.32;
-const UMBRELLA_SPLIT_RADIAL = 8;
-const UMBRELLA_SPLIT_ROWS = 3;
-const STALK_RADIUS = 0.016;
-const STALK_HEIGHT = 0.6;
-const STALK_COLOR = 0x22282e;
-/** How far below the dome the stalk starts. */
-const STALK_DROP = 0.5;
-const UMBRELLA_COLORS: readonly number[] = [0x1e2733, 0x9c3540, 0xc8a02f, 0x2e7f86, 0x31507a];
 
 const RAIN_DROPS = 560;
 const RAIN_COLOR = 0xd2e8f4;
@@ -203,42 +201,6 @@ function addStage(group: THREE.Group, surface: SurfaceMaker): void {
   banner.rotation.z = BANNER_SAG_ROLL;
 }
 
-/** Gives every seat a dome umbrella on a thin stalk; the umbrellas stay put while people hop. */
-function addUmbrellas(group: THREE.Group, surface: SurfaceMaker): void {
-  const stalk = surface(STALK_COLOR);
-  for (let seat = 0; seat < SEATS; seat++) {
-    const spot = seatAt(seat, CROWD);
-    const color = UMBRELLA_COLORS[seat % UMBRELLA_COLORS.length] ?? 0;
-    const dome = surface(color);
-    dome.side = THREE.DoubleSide;
-    place(
-      group,
-      new THREE.SphereGeometry(
-        UMBRELLA_RADIUS,
-        UMBRELLA_SPLIT_RADIAL,
-        UMBRELLA_SPLIT_ROWS,
-        0,
-        Math.PI * 2,
-        0,
-        Math.PI * HALF,
-      ),
-      dome,
-      spot.x,
-      spot.y + UMBRELLA_Y,
-      spot.z,
-    );
-    postOn(
-      group,
-      stalk,
-      STALK_RADIUS,
-      STALK_HEIGHT,
-      spot.x,
-      spot.y + UMBRELLA_Y - STALK_DROP,
-      spot.z,
-    );
-  }
-}
-
 /** Adds dark hills far behind the stage. */
 function addHills(group: THREE.Group, surface: SurfaceMaker): void {
   const material = surface(HILL_COLOR);
@@ -314,7 +276,7 @@ export const MONSOON_STAGE: ArenaRecipe = {
     keyPosition: [3, RAIN_CEILING, 5],
     rimColor: 0x9ad0ff,
     rim: 2,
-    rimPosition: [-6, 5, -9],
+    rimPosition: [-9, 1.8, -9],
     env: 1.25,
     exposure: 1.05,
     studio: {
@@ -345,7 +307,6 @@ export const MONSOON_STAGE: ArenaRecipe = {
     addTarp(group, surface, TARP_MAIN);
     for (const spec of TARP_SIDES) addTarp(group, surface, spec);
     addBulbs(group);
-    addUmbrellas(group, surface);
     addHills(group, surface);
   },
 };

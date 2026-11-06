@@ -12,6 +12,7 @@ import { buildChair } from './handProps';
 import { disposeTree, overlayMaterial } from './materials';
 import { boxOf, capsuleOf, createMaterials, PartBuilder, type RigMaterials } from './rigParts';
 import { worldToSceneX, worldToSceneZ } from './viewMath';
+import { drawWithFigures, tagAsFighter } from './xray';
 
 const HALF = 0.5;
 const SIDES = [0, 1] as const;
@@ -134,6 +135,15 @@ function buildFloorProp(kind: FloorItemKind, materials: RigMaterials): THREE.Gro
   return holder;
 }
 
+/** Materials for props in a hand, tagged as part of the fighter. */
+function carriedMaterials(): RigMaterials {
+  const materials = createMaterials();
+  for (const material of [materials.body, materials.cloth, materials.features]) {
+    tagAsFighter(material);
+  }
+  return materials;
+}
+
 /** A carried prop in a fist. */
 function buildHeldProp(kind: HeldItemKind, materials: RigMaterials): THREE.Group {
   const prop = kind === 'chair' ? buildChair(materials) : buildLadder(materials);
@@ -141,6 +151,7 @@ function buildHeldProp(kind: HeldItemKind, materials: RigMaterials): THREE.Group
   prop.rotation.z = HELD_TILT;
   if (kind === 'chair') prop.position.y = HELD_CHAIR_LIFT;
   prop.visible = false;
+  drawWithFigures(prop);
   return prop;
 }
 
@@ -150,6 +161,8 @@ type HeldProps = Readonly<Record<HeldItemKind, THREE.Group>>;
 /** Owns every prop of a TLC match. */
 export class ItemsView {
   private readonly materials = createMaterials();
+  /** A carried prop counts as the fighter, so it never takes a silhouette's tint. */
+  private readonly heldMaterials = carriedMaterials();
   private readonly group = new THREE.Group();
   private readonly floor: Readonly<Record<FloorItemKind, THREE.Group[]>>;
   private readonly held: readonly [HeldProps, HeldProps];
@@ -164,8 +177,8 @@ export class ItemsView {
     this.floor = { chair: pool('chair'), ladder: pool('ladder'), table: pool('table') };
     const carried = (hand: THREE.Group): HeldProps => {
       const props = {
-        chair: buildHeldProp('chair', this.materials),
-        ladder: buildHeldProp('ladder', this.materials),
+        chair: buildHeldProp('chair', this.heldMaterials),
+        ladder: buildHeldProp('ladder', this.heldMaterials),
       };
       hand.add(props.chair, props.ladder);
       return props;

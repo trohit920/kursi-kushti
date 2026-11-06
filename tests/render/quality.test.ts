@@ -43,7 +43,8 @@ describe('quality tiers', () => {
 
   it('shows real shadows or blobs, never neither', () => {
     expect(usesBlobShadows(QUALITY_TIERS.high)).toBe(false);
-    expect(usesBlobShadows(QUALITY_TIERS.low)).toBe(QUALITY_TIERS.low.shadowMapSize === 0);
+    expect(usesBlobShadows(QUALITY_TIERS.medium)).toBe(false);
+    expect(usesBlobShadows(QUALITY_TIERS.low)).toBe(true);
   });
 
   it('drops the x-ray silhouette only at the bottom, where rings are the fallback', () => {

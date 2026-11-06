@@ -50,6 +50,8 @@ declare global {
       audio(): AudioManager;
       /** The live quality tier. */
       quality(): QualityTier;
+      /** Shows or hides the x-ray silhouettes, for pixel checks. */
+      silhouettes(enabled: boolean): void;
       /** Forces a quality tier, overriding anything automatic. */
       setQuality(tier: QualityTier): void;
       /** Starts a match in any arena, including the ones whose match types are not open yet. */
@@ -95,6 +97,7 @@ function exposeDevHooks(flow: AppFlow): void {
     setState: (state) => flow.game.debugReplaceState(state),
     audio: () => flow.audio,
     quality: activeQualityTier,
+    silhouettes: (enabled) => flow.liveSession()?.matchView.debugSilhouettes(enabled),
     setQuality: setActiveQuality,
     startIn: (arena, fighterIds) => flow.debugStartIn(arena, fighterIds),
   };

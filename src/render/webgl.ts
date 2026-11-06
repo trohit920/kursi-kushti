@@ -5,9 +5,6 @@
 
 import * as THREE from 'three';
 
-/** Longest device pixel ratio a renderer uses, to protect fill rate on high-density screens. */
-export const MAX_PIXEL_RATIO = 2;
-
 const CONTEXT_LOSS_EXTENSION = 'WEBGL_lose_context';
 
 /** Raised when the browser cannot provide the WebGL the game needs. */

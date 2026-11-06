@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import { type CanopyStyle, CrowdCanopy } from './crowdCanopy';
 import type { SurfaceFinish } from './materials';
 import { crowdSeatsShown } from './quality';
 
@@ -44,6 +45,7 @@ const SHIRTS: readonly number[] = [
 /** A wide, natural range of skin tones, out of order so neighbours do not form a gradient. */
 const SKIN_TONES: readonly number[] = [0x8a5f43, 0xd3a988, 0x4f3324, 0xbd8d68, 0x6e4c3a, 0xa3744f];
 const FALLBACK_COLOR = 0x35244a;
+const GOLDEN_RATIO = 1.618033988749895;
 /** Holds the crowd a little below full brightness, so the fighters stand out from it. */
 const INSTANCE_TINT = 0xb4b4b4;
 const LOW_POLY_RADIAL = 7;
@@ -84,6 +86,8 @@ export interface CrowdLayout {
   lowDetail: boolean;
   /** Extra seats down both sides of the floor, if any. */
   wings?: CrowdWings;
+  /** Umbrellas over the main stand, if any. */
+  canopy?: CanopyStyle;
 }
 
 /** Stands down the left and right of the floor, seated alternately; rows run front to back. */
@@ -137,21 +141,14 @@ export function decayCheer(cheer: number, elapsedTicks: number): number {
 }
 
 /**
- * The order to fill seats in, so that the first part of it, however long, is spread evenly over the
- * stands: seat numbers taken in bit-reversed order, the usual way to thin a list with no bald patches.
+ * The order to fill seats in, so that the first part of it, however long, is spread evenly over every
+ * stand: seats sorted by the fractional part of their number times the golden ratio. Unlike a pattern
+ * that follows the binary digits, this has no bias between odd and even seats, and so none between
+ * the side stands, which take alternate seats.
  */
 export function crowdFillOrder(seats: number): number[] {
-  let bits = 0;
-  while (1 << bits < seats) bits += 1;
-  const order: number[] = [];
-  for (let i = 0; i < 1 << bits; i++) {
-    let reversed = 0;
-    for (let bit = 0; bit < bits; bit++) {
-      if (i & (1 << bit)) reversed |= 1 << (bits - 1 - bit);
-    }
-    if (reversed < seats) order.push(reversed);
-  }
-  return order;
+  const place = (seat: number): number => (seat * GOLDEN_RATIO) % 1;
+  return Array.from({ length: seats }, (_, seat) => seat).sort((a, b) => place(a) - place(b));
 }
 
 /** Colours of one seat's occupant; a skin tone never decides the shirt, or the other way round. */
@@ -209,6 +206,8 @@ export class Crowd {
   private readonly seats: Seat[] = [];
   private readonly seatNumbers: number[];
   private seatsShown: number;
+  private readonly canopy: CrowdCanopy | null;
+  private readonly mainSeats: number;
   private readonly layout: CrowdLayout;
   private readonly seatCount: number;
   private readonly matrix = new THREE.Matrix4();
@@ -218,7 +217,8 @@ export class Crowd {
 
   constructor(surface: CrowdSurface, layout: CrowdLayout = DEFAULT_CROWD, density = 1) {
     this.layout = layout;
-    this.seatCount = layout.rows * layout.perRow + (layout.wings?.seats ?? 0);
+    this.mainSeats = layout.rows * layout.perRow;
+    this.seatCount = this.mainSeats + (layout.wings?.seats ?? 0);
     this.seatNumbers = crowdFillOrder(this.seatCount);
     this.seatsShown = crowdSeatsShown(this.seatCount, density);
     const cap = layout.lowDetail ? LOWER_POLY_CAP : LOW_POLY_CAP;
@@ -257,6 +257,7 @@ export class Crowd {
       mesh.count = this.seatsShown;
     }
     this.group.add(this.bodies, this.heads, this.arms);
+    this.canopy = this.buildCanopy(surface);
     this.place(false);
   }
 
@@ -264,7 +265,30 @@ export class Crowd {
   setDensity(density: number): void {
     this.seatsShown = crowdSeatsShown(this.seatCount, density);
     for (const mesh of [this.bodies, this.heads, this.arms]) mesh.count = this.seatsShown;
+    this.canopy?.setShown(this.canopiesShown());
     this.drawnStill = false;
+  }
+
+  /** Builds the umbrellas, one per main-stand seat in fill order, if the layout has any. */
+  private buildCanopy(surface: CrowdSurface): CrowdCanopy | null {
+    if (this.layout.canopy === undefined) return null;
+    const seats = this.seatNumbers.flatMap((number, index) => {
+      const seat = this.seats[index];
+      return seat !== undefined && number < this.mainSeats ? [{ number, ...seat }] : [];
+    });
+    const canopy = new CrowdCanopy(surface, this.layout.canopy, seats);
+    this.group.add(canopy.domes, canopy.stalks);
+    canopy.setShown(this.canopiesShown());
+    return canopy;
+  }
+
+  /** How many of the filled seats have an umbrella: those on the main stand. */
+  private canopiesShown(): number {
+    let count = 0;
+    for (let i = 0; i < this.seatsShown; i++) {
+      if ((this.seatNumbers[i] ?? this.mainSeats) < this.mainSeats) count += 1;
+    }
+    return count;
   }
 
   /** Makes the crowd jump; amount is 0 to 1, and a smaller moment never calms a bigger one. */

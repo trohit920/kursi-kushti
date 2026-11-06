@@ -1,7 +1,12 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { arenaCrowd } from '../../src/render/arenas/kit';
+import { MONSOON_STAGE } from '../../src/render/arenas/monsoonStage';
+import { PACKED_RALLY } from '../../src/render/arenas/packedRally';
 import {
   CHEER_MAX,
   CROWD_SEATS,
+  Crowd,
   type CrowdLayout,
   crowdFillOrder,
   crowdHop,
@@ -11,6 +16,7 @@ import {
   RESTING_CROWD,
   seatAt,
 } from '../../src/render/crowd';
+import { CANOPY_DOME_NAME } from '../../src/render/crowdCanopy';
 
 const SEATS = CROWD_SEATS;
 const MIN_TONES = 6;
@@ -33,6 +39,79 @@ describe('crowdFillOrder', () => {
 
   it('copes with no seats', () => {
     expect(crowdFillOrder(0)).toEqual([]);
+  });
+});
+
+const LOW_DENSITY = 0.45;
+/** A filled share may stray this far from the density in any block of seats. */
+const BALANCE_TOLERANCE = 0.14;
+
+/** The share of a block's seats that are filled at a density, by where each seat really is. */
+function shareFilled(
+  layout: CrowdLayout,
+  density: number,
+  inBlock: (seat: number, x: number) => boolean,
+): number {
+  const total = layout.rows * layout.perRow + (layout.wings?.seats ?? 0);
+  const order = crowdFillOrder(total);
+  const shown = new Set(order.slice(0, Math.round(total * density)));
+  let all = 0;
+  let filled = 0;
+  for (let seat = 0; seat < total; seat++) {
+    if (!inBlock(seat, seatAt(seat, layout).x)) continue;
+    all += 1;
+    if (shown.has(seat)) filled += 1;
+  }
+  return filled / all;
+}
+
+describe('crowd density', () => {
+  const layout = arenaCrowd(PACKED_RALLY.crowd as CrowdLayout);
+  const mainSeats = layout.rows * layout.perRow;
+
+  it.each([0.45, 0.7])('fills both side stands alike at a density of %d', (density) => {
+    const left = shareFilled(layout, density, (seat, x) => seat >= mainSeats && x < 0);
+    const right = shareFilled(layout, density, (seat, x) => seat >= mainSeats && x > 0);
+    expect(Math.abs(left - density)).toBeLessThanOrEqual(BALANCE_TOLERANCE);
+    expect(Math.abs(right - density)).toBeLessThanOrEqual(BALANCE_TOLERANCE);
+  });
+
+  it.each([0.45, 0.7])(
+    'fills both halves of the main stand alike at a density of %d',
+    (density) => {
+      const main: CrowdLayout = { ...layout, wings: undefined };
+      const middle = main.startX + (main.perRow * main.stepX) / 2;
+      const left = shareFilled(main, density, (_, x) => x < middle);
+      const right = shareFilled(main, density, (_, x) => x >= middle);
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(BALANCE_TOLERANCE);
+    },
+  );
+});
+
+describe('umbrellas', () => {
+  it.each([1, 0.7, LOW_DENSITY])('stand only over filled seats at a density of %d', (density) => {
+    const layout = arenaCrowd(MONSOON_STAGE.crowd as CrowdLayout);
+    const crowd = new Crowd(() => new THREE.MeshStandardMaterial(), layout, density);
+    const main = layout.rows * layout.perRow;
+    const total = main + (layout.wings?.seats ?? 0);
+    const shown = crowdFillOrder(total).slice(0, Math.round(total * density));
+    const filledMain = shown.filter((seat) => seat < main);
+    const dome = crowd.group.getObjectByName(CANOPY_DOME_NAME) as THREE.InstancedMesh;
+    expect(dome.count).toBe(filledMain.length);
+    const matrix = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    filledMain.forEach((seat, index) => {
+      dome.getMatrixAt(index, matrix);
+      at.setFromMatrixPosition(matrix);
+      expect(at.x).toBeCloseTo(seatAt(seat, layout).x);
+      expect(at.z).toBeCloseTo(seatAt(seat, layout).z);
+    });
+    crowd.setDensity(LOW_DENSITY);
+    expect(dome.count).toBe(
+      crowdFillOrder(total)
+        .slice(0, Math.round(total * LOW_DENSITY))
+        .filter((seat) => seat < main).length,
+    );
   });
 });
 

@@ -74,8 +74,6 @@ const SHADOW_MIN_SCALE = 0.6;
 const SHADOW_MIN_OPACITY_SHARE = 0.72;
 
 const FIGHTER_SIDES = [0, 1] as const;
-/** Tags a fighter's pixels in the stencil buffer; zero means nobody. */
-const STENCIL_OF_SIDE: readonly [number, number] = [1, 2];
 
 /** Draws a match into a canvas. */
 export class MatchView {
@@ -181,6 +179,11 @@ export class MatchView {
     return this.fx.shakeOffset();
   }
 
+  /** Shows or hides the silhouettes whatever the tier, for browser checks. */
+  debugSilhouettes(enabled: boolean): void {
+    for (const silhouette of this.silhouettes) silhouette.setEnabled(enabled);
+  }
+
   /** Where each fighter's feet land on screen, from -1 to 1, for browser checks. */
   debugFeetOnScreen(): SeenPoint[] {
     const pose = this.pose;
@@ -215,13 +218,10 @@ export class MatchView {
     releaseWebGlRenderer(this.renderer);
   }
 
-  /** Builds a fighter's silhouette and tags the fighter's pixels so the silhouette can skip them. */
+  /** Builds a fighter's silhouette. */
   private silhouetteOf(side: 0 | 1): XraySilhouette {
     const { rig } = this.slots[side];
-    const reference = STENCIL_OF_SIDE[side];
-    rig.markStencil(reference);
-    const color = FEET_RING_COLORS[side];
-    return new XraySilhouette(this.scene, rig.root, rig.silhouette, color, reference);
+    return new XraySilhouette(this.scene, rig.root, rig.silhouette, FEET_RING_COLORS[side]);
   }
 
   /** Adopts a tier: pixels, shadows or blobs, reflections, crowd and silhouettes. */

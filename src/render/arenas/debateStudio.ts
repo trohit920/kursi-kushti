@@ -29,7 +29,7 @@ const GRID_PER_UNIT = 0.5;
 const GRID_FLOOR = '#141c40';
 const GRID_LINE = '#2f4fa0';
 const GRID_LINE_WIDTH = 2;
-const MAT_COLOR = 0x202c62;
+const MAT_COLOR = 0x18234f;
 const EDGE_CYAN = 0x38e0f0;
 const EDGE_PINK = 0xf048a8;
 
@@ -287,7 +287,7 @@ export const DEBATE_STUDIO: ArenaRecipe = {
     keyPosition: [2, 11, 5],
     rimColor: 0x66d8ff,
     rim: 3,
-    rimPosition: [-6, 6, -9],
+    rimPosition: [-9, 1.8, -9],
     env: 1,
     exposure: 1.05,
     studio: {
@@ -303,8 +303,8 @@ export const DEBATE_STUDIO: ArenaRecipe = {
     fog: { color: 0x0a0f24, near: 30, far: 85 },
     pools: [
       { x: -4.2, z: -0.8, radius: 3.6, color: 0x66c8ff, strength: 0.28 },
-      { x: 4.2, z: -0.8, radius: 3.6, color: 0xff6ac0, strength: 0.24 },
-      { x: 0, z: 1.8, radius: 4, color: 0xe2eaff, strength: 0.24 },
+      { x: 4.2, z: -0.8, radius: 3.6, color: 0x8aa4ff, strength: 0.16 },
+      { x: 0, z: 1.8, radius: 4, color: 0xe2eaff, strength: 0.16 },
     ],
   },
   crowd: CROWD,

@@ -1,8 +1,9 @@
 /**
- * A hidden fighter's silhouette: a tinted second pass that draws only where something in front covers
- * that fighter. It is a few instanced ellipsoids on the fighter's joints, so it costs one draw call and
- * very few triangles. The stencil keeps it off the fighter's own pixels and paints each pixel only once,
- * which leaves a flat tint rather than a stack of overlapping blobs.
+ * A fighter hidden by the set or a prop shows as a tinted silhouette: a second pass that draws only
+ * where something in front covers that fighter, and never over another fighter, since nothing may
+ * tint a fighter's clothes or hair (feet rings cover a fighter behind a fighter). It is a few instanced
+ * ellipsoids on the joints, one draw call and very few triangles. Two stencil bits do the work: figures
+ * set one where they draw, and the silhouette sets the other so each pixel is painted only once.
  */
 
 import * as THREE from 'three';
@@ -16,6 +17,13 @@ export interface SilhouetteBone {
   radii: readonly [number, number, number];
 }
 
+/** Stencil bit a figure sets on every pixel it draws. */
+export const FIGHTER_STENCIL_BIT = 1;
+/** Stencil bit a silhouette sets, so overlapping ellipsoids leave one flat tint. */
+export const SILHOUETTE_PAINTED_BIT = 2;
+/** Figures draw after the set, so whatever hides one has already drawn, and their tag is the top one. */
+const FIGURE_RENDER_ORDER = 1;
+
 const OPACITY = 0.3;
 const DETAIL_WIDTH = 10;
 const DETAIL_HEIGHT = 7;
@@ -24,6 +32,22 @@ const RENDER_ORDER = 7;
 /** Cut just above the floor, so the rounded bottom of a shin never shows through it. */
 const FLOOR_CLIP_Y = 0.02;
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** Tags what a material draws as part of a fighter. */
+export function tagAsFighter(material: THREE.Material): void {
+  material.stencilWrite = true;
+  material.stencilRef = FIGHTER_STENCIL_BIT;
+  material.stencilWriteMask = FIGHTER_STENCIL_BIT;
+  material.stencilFunc = THREE.AlwaysStencilFunc;
+  material.stencilZPass = THREE.ReplaceStencilOp;
+}
+
+/** Makes everything under a node draw with the figures, after the set. */
+export function drawWithFigures(root: THREE.Object3D): void {
+  root.traverse((node) => {
+    if (node instanceof THREE.Mesh) node.renderOrder = FIGURE_RENDER_ORDER;
+  });
+}
 
 /** The silhouette of one fighter. */
 export class XraySilhouette {
@@ -38,7 +62,6 @@ export class XraySilhouette {
     root: THREE.Object3D,
     bones: readonly SilhouetteBone[],
     color: number,
-    stencilReference: number,
   ) {
     this.root = root;
     this.bones = bones;
@@ -57,9 +80,11 @@ export class XraySilhouette {
       depthFunc: THREE.GreaterDepth,
       clippingPlanes: [new THREE.Plane(UP, -FLOOR_CLIP_Y)],
       stencilWrite: true,
-      stencilRef: stencilReference,
-      stencilFunc: THREE.NotEqualStencilFunc,
-      stencilZPass: THREE.ReplaceStencilOp,
+      stencilRef: 0,
+      stencilFunc: THREE.EqualStencilFunc,
+      stencilFuncMask: FIGHTER_STENCIL_BIT | SILHOUETTE_PAINTED_BIT,
+      stencilWriteMask: SILHOUETTE_PAINTED_BIT,
+      stencilZPass: THREE.InvertStencilOp,
     });
     this.mesh = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, DETAIL_WIDTH, DETAIL_HEIGHT),
