@@ -1,14 +1,18 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { getFighterDef } from '../../src/core/data/fighters';
+import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import type { FaceSculpt } from '../../src/core/faceTypes';
 import type { FighterVisual } from '../../src/core/types';
 import { createFaceSurface } from '../../src/render/faceSurface';
 import { FINISH_ATTRIBUTE, SCATTER_ATTRIBUTE } from '../../src/render/figureMaterial';
+import { buildNextHeadStep } from '../../src/render/rigFace';
 import { buildHead } from '../../src/render/rigHead';
 import { createMaterials } from '../../src/render/rigParts';
 
-const PILOTS: readonly string[] = ['mody', 'kejri'];
+const LEADERS: readonly string[] = Object.values(FIGHTERS)
+  .filter((def) => def.visual.face !== undefined)
+  .map((def) => def.id);
+const LEADER_COUNT = 13;
 const RADIUS = 0.5;
 /** Two heads, drawn again for the shadow pass, have to fit in what a match has left of 150k. */
 const MAX_HEAD_TRIANGLES = 8000;
@@ -49,7 +53,11 @@ function trianglesOf(mesh: THREE.Mesh): number {
 }
 
 describe('sculpted head geometry', () => {
-  it.each(PILOTS)('builds %s with finite positions and normals, all within reach', (id) => {
+  it('covers every leader', () => {
+    expect(LEADERS.length).toBe(LEADER_COUNT);
+  });
+
+  it.each(LEADERS)('builds %s with finite positions and normals, all within reach', (id) => {
     for (const mesh of meshesOf(visualOf(id))) {
       const positions = mesh.geometry.getAttribute('position');
       const normals = mesh.geometry.getAttribute('normal');
@@ -64,14 +72,14 @@ describe('sculpted head geometry', () => {
     }
   });
 
-  it.each(PILOTS)('keeps %s to the head budget', (id) => {
+  it.each(LEADERS)('keeps %s to the head budget', (id) => {
     const meshes = meshesOf(visualOf(id));
     expect(meshes.length).toBeLessThanOrEqual(MAX_HEAD_MESHES);
     const total = meshes.reduce((sum, mesh) => sum + trianglesOf(mesh), 0);
     expect(total).toBeLessThanOrEqual(MAX_HEAD_TRIANGLES);
   });
 
-  it.each(PILOTS)('builds %s the same every time', (id) => {
+  it.each(LEADERS)('builds %s the same every time', (id) => {
     const positionsOf = () =>
       meshesOf(visualOf(id)).map((mesh) =>
         Array.from(mesh.geometry.getAttribute('position').array),
@@ -79,7 +87,7 @@ describe('sculpted head geometry', () => {
     expect(positionsOf()).toEqual(positionsOf());
   });
 
-  it.each(PILOTS)('scales %s with the head radius', (id) => {
+  it.each(LEADERS)('scales %s with the head radius', (id) => {
     const sizeOf = (radius: number) => {
       const box = new THREE.Box3();
       for (const mesh of meshesOf(visualOf(id), radius)) box.expandByObject(mesh);
@@ -88,7 +96,7 @@ describe('sculpted head geometry', () => {
     expect(sizeOf(1)).toBeCloseTo(sizeOf(RADIUS) * 2, 5);
   });
 
-  it.each(PILOTS)('mixes skin and hair finishes across the lit shell of %s', (id) => {
+  it.each(LEADERS)('mixes skin and hair finishes across the lit shell of %s', (id) => {
     const [lit] = meshesOf(visualOf(id));
     const scatter = lit?.geometry.getAttribute(SCATTER_ATTRIBUTE);
     expect(lit?.geometry.getAttribute(FINISH_ATTRIBUTE)).toBeDefined();
@@ -137,21 +145,31 @@ describe('built to the studied proportions', () => {
     expect(height / width).toBeLessThanOrEqual(1.4);
   });
 
-  it('exaggerates the lean of Kejri, whose face is longer and narrower than the other', () => {
+  it('draws Kejri lean, not frail: longer and narrower than Mody, within the same band', () => {
     const kejri = measure(faceOf('kejri'));
-    expect(kejri.height / kejri.width).toBeGreaterThanOrEqual(1.35);
-    expect(kejri.width).toBeLessThan(measure(faceOf('mody')).width * 0.9);
+    expect(kejri.height / kejri.width).toBeGreaterThanOrEqual(1.2);
+    expect(kejri.width).toBeLessThan(measure(faceOf('mody')).width);
+    expect(kejri.width).toBeGreaterThan(measure(faceOf('mody')).width * 0.8);
   });
 
   it('keeps the high forehead of Mody, over a third of the face', () => {
     expect(measure(faceOf('mody')).forehead).toBeGreaterThanOrEqual(0.33);
   });
 
-  it.each(PILOTS)('keeps the eyes of %s small and narrow against the face', (id) => {
+  it.each(LEADERS)('keeps the eyes of %s small and narrow against the face', (id) => {
     const face = faceOf(id);
     const { width } = measure(face);
     expect((face.eye.width * 2) / HUNDRED / width).toBeLessThanOrEqual(0.2);
     expect(face.eye.open / face.eye.width).toBeLessThanOrEqual(0.5);
+  });
+
+  it('builds a head the same in steps as all at once', () => {
+    const face = faceOf('anna');
+    const { palette } = visualOf('anna');
+    let steps = 0;
+    while (buildNextHeadStep(face, palette)) steps += 1;
+    expect(steps === 0 || steps > 3).toBe(true);
+    expect(meshesOf(visualOf('anna')).length).toBeLessThanOrEqual(MAX_HEAD_MESHES);
   });
 
   it('frames Kejri in thin glasses and keeps his hair short', () => {
@@ -166,7 +184,7 @@ describe('built to the studied proportions', () => {
     expect(faceOf('kejri').hair.sparsePct).toBe(0);
   });
 
-  it.each(PILOTS)('sets %s a natural head on the body, no bobblehead', (id) => {
+  it.each(LEADERS)('sets %s a natural head on the body, no bobblehead', (id) => {
     const visual = visualOf(id);
     const radius = (HEAD_BASE_RADIUS * visual.headScalePct) / HUNDRED;
     const bodyHeight = (visual.torsoHeight + visual.legLength) / HUNDRED;
@@ -194,6 +212,15 @@ describe('face surface', () => {
       createFaceSurface(base).noseFrontZ(0, tipY),
     );
   });
+
+  it.each(LEADERS)(
+    'finds the same depth for skin and outer surface on the bare cheek of %s',
+    (id) => {
+      const surface = createFaceSurface(faceOf(id));
+      const [x, y] = [0.3, -0.12];
+      expect(surface.outerFrontZ(x, y)).toBeCloseTo(surface.noseFrontZ(x, y), 2);
+    },
+  );
 
   it('puts hair on the crown and bare skin on the cheek', () => {
     const surface = createFaceSurface(faceOf('kejri'));

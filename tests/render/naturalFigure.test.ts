@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultChoices, visualFromChoices } from '../../src/core/customFighter';
+import { BUILDS } from '../../src/core/data/customOptions';
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import { CAMERA_MIN_BACK } from '../../src/render/cameraFraming';
 import { naturalFigure } from '../../src/render/naturalFigure';
@@ -27,6 +28,11 @@ describe('naturalFigure', () => {
     expect(figure.torsoHeight + figure.legLength).toBeGreaterThanOrEqual(LEADER_BODY_FLOOR);
     expect(figure.torsoHeight + figure.legLength).toBeLessThanOrEqual(LEADER_BODY_CEILING);
     expect(figure.headScalePct).toBeLessThan(visual.headScalePct);
+  });
+
+  it.each(BUILDS.map((build) => build.id))('keeps the %s creator build under the ceiling', (id) => {
+    const figure = naturalFigure(visualFromChoices({ ...defaultChoices(), build: id }));
+    expect(figure.torsoHeight + figure.legLength).toBeLessThanOrEqual(LEADER_BODY_CEILING);
   });
 
   it('leaves what a creation saved untouched', () => {

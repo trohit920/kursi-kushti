@@ -10,11 +10,11 @@
 import { FIGHTERS, getFighterDef } from '../core/data/fighters';
 import { ARENA_IDS, type ArenaId } from '../core/matchTypes';
 import { arenaLights } from './arena';
+import { buildOneHeadStep } from './headsAhead';
 import { nextIdleTurn } from './idleTurns';
 import { PREWARM_QUIET_MS, whenQuiet } from './inputQuiet';
 import { prepareMatchView } from './matchPreparation';
 import { type RendererHost, rendererHost } from './rendererHost';
-import { prepareSculptedHead } from './rigFace';
 import type { WarmPacing } from './warmScene';
 import { runPaced, type SliceStep, WorkStoppedError } from './workSlices';
 
@@ -49,10 +49,11 @@ async function rehearseMatch(
 function prewarmSteps(pacing: WarmPacing): SliceStep[] {
   const host = rendererHost();
   const environments = ARENA_IDS.map((id) => () => host.prepareEnvironment(arenaLights(id).studio));
-  const heads = Object.values(FIGHTERS).map((def) => () => {
-    if (def.visual.face !== undefined) prepareSculptedHead(def.visual.face, def.visual.palette);
-  });
-  return [...heads, () => rehearseMatch(host, FIRST_ARENA, pacing), ...environments];
+  const heads = async (): Promise<void> => {
+    const roster = Object.values(FIGHTERS);
+    while (buildOneHeadStep(roster)) await pacing.pace();
+  };
+  return [heads, () => rehearseMatch(host, FIRST_ARENA, pacing), ...environments];
 }
 
 /** The running prewarm. */

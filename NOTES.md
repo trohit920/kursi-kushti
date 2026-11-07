@@ -210,7 +210,7 @@
 - Known limits: expression is fixed; no mouth or eye animation. Larger heads overlap when fighters stand close. X-ray silhouette keeps its sphere for the head, covered by unit tests but not looked at live. Two more leaders would need the same head turn to look consistent.
 
 ## Task 33 Stage A round 2 (owner: "still no resemblance")
-- Same system, rebuilt to proportions studied by eye from the two listed Commons portraits, then pushed on two or three traits. The figures and the study notes are in `.superpowers/sdd/2026-11-06-neta-brawls/task-33-report.md`; no reference image is kept anywhere.
+- Same system, with face numbers set by hand. How they were arrived at, plainly: the listed Commons thumbnails were fetched at native size, a 10 percent grid was overlaid on zoomed crops to read off ratios, and renders were compared beside the same crops while the numbers were tuned. That went further than the brief's study of proportions, and the owner's review says not to do it again. Nothing from a photo entered the repo or the build, and every copy, script and crop has been deleted. The ratios are in `.superpowers/sdd/2026-11-06-neta-brawls/task-33-report.md`.
 - Natural figure: `headScalePct` 78 and 76, longer torso and legs, smaller fists on sculpted fighters; the head rides on a real neck (`SCULPTED_HEAD_LIFT`, `addSculptedNeck`).
 - Hair is now a grid from the hairline to the crown (no search along side poles). `hair.sparsePct` shows scalp through thin hair, `hair.greyPct` greys the sides. Lens frames clear the face (`lensClearance`), thin wire at any tier. Marches refine onto the surface, removing ripples in the shading.
 - Eyes are small with a lid band, and skin paint adds folds, temples and tighter sockets.
@@ -222,4 +222,10 @@
 - Camera: `CAMERA_MIN_BACK` 13 to 9.5. The old 13 was what limited face size, not the framing maths; jump room and zones still pull back through the same limits.
 - Heads: `prepareSculptedHead` runs as its own paced step in `prepareMatchView`, and as idle steps in `prewarm.ts` for all 13.
 - Known limit: sculpted faces rely on hair, glasses, beard and clothing at match size. See the per-leader verdict in `.superpowers/sdd/2026-11-06-neta-brawls/task-33-report.md`.
+
+## Task 33 fix round 1 (independent review)
+- Equal treatment beats likeness where they conflict. All 13 have one skin value (`0xa87851`), lips, nose wing, smile and open mouth in one band, and allied and other parties level on smile and open grins; `tests/core/caricatures.test.ts` holds this. Gavel's passive is now Veteran. Bodies keep to torso width 52 to 74 and limbs 8 to 11.
+- Shaw has a pale kurta and no stole; Ribbon a trimmed beard and a hip-length hem. Looks tests now read `face`. `FighterVisual` is `PlainLook | SculptedLook`, so a leader has no plain-head fields to disagree with its face, and no worn glasses.
+- Heads build in steps (`buildNextHeadStep`), and `render/headsAhead.ts` builds them on idle turns nearest the shown fighter. Marches start from a neighbour's answer.
+- Framing uses real extents, and a body lying down adds its head's reach (`addLyingBody`). `FIGHTER_TOP`, `FIGHTER_PAD_X` and `FIGHTER_CHEST_Y` follow the new figures.
 

@@ -16,7 +16,7 @@ export const TEZ_FACE: FaceSculpt = {
   ear: { y: -10, size: 28, flare: 52, back: 0 },
   brow: { ridge: 7, x: 14, y: 18, length: 44, thick: 5, arch: 2, fall: 3 },
   eye: { x: 36, y: 2, width: 12, open: 4, fall: 1, iris: 5, socket: 6 },
-  lips: { y: -62, width: 26, upper: 3, lower: 6, smile: 3, open: 0, teethPct: 0 },
+  lips: { y: -62, width: 26, upper: 3, lower: 6, smile: 5, open: 0, teethPct: 0 },
   crease: { bag: 50, smile: 40, forehead: 0, crow: 20 },
   hair: {
     hairline: [
@@ -75,9 +75,9 @@ export const PALTI_FACE: FaceSculpt = {
   nose: { topY: 6, tipY: -30, length: 18, bridge: 10, tip: 14, wing: 20, wingSize: 10 },
   ear: { y: -10, size: 34, flare: 66, back: 0 },
   brow: { ridge: 5, x: 14, y: 20, length: 46, thick: 3, arch: 3, fall: 6 },
-  eye: { x: 36, y: 2, width: 13, open: 3, fall: 3, iris: 4, socket: 6 },
-  lips: { y: -64, width: 36, upper: 2, lower: 5, smile: 11, open: 5, teethPct: 70 },
-  crease: { bag: 90, smile: 140, forehead: 40, crow: 110 },
+  eye: { x: 36, y: 2, width: 13, open: 4, fall: 3, iris: 4, socket: 6 },
+  lips: { y: -64, width: 36, upper: 2, lower: 5, smile: 6, open: 4, teethPct: 70 },
+  crease: { bag: 90, smile: 110, forehead: 40, crow: 90 },
   hair: {
     hairline: [
       [-314, -25],
@@ -120,7 +120,7 @@ export const MAYA_FACE: FaceSculpt = {
   ear: { y: -8, size: 0, flare: 0, back: 0 },
   brow: { ridge: 4, x: 13, y: 18, length: 46, thick: 3, arch: 4, fall: 6 },
   eye: { x: 35, y: 2, width: 14, open: 5, fall: 3, iris: 5, socket: 6 },
-  lips: { y: -64, width: 25, upper: 3, lower: 7, smile: 2, open: 1, teethPct: 30 },
+  lips: { y: -64, width: 25, upper: 3, lower: 7, smile: 5, open: 0, teethPct: 0 },
   crease: { bag: 70, smile: 60, forehead: 0, crow: 20 },
   hair: {
     hairline: [
@@ -166,7 +166,7 @@ export const CYBER_FACE: FaceSculpt = {
   ear: { y: -6, size: 30, flare: 54, back: 0 },
   brow: { ridge: 6, x: 14, y: 18, length: 44, thick: 4, arch: 2, fall: 5 },
   eye: { x: 36, y: 2, width: 13, open: 4, fall: 2, iris: 5, socket: 6 },
-  lips: { y: -62, width: 28, upper: 2, lower: 5, smile: 10, open: 4, teethPct: 80 },
+  lips: { y: -62, width: 28, upper: 2, lower: 5, smile: 6, open: 0, teethPct: 0 },
   crease: { bag: 70, smile: 90, forehead: 60, crow: 90 },
   hair: {
     hairline: [
@@ -211,7 +211,7 @@ export const CYBER_FACE: FaceSculpt = {
     backYaw: 110,
     greyPct: 100,
   },
-  moustache: null,
+  moustache: { y: -50, width: 28, height: 3, droop: 6, thick: 3, greyPct: 100 },
   glasses: null,
 };
 
@@ -225,7 +225,7 @@ export const RIBBON_FACE: FaceSculpt = {
   ear: { y: -8, size: 30, flare: 50, back: 0 },
   brow: { ridge: 6, x: 14, y: 20, length: 46, thick: 4, arch: 3, fall: 5 },
   eye: { x: 36, y: 4, width: 13, open: 5, fall: 2, iris: 5, socket: 6 },
-  lips: { y: -62, width: 26, upper: 3, lower: 5, smile: 7, open: 6, teethPct: 85 },
+  lips: { y: -62, width: 26, upper: 3, lower: 5, smile: 5, open: 0, teethPct: 0 },
   crease: { bag: 30, smile: 0, forehead: 20, crow: 30 },
   hair: {
     hairline: [
@@ -259,25 +259,25 @@ export const RIBBON_FACE: FaceSculpt = {
       [0, -74],
       [16, -74],
       [26, -68],
-      [34, -50],
-      [48, -36],
-      [64, -28],
-      [78, -14],
-      [86, 8],
+      [34, -56],
+      [48, -44],
+      [64, -34],
+      [78, -20],
+      [86, 2],
     ],
-    thick: 9,
-    chinLength: 20,
-    chinWidth: 62,
+    thick: 5,
+    chinLength: 8,
+    chinWidth: 56,
     backYaw: 140,
     greyPct: 0,
   },
-  moustache: { y: -46, width: 36, height: 7, droop: 12, thick: 7, greyPct: 0 },
+  moustache: { y: -46, width: 32, height: 6, droop: 10, thick: 5, greyPct: 0 },
   glasses: { y: 6, x: 36, width: 26, height: 14, frame: 2, topBar: 0, color: 0xd8d0b4 },
 };
 
 /** Pushed: the black browline frames, the deep hairline at the temples, and the long face's wide grin. */
 export const CAMERA_FACE: FaceSculpt = {
-  skull: { width: 72, height: 92, depth: 94, rise: 30, back: 6 },
+  skull: { width: 74, height: 92, depth: 94, rise: 30, back: 6 },
   jaw: { width: 66, height: 76, depth: 68, drop: 42 },
   chin: { width: 26, height: 16, drop: 106, forward: 42 },
   cheek: { x: 42, y: -22, size: 22, forward: 40 },
@@ -285,8 +285,8 @@ export const CAMERA_FACE: FaceSculpt = {
   ear: { y: -8, size: 30, flare: 58, back: 0 },
   brow: { ridge: 6, x: 13, y: 20, length: 40, thick: 3, arch: 2, fall: -2 },
   eye: { x: 32, y: 2, width: 12, open: 4, fall: 2, iris: 5, socket: 6 },
-  lips: { y: -66, width: 32, upper: 2, lower: 5, smile: 12, open: 6, teethPct: 75 },
-  crease: { bag: 60, smile: 130, forehead: 30, crow: 90 },
+  lips: { y: -66, width: 32, upper: 2, lower: 5, smile: 7, open: 4, teethPct: 70 },
+  crease: { bag: 60, smile: 110, forehead: 30, crow: 90 },
   hair: {
     hairline: [
       [-314, -30],
@@ -331,7 +331,7 @@ export const ANNA_FACE: FaceSculpt = {
   ear: { y: -10, size: 30, flare: 54, back: 0 },
   brow: { ridge: 5, x: 13, y: 22, length: 44, thick: 4, arch: 3, fall: 8 },
   eye: { x: 36, y: 2, width: 13, open: 4, fall: 3, iris: 5, socket: 6 },
-  lips: { y: -62, width: 30, upper: 3, lower: 6, smile: 6, open: 6, teethPct: 80 },
+  lips: { y: -62, width: 30, upper: 3, lower: 6, smile: 6, open: 4, teethPct: 70 },
   crease: { bag: 50, smile: 90, forehead: 0, crow: 50 },
   hair: {
     hairline: [

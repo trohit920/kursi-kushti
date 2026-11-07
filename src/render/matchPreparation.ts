@@ -9,15 +9,19 @@ import type { ArenaId } from '../core/matchTypes';
 import type { RulesKind } from '../core/modes/modeTypes';
 import type { FighterVisual } from '../core/types';
 import { type Arena, arenaLights, shelveArena, takeArena } from './arena';
+import { stopHeadsAhead } from './headsAhead';
 import { holdArenaMaps, paintArenaMaps } from './mapCache';
 import { MatchView } from './matchView';
 import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
 import { createRig, type FighterRig } from './rig';
-import { prepareSculptedHead } from './rigFace';
+import { buildNextHeadStep } from './rigFace';
 import { liveViewport } from './viewportWatch';
 import { PROMPT_PACING, type WarmPacing } from './warmScene';
+
+/** Most time heads take before giving way, in ms: long enough that waits do not add up on a slow phone. */
+const HEAD_SLICE_MS = 40;
 
 /** What a match needs from the renderer's point of view. */
 export interface MatchViewRequest {
@@ -31,9 +35,15 @@ export interface MatchViewRequest {
   rules: RulesKind | null;
 }
 
-/** Builds a fighter's sculpted head in its own step, so the rig that follows it takes almost no time. */
-function prepareHeadOf(visual: FighterVisual): void {
-  if (visual.face !== undefined) prepareSculptedHead(visual.face, visual.palette);
+/** Builds a fighter's sculpted head in short steps with waits between, so the rig after it is quick. */
+async function prepareHeadOf(visual: FighterVisual, pacing: WarmPacing): Promise<void> {
+  if (visual.face === undefined) return;
+  let since = performance.now();
+  while (buildNextHeadStep(visual.face, visual.palette)) {
+    if (performance.now() - since < HEAD_SLICE_MS) continue;
+    await pacing.pace();
+    since = performance.now();
+  }
 }
 
 /** Builds the second fighter and the view around them; a stop lets go of what was made so far. */
@@ -67,6 +77,7 @@ export async function prepareMatchView(
   pacing: WarmPacing = PROMPT_PACING,
 ): Promise<MatchView> {
   const { arenaId } = request;
+  stopHeadsAhead();
   const builtAt = activeQuality();
   const letGoOfMaps = holdArenaMaps(arenaId, builtAt.textureSize);
   try {
@@ -93,10 +104,8 @@ async function buildAndWarm(
   await pace();
   const arena = await takeArena(arenaId, builtAt, pace);
   await pace();
-  prepareHeadOf(visuals[0]);
-  await pacing.pace();
-  prepareHeadOf(visuals[1]);
-  await pacing.pace();
+  await prepareHeadOf(visuals[0], pacing);
+  await prepareHeadOf(visuals[1], pacing);
   const first = createRig(visuals[0]);
   const view = await buildView(request, pacing, first, arena, builtAt);
   try {

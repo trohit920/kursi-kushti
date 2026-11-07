@@ -14,6 +14,7 @@ import {
   motionFrame,
   RESTING_CONTEXT,
 } from './animations';
+import { buildHeadsAhead } from './headsAhead';
 import { LightRig, type StageLights } from './lighting';
 import { disposeTree } from './materials';
 import { pixelRatioFor, type QualityConfig } from './quality';
@@ -210,6 +211,7 @@ export class PortraitStage {
       this.fighters[side] = null;
     }
     if (def !== null) {
+      buildHeadsAhead(def.id);
       const rig = createRig(def.visual);
       const state = createFighter(def, WORLD_X, side === 0 ? 1 : -1);
       if (mood === 'knockedOut') state.action = 'ko';

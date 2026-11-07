@@ -3,7 +3,7 @@ import { defaultChoices, visualFromChoices } from '../../src/core/customFighter'
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import type { FaceSculpt } from '../../src/core/faceTypes';
 
-const PILOTS: readonly string[] = [
+const LEADERS: readonly string[] = [
   'mody',
   'shaw',
   'rahool',
@@ -22,9 +22,28 @@ const PILOTS: readonly string[] = [
 const BODY_FLOOR = 145;
 const BODY_CEILING = 170;
 /** What a viewer sees at match size, as traits that change the outline or the face's marks. */
-const STOCKY_TORSO = 90;
+const STOCKY_TORSO = 70;
 const SLIM_MEDIUM_CEILING = 60;
+/** One modest range of body: stocky is not a balloon, and lean is not frail. */
+const NARROWEST_TORSO = 50;
+const WIDEST_TORSO = 74;
+const THINNEST_LIMB = 8;
+const THICKEST_LIMB = 11;
+const NARROWEST_SKULL = 74;
 const MIN_TRAIT_DIFFERENCES = 2;
+/** Least and most of a measure any leader may have, so no one person is drawn apart from the rest. */
+const BAND = {
+  upperLip: [2, 4],
+  lowerLip: [5, 8],
+  noseWing: [15, 20],
+  smile: [4, 7],
+  open: [0, 4],
+  fold: [0, 120],
+} as const;
+/** The BJP and leaders allied with it at the time of writing, for comparing how each side is drawn. */
+const ALLIED: readonly string[] = ['mody', 'shaw', 'palti', 'cyber', 'ribbon'];
+const SMILE_GAP = 0.5;
+const GRIN_SHARE_GAP = 0.1;
 /** No face measure, in hundredths of a head radius or of a radian, should leave this range. */
 const MEASURE_LIMIT = 400;
 /** The largest colour a measure may hold; colours are the one kind of number above the limit. */
@@ -66,12 +85,12 @@ function faceOf(id: string): FaceSculpt {
 }
 
 describe('caricature face data', () => {
-  it.each(PILOTS)('gives %s a sculpted face', (id) => {
+  it.each(LEADERS)('gives %s a sculpted face', (id) => {
     expect(getFighterDef(id).visual.face).toBeDefined();
   });
 
   it('leaves every other fighter on the existing head', () => {
-    const others = Object.values(FIGHTERS).filter((def) => !PILOTS.includes(def.id));
+    const others = Object.values(FIGHTERS).filter((def) => !LEADERS.includes(def.id));
     expect(others.length).toBeGreaterThan(0);
     for (const def of others) expect(def.visual.face).toBeUndefined();
   });
@@ -80,7 +99,7 @@ describe('caricature face data', () => {
     expect(visualFromChoices(defaultChoices()).face).toBeUndefined();
   });
 
-  it.each(PILOTS)('stores %s as whole numbers that survive JSON', (id) => {
+  it.each(LEADERS)('stores %s as whole numbers that survive JSON', (id) => {
     const face = faceOf(id);
     expect(JSON.parse(JSON.stringify(face))).toEqual(face);
     for (const value of measuresIn(face)) {
@@ -95,7 +114,7 @@ describe('caricature face data', () => {
     expect(measures('mody')).toEqual(measures('kejri'));
   });
 
-  it.each(PILOTS)('orders the hairline of %s by yaw across one turn', (id) => {
+  it.each(LEADERS)('orders the hairline of %s by yaw across one turn', (id) => {
     const yaws = faceOf(id).hair.hairline.map(([yaw]) => yaw);
     expect(yaws).toEqual([...yaws].sort((a, b) => a - b));
     expect(Math.abs(yaws[0] ?? 0)).toBeLessThanOrEqual(HALF_TURN);
@@ -103,9 +122,9 @@ describe('caricature face data', () => {
   });
 
   it('sets all leaders on one head scale, and one natural body system', () => {
-    const scales = new Set(PILOTS.map((id) => getFighterDef(id).visual.headScalePct));
+    const scales = new Set(LEADERS.map((id) => getFighterDef(id).visual.headScalePct));
     expect(scales.size).toBe(1);
-    for (const id of PILOTS) {
+    for (const id of LEADERS) {
       const { torsoHeight, legLength } = getFighterDef(id).visual;
       expect(torsoHeight + legLength).toBeGreaterThanOrEqual(BODY_FLOOR);
       expect(torsoHeight + legLength).toBeLessThanOrEqual(BODY_CEILING);
@@ -116,7 +135,7 @@ describe('caricature face data', () => {
     for (const id of ['shaw', 'ribbon']) {
       const { torsoWidth, limbRadius } = getFighterDef(id).visual;
       expect(torsoWidth).toBeGreaterThanOrEqual(STOCKY_TORSO);
-      expect(limbRadius).toBeLessThanOrEqual(12);
+      expect(limbRadius).toBeLessThanOrEqual(THICKEST_LIMB);
     }
     expect(getFighterDef('gavel').visual.torsoWidth).toBeLessThanOrEqual(SLIM_MEDIUM_CEILING);
   });
@@ -137,8 +156,8 @@ describe('caricature face data', () => {
         visual.palette.vest,
       ];
     };
-    for (const first of PILOTS) {
-      for (const second of PILOTS) {
+    for (const first of LEADERS) {
+      for (const second of LEADERS) {
         if (first === second) continue;
         const a = traits(first);
         const b = traits(second);
@@ -146,6 +165,50 @@ describe('caricature face data', () => {
         expect(apart, `${first} and ${second}`).toBeGreaterThanOrEqual(MIN_TRAIT_DIFFERENCES);
       }
     }
+  });
+
+  it('keeps every leader in one modest range of body', () => {
+    for (const id of LEADERS) {
+      const { torsoWidth, limbRadius } = getFighterDef(id).visual;
+      expect(torsoWidth, id).toBeGreaterThanOrEqual(NARROWEST_TORSO);
+      expect(torsoWidth, id).toBeLessThanOrEqual(WIDEST_TORSO);
+      expect(limbRadius, id).toBeGreaterThanOrEqual(THINNEST_LIMB);
+      expect(limbRadius, id).toBeLessThanOrEqual(THICKEST_LIMB);
+      expect(faceOf(id).skull.width, id).toBeGreaterThanOrEqual(NARROWEST_SKULL);
+    }
+  });
+
+  it.each(LEADERS)('holds the lips, nose and smile of %s to the one band for all', (id) => {
+    const { lips, nose, crease } = faceOf(id);
+    expect(lips.upper).toBeGreaterThanOrEqual(BAND.upperLip[0]);
+    expect(lips.upper).toBeLessThanOrEqual(BAND.upperLip[1]);
+    expect(lips.lower).toBeGreaterThanOrEqual(BAND.lowerLip[0]);
+    expect(lips.lower).toBeLessThanOrEqual(BAND.lowerLip[1]);
+    expect(nose.wing).toBeGreaterThanOrEqual(BAND.noseWing[0]);
+    expect(nose.wing).toBeLessThanOrEqual(BAND.noseWing[1]);
+    expect(lips.smile).toBeGreaterThanOrEqual(BAND.smile[0]);
+    expect(lips.smile).toBeLessThanOrEqual(BAND.smile[1]);
+    expect(lips.open).toBeLessThanOrEqual(BAND.open[1]);
+    expect(crease.smile).toBeLessThanOrEqual(BAND.fold[1]);
+  });
+
+  it('gives all 13 leaders one skin value, so tone follows no caste, region or party', () => {
+    const skins = new Set(LEADERS.map((id) => getFighterDef(id).visual.palette.skin));
+    expect(skins.size).toBe(1);
+  });
+
+  it('keeps expressions level between the ruling alliance and everyone else', () => {
+    const others = LEADERS.filter((id) => !ALLIED.includes(id));
+    const mean = (ids: readonly string[], value: (id: string) => number): number =>
+      ids.reduce((sum, id) => sum + value(id), 0) / ids.length;
+    const smile = (id: string): number => faceOf(id).lips.smile;
+    const grin = (id: string): number => (faceOf(id).lips.open > 0 ? 1 : 0);
+    expect(Math.abs(mean(ALLIED, smile) - mean(others, smile))).toBeLessThanOrEqual(SMILE_GAP);
+    expect(Math.abs(mean(ALLIED, grin) - mean(others, grin))).toBeLessThanOrEqual(GRIN_SHARE_GAP);
+  });
+
+  it('calls the passive of Gavel Veteran', () => {
+    expect(getFighterDef('gavel').passiveName).toBe('Veteran');
   });
 
   it('cuts the jacket of the fighter known for one, and only for that fighter', () => {

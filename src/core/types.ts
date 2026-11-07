@@ -297,8 +297,8 @@ export type MoveProp =
   | 'photoBook'
   | 'longScarf';
 
-/** Plain-data look of a fighter's model; the render layer reads it, the core never renders it. */
-export interface FighterVisual {
+/** What every fighter's model has, whichever head it wears. */
+export interface FigureLook {
   /** Torso width in world units. */
   torsoWidth: number;
   /** Torso height in world units. */
@@ -312,11 +312,6 @@ export interface FighterVisual {
   /** Head size relative to the base head, in percent. */
   headScalePct: number;
   palette: FighterPalette;
-  hair: HairStyle;
-  beard: BeardStyle;
-  moustache: MoustacheStyle;
-  brows: BrowStyle;
-  mouth: MouthStyle;
   sleeves: SleeveStyle;
   hem: HemStyle;
   legCut: LegCut;
@@ -325,9 +320,25 @@ export interface FighterVisual {
   specialProp: MoveProp | null;
   /** Prop that appears in the super, or null when the body does the work. */
   superProp: MoveProp | null;
-  /** Sculpted caricature head, when the fighter has one; absent means the plain generic head. */
-  face?: FaceSculpt;
 }
+
+/** A figure with the plain sphere head: the costumed mascot and a player's creations. */
+export interface PlainLook extends FigureLook {
+  hair: HairStyle;
+  beard: BeardStyle;
+  moustache: MoustacheStyle;
+  brows: BrowStyle;
+  mouth: MouthStyle;
+  face?: undefined;
+}
+
+/** A leader with a sculpted head, whose face data alone decides how it looks. */
+export interface SculptedLook extends FigureLook {
+  face: FaceSculpt;
+}
+
+/** Plain-data look of a fighter's model; the render layer reads it, the core never renders it. */
+export type FighterVisual = PlainLook | SculptedLook;
 
 /** Static definition of one fighter: tuning, signature moves and model look. */
 export interface FighterDef {

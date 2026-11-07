@@ -30,7 +30,7 @@ const RING_START_SCALE = 0.2;
 const SHAKE_TICKS = 14;
 const SHAKE_FREQUENCY_X = 2.3;
 const SHAKE_FREQUENCY_Y = 3.1;
-const FIGHTER_CHEST_Y = 110;
+const FIGHTER_CHEST_Y = 125;
 const FADE_START = 0.5;
 /** Largest ring radius under reduced motion, in scene units. */
 const REDUCED_RING_SIZE = 0.9;

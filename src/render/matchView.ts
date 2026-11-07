@@ -60,6 +60,8 @@ import { liveViewport, onViewportChange, safeAreaInsets } from './viewportWatch'
 import { PROMPT_PACING, type WarmPacing, warmScene } from './warmScene';
 import { XraySilhouette } from './xray';
 
+/** A body pitched further than this, in radians, is lying down, for framing. */
+const LYING_PITCH = 0.9;
 const CAMERA_NEAR = 1;
 const CAMERA_FAR = 320;
 /** Three.js applies the camera's turn in this order: yaw first, then pitch. */
@@ -433,6 +435,13 @@ export class MatchView {
       const sceneZ = worldToSceneZ(slot.worldZ);
       wanted.addFighter(sceneX, sceneZ);
       held.addFighter(sceneX, sceneZ);
+      if (
+        slot.frame?.pose.bodyPitch !== undefined &&
+        Math.abs(slot.frame.pose.bodyPitch) > LYING_PITCH
+      ) {
+        wanted.addLyingBody(sceneX, sceneZ, slot.heading);
+        held.addLyingBody(sceneX, sceneZ, slot.heading);
+      }
     }
     for (const telegraph of state.telegraphs) {
       wanted.addZone(telegraph);

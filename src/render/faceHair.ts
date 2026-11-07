@@ -21,13 +21,15 @@ import {
 import { curveAt, type FaceSurface, smoothStep } from './faceSurface';
 
 const HUNDREDTH = 0.01;
-const SEARCH_STEPS = 14;
+const SEARCH_STEPS = 10;
+/** A radius known to lie outside any jaw, to start the beard line's searches from. */
+const EDGE_SEARCH_NEAR = 1.2;
 const GRAIN_A = 129.898;
 const GRAIN_B = 78.233;
 const GRAIN_SCALE = 437.585;
 
-const HAIR_COLUMNS = 52;
-const HAIR_ROWS = 11;
+const HAIR_COLUMNS = 48;
+const HAIR_ROWS = 10;
 /** Share of a straight line in the warp of the columns: lower packs more of them toward the face. */
 const YAW_PACK = 0.5;
 const HAIR_RAMP = 0.12;
@@ -47,7 +49,7 @@ const BEARD_ROWS = 9;
 const BEARD_BOTTOM_PITCH = -1.5;
 const BEARD_TOP_PITCH = 0.5;
 const BEARD_RAMP = 0.16;
-const BEARD_END_RAMP = 0.2;
+const BEARD_END_RAMP = 0.42;
 const BEARD_SCALLOP = 0.007;
 const BEARD_SCALLOP_RATE = 17;
 const BEARD_SHADE = 0.86;
@@ -158,6 +160,7 @@ export function buildHair(
     const across = (c / HAIR_COLUMNS) * 2 - 1;
     const yaw = Math.PI * (YAW_PACK * across + (1 - YAW_PACK) * across ** 3);
     const edge = curveAt(face.hair.hairline, yaw);
+    let near: number | undefined;
     for (let r = 0; r <= HAIR_ROWS; r++) {
       const share = r / HAIR_ROWS;
       const top = face.hair.crown * HUNDREDTH;
@@ -165,8 +168,9 @@ export function buildHair(
       const dx = Math.sin(yaw) * Math.cos(pitch);
       const dy = Math.sin(pitch);
       const dz = Math.cos(yaw) * Math.cos(pitch);
+      near = surface.skinRadius(dx, dy, dz, near);
       const out =
-        surface.skinRadius(dx, dy, dz) +
+        near +
         surface.hairLift(dx, dy, dz) *
           smoothStep(0, HAIR_RAMP, share) *
           crownRamp(face, share) *
@@ -195,7 +199,7 @@ function beardEdgePitch(surface: FaceSurface, face: FaceSculpt, yaw: number): nu
     const dx = Math.sin(yaw) * Math.cos(middle);
     const dy = Math.sin(middle);
     const dz = Math.cos(yaw) * Math.cos(middle);
-    const radius = surface.skinRadius(dx, dy, dz);
+    const radius = surface.skinRadius(dx, dy, dz, EDGE_SEARCH_NEAR);
     if (dy * radius < curveAt(beard.edge, Math.abs(dx * radius))) low = middle;
     else high = middle;
   }
@@ -242,13 +246,15 @@ export function buildBeard(
     const scallop = BEARD_SCALLOP * Math.abs(Math.sin(across * BEARD_SCALLOP_RATE));
     const edge = beardEdgePitch(surface, face, yaw) + scallop;
     const endRamp = smoothStep(0, BEARD_END_RAMP, 1 - Math.abs(across));
+    let near: number | undefined;
     for (let r = 0; r <= BEARD_ROWS; r++) {
       const share = r / BEARD_ROWS;
       const pitch = edge + (BEARD_BOTTOM_PITCH - edge) * share;
       const dx = Math.sin(yaw) * Math.cos(pitch);
       const dy = Math.sin(pitch);
       const dz = Math.cos(yaw) * Math.cos(pitch);
-      const skin = surface.skinRadius(dx, dy, dz);
+      const skin = surface.skinRadius(dx, dy, dz, near);
+      near = skin;
       const x = dx * skin;
       const y = dy * skin;
       const lift = surface.beardLift(x, y) * smoothStep(0, BEARD_RAMP, share) * endRamp;

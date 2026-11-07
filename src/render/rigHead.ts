@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import type { BrowStyle, FighterVisual, HairStyle, MouthStyle } from '../core/types';
+import type { BrowStyle, FighterVisual, HairStyle, MouthStyle, PlainLook } from '../core/types';
 import { buildSculptedHead } from './rigFace';
 import { addHair } from './rigHair';
 import { addBeard, addBugHood, addPlainCap } from './rigHeadwear';
@@ -147,7 +147,7 @@ function addBrow(
 /** Adds one side of a moustache. */
 function addMoustacheHalf(
   part: PartBuilder,
-  visual: FighterVisual,
+  visual: PlainLook,
   radius: number,
   side: 1 | -1,
 ): void {

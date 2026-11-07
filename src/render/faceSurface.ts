@@ -36,6 +36,12 @@ const MARCH_SAFETY = 0.75;
 const MARCH_LIMIT = 72;
 /** Extra steps onto the surface after a march, so its small error does not show as ripples in the shading. */
 const REFINE_STEPS = 2;
+/** How far outside a neighbouring ray's answer a march starts, in head radii. */
+const NEAR_MARGIN = 0.22;
+/** No hair or beard stands further off the skin than this, in head radii. */
+const THICKEST = 0.6;
+/** Beyond this far from the skin, a march steps by distance alone and leaves hair and beard uncounted. */
+const FAR_FROM_SKIN = 0.75;
 const MIN_RADIUS = 0.05;
 
 const HAIR_EDGE = 0.045;
@@ -237,16 +243,19 @@ function hairLift(hair: HairShape, dx: number, dy: number, dz: number): number {
   return Math.max(0, lift);
 }
 
+/** A signed distance to a surface at a place. */
+type DistanceField = (x: number, y: number, z: number) => number;
+
 /** Everything a mesh needs to know about a head's shape. */
 export interface FaceSurface {
   /** Distance to the bare skin, without the nose. */
   skinDistance(x: number, y: number, z: number): number;
   /** Distance to the bare skin with the nose joined on. */
   fullDistance(x: number, y: number, z: number): number;
-  /** How far out the bare skin is along a direction from the head's centre; any length of direction. */
-  skinRadius(dx: number, dy: number, dz: number): number;
-  /** How far out the nosed skin is along a direction from the head's centre; any length of direction. */
-  fullRadius(dx: number, dy: number, dz: number): number;
+  /** How far out the bare skin is along a direction from the centre; near is a neighbour's answer. */
+  skinRadius(dx: number, dy: number, dz: number, near?: number): number;
+  /** How far out the nosed skin is along a direction from the centre; near is a neighbour's answer. */
+  fullRadius(dx: number, dy: number, dz: number, near?: number): number;
   /** Depth of the nosed skin seen straight from the front. */
   noseFrontZ(x: number, y: number): number;
   /** Depth of the outermost surface, hair and beard included, seen straight from the front. */
@@ -282,6 +291,27 @@ function marchIn(
     along -= field(ox + dx * along, oy + dy * along, oz + dz * along);
   }
   return Math.max(along, MIN_RADIUS);
+}
+
+/**
+ * How far out a field is along a direction from the centre. Starting just outside a neighbour's answer
+ * saves most of the walk; a start already inside the surface falls back to the long way in.
+ */
+function radiusAlong(
+  field: DistanceField,
+  dx: number,
+  dy: number,
+  dz: number,
+  near?: number,
+): number {
+  const length = Math.hypot(dx, dy, dz);
+  const direction = [dx / length, dy / length, dz / length] as const;
+  if (near !== undefined) {
+    const start = near + NEAR_MARGIN;
+    const outside = field(direction[0] * start, direction[1] * start, direction[2] * start);
+    if (outside > 0) return marchIn(field, [0, 0, 0], direction, start);
+  }
+  return marchIn(field, [0, 0, 0], direction, MARCH_REACH);
 }
 
 /** Walks straight back from in front of the face until it meets a distance field; returns the depth. */
@@ -321,8 +351,10 @@ class CompiledFace implements FaceSurface {
   private readonly noseBalls: readonly Ellipsoid[];
   private readonly toSkin = (x: number, y: number, z: number): number => this.skinDistance(x, y, z);
   private readonly toFull = (x: number, y: number, z: number): number => this.fullDistance(x, y, z);
-  private readonly toOuter = (x: number, y: number, z: number): number =>
-    this.fullDistance(x, y, z) - this.thicknessAt(x, y, z);
+  private readonly toOuter = (x: number, y: number, z: number): number => {
+    const full = this.fullDistance(x, y, z);
+    return full > FAR_FROM_SKIN ? full - THICKEST : full - this.thicknessAt(x, y, z);
+  };
 
   constructor(private readonly face: FaceSculpt) {
     this.masses = massesOf(face);
@@ -349,16 +381,12 @@ class CompiledFace implements FaceSurface {
     return smoothMin(this.skinDistance(x, y, z), nose, NOSE_BLEND);
   }
 
-  skinRadius(dx: number, dy: number, dz: number): number {
-    const length = Math.hypot(dx, dy, dz);
-    const direction = [dx / length, dy / length, dz / length] as const;
-    return marchIn(this.toSkin, [0, 0, 0], direction, MARCH_REACH);
+  skinRadius(dx: number, dy: number, dz: number, near?: number): number {
+    return radiusAlong(this.toSkin, dx, dy, dz, near);
   }
 
-  fullRadius(dx: number, dy: number, dz: number): number {
-    const length = Math.hypot(dx, dy, dz);
-    const direction = [dx / length, dy / length, dz / length] as const;
-    return marchIn(this.toFull, [0, 0, 0], direction, MARCH_REACH);
+  fullRadius(dx: number, dy: number, dz: number, near?: number): number {
+    return radiusAlong(this.toFull, dx, dy, dz, near);
   }
 
   noseFrontZ(x: number, y: number): number {

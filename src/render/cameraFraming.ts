@@ -1,11 +1,8 @@
 /**
  * Pure maths of the match camera. It sits tilted over the floor at a fixed pitch with a small yaw,
  * and every point it must keep in view gives one straight-line limit on where the camera may be, so
- * the nearest pose that frames them all has an exact closed form. Nothing here touches Three.js.
- *
- * A pose is held in the camera's own axes: `side` along its right, `rise` along its up, and `back`
- * behind the origin along its view line. Each coordinate eases on its own, which keeps smoothing
- * frame-rate independent, and zoom is just `back`.
+ * the nearest pose that frames them all has an exact closed form. A pose is held in the camera's own
+ * axes (`side`, `rise`, `back`), each easing on its own, so zoom is just `back`. No Three.js here.
  */
 
 import { ARENA_DEPTH, ARENA_WIDTH } from '../core/constants';
@@ -22,18 +19,18 @@ import {
 /** Pitch of the camera below the horizontal, in degrees. */
 export const CAMERA_TILT_DEGREES = 27;
 /** Closest the camera comes, in scene units along its view line. */
-export const CAMERA_MIN_BACK = 9.5;
+export const CAMERA_MIN_BACK = 10;
 /** Farthest the camera needs to go, for the narrowest supported portrait screen, in scene units. */
 export const CAMERA_MAX_BACK = 90;
 /** Largest yaw, in radians: small enough that W is always up the screen and D always right. */
 export const CAMERA_MAX_YAW = 0.14;
 /** Height of the tallest fighter's head above its feet, in scene units. */
-export const FIGHTER_TOP = 2.5;
+export const FIGHTER_TOP = 2.8;
 
 /** Height of a full jump, which framing always leaves room for, so a jump never moves the camera. */
 const JUMP_ROOM = 2.15;
 /** Room kept beside a fighter's centre for limbs and props, in scene units. */
-const FIGHTER_PAD_X = 0.75;
+export const FIGHTER_PAD_X = 1.15;
 /** Room kept in front of a fighter's feet, in scene units. */
 const FIGHTER_PAD_Z = 0.45;
 /** Share of the way the pair's centre on screen leans to the arena's, which shows more floor. */
@@ -41,13 +38,21 @@ const ARENA_CENTER_PULL = 0.15;
 const COORDS_PER_POINT = 3;
 /** Two at the feet and two at the head. */
 const POINTS_PER_FIGHTER = 4;
+/** A body lying down adds a low point on each side of its head. */
+const POINTS_PER_LYING_BODY = 2;
 const MAX_ZONES = 3;
 /** A box clipped by the four walls of a rectangle has at most eight corners. */
 const POINTS_PER_ZONE = 8;
 const FIGHTERS = 2;
 /** Floor points a match mode can ask to keep in view: three per item, or the safe floor's corners. */
 const FLOOR_POINTS = 12;
-const MAX_POINTS = FIGHTERS * POINTS_PER_FIGHTER + MAX_ZONES * POINTS_PER_ZONE + FLOOR_POINTS;
+const MAX_POINTS =
+  FIGHTERS * (POINTS_PER_FIGHTER + POINTS_PER_LYING_BODY) +
+  MAX_ZONES * POINTS_PER_ZONE +
+  FLOOR_POINTS;
+/** Room beside the head of a body lying down, and how high that head lies, in scene units. */
+const LYING_PAD = 0.45;
+const LYING_HEAD_Y = 0.6;
 const HALF = 0.5;
 const HALF_TURN_DEGREES = 180;
 const DIRECTION_LENGTH = 1000;
@@ -243,6 +248,14 @@ export class FrameSubjects {
     this.addPoint(sceneX + FIGHTER_PAD_X, 0, sceneZ + FIGHTER_PAD_Z);
     this.addPoint(sceneX - FIGHTER_PAD_X, top, sceneZ);
     this.addPoint(sceneX + FIGHTER_PAD_X, top, sceneZ);
+  }
+
+  /** Adds where the head of a body lying down reaches, from its feet and the way it faces, in radians. */
+  addLyingBody(sceneX: number, sceneZ: number, heading: number): void {
+    const headX = sceneX - Math.sin(heading) * FIGHTER_TOP;
+    const headZ = sceneZ - Math.cos(heading) * FIGHTER_TOP;
+    this.addPoint(headX - LYING_PAD, LYING_HEAD_Y, headZ);
+    this.addPoint(headX + LYING_PAD, LYING_HEAD_Y, headZ);
   }
 
   /** Adds the part of a zone on the floor; zones past the pool's limit are not framed. */

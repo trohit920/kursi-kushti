@@ -1,7 +1,7 @@
 /**
  * Assembles a sculpted caricature head from a fighter's face data: shell, nose, ears, neck, moustache
  * and drawn marks, merged into one rigid part like any other head. Geometry is built once per face in
- * head radii and copied at the fighter's size, so choosing a fighter again costs almost nothing.
+ * head radii, in short steps that can run between other work, and copied at the fighter's size.
  */
 
 import * as THREE from 'three';
@@ -9,7 +9,14 @@ import type { FaceSculpt } from '../core/faceTypes';
 import type { FighterPalette, FighterVisual } from '../core/types';
 import { buildFaceMarks } from './faceFeatures';
 import { buildBeard, buildHair } from './faceHair';
-import { buildEars, buildShell } from './faceMesh';
+import {
+  buildEars,
+  buildShellColumns,
+  finishShell,
+  SHELL_COLUMNS_PER_STEP,
+  SHELL_POINT_COLUMNS,
+  startShell,
+} from './faceMesh';
 import { buildMoustache } from './faceMouth';
 import { createFaceSurface } from './faceSurface';
 import { barGeometry, PartBuilder, type RigMaterials, taperOf } from './rigParts';
@@ -20,43 +27,72 @@ export const SCULPTED_HEAD_LIFT = 0.55;
 const HUNDREDTH = 0.01;
 const HALF = 0.5;
 /** The plain cap, in head radii: how far past the skull it sits, how tall, and how it lies. */
-const CAP_GROWTH = -0.02;
-const CAP_HEIGHT = 0.34;
-const CAP_SEAT = 0.55;
-const CAP_TOP_SHARE = 0.72;
+const CAP_GROWTH = 0.05;
+const CAP_HEIGHT = 0.44;
+const CAP_SEAT = 0.38;
+const CAP_TOP_SHARE = 0.68;
 const CAP_TILT = -0.2;
-const CAP_DEPTH_STRETCH = 1.46;
+const CAP_DEPTH_STRETCH = 1.3;
 const CAP_CREASE_SHADE = 0.72;
 const CAP_CREASE_LENGTH = 1.1;
 const CAP_CREASE_RADIUS = 0.018;
 
-/** The geometry of one face at unit radius. */
+/** The geometry of one face at unit radius, gathered step by step. */
 interface UnitHead {
-  lit: readonly THREE.BufferGeometry[];
-  marks: THREE.BufferGeometry;
+  lit: THREE.BufferGeometry[];
+  marks: THREE.BufferGeometry | null;
+  /** What is left to build, first thing first. */
+  steps: Array<() => void>;
 }
 
 const unitHeads = new WeakMap<FaceSculpt, UnitHead>();
 
-/** The face's geometry at unit radius, built the first time it is asked for. */
+/** The steps a face's geometry takes, each short enough to run between other work. */
+function stepsOf(head: UnitHead, face: FaceSculpt, palette: FighterPalette): Array<() => void> {
+  const surface = createFaceSurface(face);
+  const shell = startShell();
+  const columnSteps = Math.ceil(SHELL_POINT_COLUMNS / SHELL_COLUMNS_PER_STEP);
+  const keep = (geometry: THREE.BufferGeometry | null): void => {
+    if (geometry !== null) head.lit.push(geometry);
+  };
+  return [
+    ...Array.from({ length: columnSteps }, () => () => {
+      buildShellColumns(shell, surface, face, palette);
+    }),
+    () => keep(finishShell(shell, surface)),
+    () => keep(buildHair(surface, face, palette)),
+    () => keep(buildBeard(surface, face, palette)),
+    () => {
+      keep(buildEars(surface, face, palette));
+      keep(buildMoustache(surface, face, palette));
+    },
+    () => {
+      head.marks = buildFaceMarks(surface, face, palette);
+    },
+  ];
+}
+
+/** A face's head, begun if it was not yet. */
 function unitHeadOf(face: FaceSculpt, palette: FighterPalette): UnitHead {
   const known = unitHeads.get(face);
   if (known !== undefined) return known;
-  const surface = createFaceSurface(face);
-  const optional = [
-    buildEars(surface, face, palette),
-    buildBeard(surface, face, palette),
-    buildMoustache(surface, face, palette),
-  ].filter((geometry) => geometry !== null);
-  const lit = [buildShell(surface, face, palette), buildHair(surface, face, palette), ...optional];
-  const head = { lit, marks: buildFaceMarks(surface, face, palette) };
+  const head: UnitHead = { lit: [], marks: null, steps: [] };
+  head.steps = stepsOf(head, face, palette);
   unitHeads.set(face, head);
   return head;
 }
 
-/** Gets a face's geometry ready ahead of time, so a later build of this head costs almost nothing. */
-export function prepareSculptedHead(face: FaceSculpt, palette: FighterPalette): void {
-  unitHeadOf(face, palette);
+/** Runs one step of a face's head that is not done yet; returns false when none are left. */
+export function buildNextHeadStep(face: FaceSculpt, palette: FighterPalette): boolean {
+  const next = unitHeadOf(face, palette).steps.shift();
+  next?.();
+  return next !== undefined;
+}
+
+/** Runs whatever is left of a face's head. */
+function finishedHead(face: FaceSculpt, palette: FighterPalette): UnitHead {
+  while (buildNextHeadStep(face, palette));
+  return unitHeadOf(face, palette);
 }
 
 /** Adds the plain cap, sitting on the skull: one colour with a crease on top, no text or symbol. */
@@ -88,10 +124,10 @@ export function buildSculptedHead(
   materials: RigMaterials,
 ): THREE.Group {
   const { palette } = visual;
-  const unit = unitHeadOf(face, palette);
+  const unit = finishedHead(face, palette);
   const part = new PartBuilder();
   if (visual.worn.includes('plainCap')) addFittedCap(part, face, radius, palette.accent);
   for (const geometry of unit.lit) part.prepared(geometry.clone().scale(radius, radius, radius));
-  part.preparedFeature(unit.marks.clone().scale(radius, radius, radius));
+  if (unit.marks !== null) part.preparedFeature(unit.marks.clone().scale(radius, radius, radius));
   return part.build(materials);
 }

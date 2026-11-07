@@ -16,7 +16,7 @@ export const MODY_FACE: FaceSculpt = {
   ear: { y: -27, size: 38, flare: 66, back: -2 },
   brow: { ridge: 8, x: 14, y: 20, length: 52, thick: 4, arch: 3, fall: 3 },
   eye: { x: 40, y: 4, width: 14, open: 5, fall: 1, iris: 5, socket: 7 },
-  lips: { y: -69, width: 38, upper: 2, lower: 8, smile: 7, open: 4, teethPct: 40 },
+  lips: { y: -69, width: 38, upper: 2, lower: 8, smile: 6, open: 3, teethPct: 40 },
   crease: { bag: 100, smile: 120, forehead: 90, crow: 90 },
   hair: {
     hairline: [
@@ -76,8 +76,8 @@ export const SHAW_FACE: FaceSculpt = {
   ear: { y: -14, size: 30, flare: 58, back: 0 },
   brow: { ridge: 7, x: 14, y: 18, length: 46, thick: 3, arch: 3, fall: 6 },
   eye: { x: 38, y: 2, width: 13, open: 4, fall: 3, iris: 5, socket: 6 },
-  lips: { y: -66, width: 30, upper: 3, lower: 6, smile: 6, open: 0, teethPct: 0 },
-  crease: { bag: 110, smile: 90, forehead: 50, crow: 60 },
+  lips: { y: -66, width: 30, upper: 3, lower: 6, smile: 5, open: 0, teethPct: 0 },
+  crease: { bag: 100, smile: 90, forehead: 50, crow: 60 },
   hair: {
     hairline: [
       [-314, -20],
@@ -134,7 +134,7 @@ export const RAHOOL_FACE: FaceSculpt = {
   ear: { y: -8, size: 30, flare: 54, back: 0 },
   brow: { ridge: 7, x: 12, y: 20, length: 44, thick: 5, arch: 2, fall: 6 },
   eye: { x: 33, y: 2, width: 13, open: 5, fall: 3, iris: 5, socket: 7 },
-  lips: { y: -68, width: 26, upper: 3, lower: 5, smile: 2, open: 0, teethPct: 0 },
+  lips: { y: -68, width: 26, upper: 3, lower: 5, smile: 5, open: 0, teethPct: 0 },
   crease: { bag: 60, smile: 70, forehead: 70, crow: 60 },
   hair: {
     hairline: [
@@ -193,11 +193,11 @@ export const GAVEL_FACE: FaceSculpt = {
   jaw: { width: 80, height: 76, depth: 74, drop: 44 },
   chin: { width: 32, height: 18, drop: 104, forward: 42 },
   cheek: { x: 50, y: -18, size: 30, forward: 38 },
-  nose: { topY: 6, tipY: -38, length: 22, bridge: 11, tip: 14, wing: 22, wingSize: 11 },
+  nose: { topY: 6, tipY: -38, length: 22, bridge: 10, tip: 13, wing: 19, wingSize: 10 },
   ear: { y: -14, size: 34, flare: 58, back: 0 },
   brow: { ridge: 7, x: 14, y: 22, length: 46, thick: 4, arch: 4, fall: 4 },
   eye: { x: 36, y: 2, width: 14, open: 5, fall: 2, iris: 5, socket: 7 },
-  lips: { y: -74, width: 28, upper: 7, lower: 10, smile: 0, open: 2, teethPct: 0 },
+  lips: { y: -74, width: 28, upper: 3, lower: 6, smile: 5, open: 0, teethPct: 0 },
   crease: { bag: 90, smile: 100, forehead: 70, crow: 60 },
   hair: {
     hairline: [
@@ -244,7 +244,7 @@ export const AKHIL_FACE: FaceSculpt = {
   ear: { y: -8, size: 30, flare: 52, back: 0 },
   brow: { ridge: 5, x: 13, y: 20, length: 44, thick: 4, arch: 2, fall: 3 },
   eye: { x: 34, y: 2, width: 13, open: 5, fall: 1, iris: 5, socket: 5 },
-  lips: { y: -62, width: 26, upper: 3, lower: 6, smile: 8, open: 1, teethPct: 30 },
+  lips: { y: -62, width: 26, upper: 3, lower: 6, smile: 6, open: 3, teethPct: 30 },
   crease: { bag: 20, smile: 50, forehead: 0, crow: 30 },
   hair: {
     hairline: [
@@ -280,10 +280,10 @@ export const AKHIL_FACE: FaceSculpt = {
 
 /** Pushed: a leaner, longer face than the study, thin frames, the bushy moustache and the muffler. */
 export const KEJRI_FACE: FaceSculpt = {
-  skull: { width: 66, height: 83, depth: 92, rise: 25, back: 6 },
-  jaw: { width: 58, height: 72, depth: 64, drop: 42 },
+  skull: { width: 74, height: 83, depth: 92, rise: 25, back: 6 },
+  jaw: { width: 64, height: 72, depth: 66, drop: 42 },
   chin: { width: 24, height: 15, drop: 100, forward: 42 },
-  cheek: { x: 36, y: -14, size: 22, forward: 36 },
+  cheek: { x: 40, y: -14, size: 22, forward: 36 },
   nose: { topY: 6, tipY: -34, length: 13, bridge: 10, tip: 14, wing: 20, wingSize: 9 },
   ear: { y: -12, size: 33, flare: 64, back: -2 },
   brow: { ridge: 5, x: 12, y: 17, length: 44, thick: 3, arch: 3, fall: 2 },

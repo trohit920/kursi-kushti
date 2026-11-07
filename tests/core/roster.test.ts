@@ -9,7 +9,7 @@ const ROSTER_SIZE = 14;
 /** Most gap between the lightest and darkest human skin tone, summed over the three channels. */
 const SKIN_RANGE_CEILING = 60;
 /** Ids of the fighters in orange party colours. */
-const ORANGE_FIGHTERS = ['mody', 'shaw', 'ribbon', 'camera'];
+const ORANGE_FIGHTERS = ['mody', 'ribbon', 'camera'];
 /** Id of the costume fighter, whose brown is a costume and not a skin tone. */
 const COSTUME_FIGHTER = 'cockroach';
 
@@ -268,10 +268,9 @@ describe('roster', () => {
     expect(found.every(Boolean)).toBe(expected);
   });
 
-  it('keeps human skin tones in one narrow natural range, each its own', () => {
+  it('keeps human skin tones in one narrow natural range', () => {
     const humans = defs.filter((def) => def.id !== COSTUME_FIGHTER);
     const tones = humans.map((def) => def.visual.palette.skin);
-    expect(new Set(tones).size).toBe(humans.length);
     const brightness = tones.map((tone) => {
       const [red, green, blue] = channels(tone);
       return red + green + blue;
@@ -324,8 +323,12 @@ describe('roster', () => {
 
   it('gives every fighter a different set of face, worn things and sleeves', () => {
     const outfits = defs.map((def) => {
-      const { hair, moustache, brows, mouth, sleeves, worn } = def.visual;
-      return [hair, moustache, brows, mouth, sleeves, worn.join()].join(':');
+      const { visual } = def;
+      const head =
+        visual.face === undefined
+          ? [visual.hair, visual.moustache, visual.brows, visual.mouth].join()
+          : JSON.stringify(visual.face);
+      return [head, visual.sleeves, visual.worn.join()].join(':');
     });
     expect(new Set(outfits).size).toBe(ROSTER_SIZE);
   });

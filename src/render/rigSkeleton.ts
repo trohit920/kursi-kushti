@@ -78,6 +78,9 @@ const SCULPTED_NECK_FORWARD = -0.14;
 
 const SILHOUETTE_LIMB_FATTEN = 1.15;
 const SILHOUETTE_HEAD_FATTEN = 1.08;
+/** A sculpted head's centre sits at the eyes, so its ellipsoid is taller and sits a little lower. */
+const SCULPTED_BONE_DROP = 0.05;
+const SCULPTED_BONE_TALL = 1.28;
 
 /** Joints of one arm. */
 interface ArmJoints {
@@ -338,6 +341,18 @@ function limbBone(joint: THREE.Object3D, length: number, radius: number): Silhou
   return { joint, center: [0, -length * HALF, 0], radii: [fat, length * HALF + radius, fat] };
 }
 
+/** The head's ellipsoid: a sphere for a plain head, and hair to chin for a sculpted one. */
+function headBone(visual: FighterVisual, head: THREE.Group, size: number): SilhouetteBone {
+  if (visual.face === undefined) {
+    return { joint: head, center: [0, 0, 0], radii: [size, size, size] };
+  }
+  return {
+    joint: head,
+    center: [0, -size * SCULPTED_BONE_DROP, 0],
+    radii: [size, size * SCULPTED_BONE_TALL, size],
+  };
+}
+
 /** Rough ellipsoids for a body: enough to read as the fighter, at a tiny share of its triangles. */
 export function silhouetteBones(visual: FighterVisual, skeleton: Skeleton): SilhouetteBone[] {
   const { pelvis, spine, head, leftArm, rightArm, leftLeg, rightLeg } = skeleton;
@@ -349,7 +364,7 @@ export function silhouetteBones(visual: FighterVisual, skeleton: Skeleton): Silh
   const legLength = visual.legLength / UNITS;
   const bones: SilhouetteBone[] = [
     { joint: spine, center: [0, height * HALF, 0], radii: [width, height * HALF, width] },
-    { joint: head, center: [0, 0, 0], radii: [headSize, headSize, headSize] },
+    headBone(visual, head, headSize),
     { joint: pelvis, center: [0, 0, 0], radii: [width, width, width * TORSO_DEPTH_SCALE] },
   ];
   for (const arm of [leftArm, rightArm]) {

@@ -1,7 +1,7 @@
 /**
  * The skin and hair of a sculpted head as meshes: one shell over every direction from the head's
- * centre, with the sampling packed toward the face and colour and finish carried per vertex, a finer
- * patch for the nose, and a pair of ears. These are the head's lit surfaces; the marks live elsewhere.
+ * centre, with the sampling packed toward the face and colour and finish carried per vertex, built in
+ * short steps, and a pair of ears. These are the head's lit surfaces; the marks live elsewhere.
  */
 
 import type * as THREE from 'three';
@@ -23,8 +23,8 @@ import { type FaceSurface, smoothStep } from './faceSurface';
 const HUNDREDTH = 0.01;
 const ITEM_3 = 3;
 /** Columns around and rows up the shell; a shell has twice their product in triangles. */
-const SHELL_COLUMNS = 62;
-const SHELL_ROWS = 46;
+const SHELL_COLUMNS = 58;
+const SHELL_ROWS = 42;
 /** Share of a straight line in each warp: lower packs more of the grid into the face. */
 const YAW_LINEAR = 0.3;
 const PITCH_LINEAR = 0.36;
@@ -48,6 +48,8 @@ const FOLD_PAST_MOUTH = 4;
 const TEMPLE_SHADE = 0.84;
 const TEMPLE_FROM = 0.45;
 const TEMPLE_TO = 0.75;
+/** Height above the head's centre at which the temples are fully in shade, in head radii. */
+const TEMPLE_UP = 0.3;
 const BLUSH_COLOR = 0xc25a48;
 const BLUSH_SHARE = 0.22;
 const BLUSH_SPREAD = 0.2;
@@ -109,7 +111,7 @@ export function skinTone(face: FaceSculpt, base: VertexColor, p: Point3): Vertex
     NOSE_SHADOW_WIDTH,
     NOSE_SHADOW_HEIGHT,
   );
-  const temple = smoothStep(TEMPLE_FROM, TEMPLE_TO, side) * smoothStep(0, 0.3, y);
+  const temple = smoothStep(TEMPLE_FROM, TEMPLE_TO, side) * smoothStep(0, TEMPLE_UP, y);
   const shade =
     (1 - (1 - SOCKET_SHADE) * socket * front) *
     (1 - (1 - JAW_SHADE) * jaw) *
@@ -122,29 +124,31 @@ export function skinTone(face: FaceSculpt, base: VertexColor, p: Point3): Vertex
   return shadeColor(mixColor(base, toVertexColor(BLUSH_COLOR), warm), shade);
 }
 
-/** Appends one vertex of the bare skin. */
+/** Appends one vertex of the bare skin; returns how far out it is, to start the next march from. */
 function pushShellVertex(
   mesh: MeshArrays,
   surface: FaceSurface,
   face: FaceSculpt,
   skin: VertexColor,
-  yaw: number,
-  pitch: number,
-): void {
+  angles: { yaw: number; pitch: number; near: number | undefined },
+): number {
+  const { yaw, pitch, near } = angles;
   const dx = Math.sin(yaw) * Math.cos(pitch);
   const dy = Math.sin(pitch);
   const dz = Math.cos(yaw) * Math.cos(pitch);
-  const radius = surface.fullRadius(dx, dy, dz);
+  const radius = surface.fullRadius(dx, dy, dz, near);
   const p: Point3 = [dx * radius, dy * radius, dz * radius];
   pushVertex(mesh, p, [dx, dy, dz], skinTone(face, skin, p), 'skin');
+  return radius;
 }
 
-/** True when a place on the skin lies well under hair, so nothing there can be seen. */
+/** True when a place on the skin lies well under hair or beard, so nothing there can be seen. */
 function hidden(surface: FaceSurface, mesh: MeshArrays, vertex: number): boolean {
   const x = mesh.positions[vertex * ITEM_3] ?? 0;
   const y = mesh.positions[vertex * ITEM_3 + 1] ?? 0;
   const z = mesh.positions[vertex * ITEM_3 + 2] ?? 0;
-  return surface.hairShare(x, y, z) === 1 && surface.hairLift(x, y, z) > HIDDEN_LIFT;
+  if (surface.hairShare(x, y, z) === 1 && surface.hairLift(x, y, z) > HIDDEN_LIFT) return true;
+  return surface.beardShare(x, y, z) === 1 && surface.beardLift(x, y) > HIDDEN_LIFT;
 }
 
 /** Makes the two ends of each shell row, which are one place, share one normal. */
@@ -163,21 +167,48 @@ function closeShellSeam(geometry: THREE.BufferGeometry): void {
   }
 }
 
-/** Builds the head's bare skin, leaving out what lies well under the hair. */
-export function buildShell(
+/** A bare skin under construction, one run of columns at a time. */
+export interface ShellWork {
+  mesh: MeshArrays;
+  /** How far out each row of the last column came, to start the next column's marches from. */
+  lastColumn: Array<number | undefined>;
+  nextColumn: number;
+}
+
+/** Starts a bare skin. */
+export function startShell(): ShellWork {
+  return { mesh: emptyArrays(), lastColumn: [], nextColumn: 0 };
+}
+
+/** How many columns of points a shell has. */
+export const SHELL_POINT_COLUMNS = SHELL_COLUMNS + 1;
+/** The columns of a shell's build that one step does. */
+export const SHELL_COLUMNS_PER_STEP = 16;
+
+/** Builds the next run of a shell's columns; returns true when none are left. */
+export function buildShellColumns(
+  work: ShellWork,
   surface: FaceSurface,
   face: FaceSculpt,
   palette: FighterPalette,
-): THREE.BufferGeometry {
-  const mesh = emptyArrays();
+): boolean {
   const skin = toVertexColor(palette.skin);
-  for (let c = 0; c <= SHELL_COLUMNS; c++) {
+  const end = Math.min(work.nextColumn + SHELL_COLUMNS_PER_STEP, SHELL_COLUMNS + 1);
+  for (let c = work.nextColumn; c < end; c++) {
     const yaw = Math.PI * warp((c / SHELL_COLUMNS) * 2 - 1, YAW_LINEAR);
     for (let r = 0; r <= SHELL_ROWS; r++) {
       const pitch = (Math.PI / 2) * warp((r / SHELL_ROWS) * 2 - 1, PITCH_LINEAR);
-      pushShellVertex(mesh, surface, face, skin, yaw, pitch);
+      const near = work.lastColumn[r];
+      work.lastColumn[r] = pushShellVertex(work.mesh, surface, face, skin, { yaw, pitch, near });
     }
   }
+  work.nextColumn = end;
+  return end > SHELL_COLUMNS;
+}
+
+/** Joins a shell's columns into a surface, leaving out what lies well under hair or beard. */
+export function finishShell(work: ShellWork, surface: FaceSurface): THREE.BufferGeometry {
+  const { mesh } = work;
   const stride = SHELL_ROWS + 1;
   for (let c = 0; c < SHELL_COLUMNS; c++) {
     for (let r = 0; r < SHELL_ROWS; r++) {

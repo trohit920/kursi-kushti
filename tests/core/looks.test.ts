@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
+import type { FaceSculpt } from '../../src/core/faceTypes';
 import type { FighterVisual, MoveProp } from '../../src/core/types';
 import { ROSTER_IDS } from './helpers';
 
@@ -15,9 +16,14 @@ const GREEN_SHIFT = 8;
 const WHITE_HAIR_FLOOR = 0xd8;
 const GREY_HAIR_FLOOR = 0x70;
 const DARK_HAIR_CEILING = 0x60;
-const STOCKY_TORSO = 90;
-const SLIM_TORSO = 50;
+const STOCKY_TORSO = 70;
+const SLIM_TORSO = 54;
 const TALL_LEG = 80;
+/** Face measures that read as a different head at match size. */
+const FULL_CROWN = 157;
+const THICK_HAIR = 12;
+const FULL_BEARD = 6;
+const THIN_FRAME = 2;
 const LIGHT_SHIRT_FLOOR = 0xb0;
 /** Fewest of the look features two rivals from one party or one colour must differ in. */
 const RIVAL_DIFFERENCES = 4;
@@ -45,7 +51,6 @@ const PARTY_HUES: Readonly<Record<string, readonly [number, number, number]>> = 
 /** Party colour family of the biggest cloth areas of each fighter. */
 const PARTY_OF: Readonly<Record<string, string>> = {
   mody: 'orange',
-  shaw: 'orange',
   rahool: 'sky',
   gavel: 'sky',
   akhil: 'red',
@@ -151,19 +156,22 @@ function buildClass(visual: FighterVisual): string {
 
 /** The features of a look that change how a fighter reads at small size. */
 function featuresOf(visual: FighterVisual): string[] {
-  const isEyewear = (item: string): boolean => item === 'spectacles' || item === 'thinGlasses';
-  const eyewear = visual.worn.filter(isEyewear);
-  const accessories = visual.worn.filter((item) => !isEyewear(item));
-  return [
-    visual.hair,
-    visual.beard,
-    visual.moustache,
-    visual.hem,
-    visual.sleeves,
-    buildClass(visual),
-    eyewear.join() || 'bare',
-    accessories.join() || 'plain',
-  ];
+  const { face } = visual;
+  const shared = [visual.hem, visual.sleeves, buildClass(visual), visual.worn.join() || 'plain'];
+  if (face === undefined) return [visual.hair, visual.beard, visual.moustache, 'bare', ...shared];
+  const hairClass =
+    face.hair.crown < FULL_CROWN ? 'bald' : face.hair.thick >= THICK_HAIR ? 'thick' : 'short';
+  const beardClass =
+    face.beard === null ? 'none' : face.beard.thick >= FULL_BEARD ? 'full' : 'short';
+  const glasses = face.glasses === null ? 'bare' : face.glasses.topBar > 0 ? 'browline' : 'wire';
+  return [hairClass, beardClass, face.moustache === null ? 'none' : 'some', glasses, ...shared];
+}
+
+/** The face of a leader. */
+function faceOf(id: string): FaceSculpt {
+  const { face } = getFighterDef(id).visual;
+  if (face === undefined) throw new Error(`${id} has no face data`);
+  return face;
 }
 
 /** Number of features in which two looks differ. */
@@ -179,25 +187,26 @@ describe('caricature looks', () => {
   it('draws Mody with white swept hair, a full beard, half sleeves and a jacket', () => {
     const { visual } = getFighterDef('mody');
     expect(floorOf(visual.palette.hair)).toBeGreaterThanOrEqual(WHITE_HAIR_FLOOR);
-    expect(visual.hair).toBe('swept');
-    expect(visual.beard).toBe('full');
+    expect(faceOf('mody').hair.sparsePct).toBeGreaterThan(0);
+    expect(faceOf('mody').beard?.thick).toBeGreaterThanOrEqual(FULL_BEARD);
     expect(visual.sleeves).toBe('half');
     expect(visual.palette.vest).not.toBe(visual.palette.shirt);
   });
 
-  it('draws Shaw stocky in a plain light kurta with glasses and grey stubble', () => {
+  it('draws Shaw stocky in a pale kurta with no stole, glasses and grey stubble', () => {
     const { visual } = getFighterDef('shaw');
     expect(visual.torsoWidth).toBeGreaterThanOrEqual(STOCKY_TORSO);
-    expect(worn('shaw')).toContain('spectacles');
-    expect(visual.beard).toBe('short');
+    expect(faceOf('shaw').glasses).not.toBeNull();
+    expect(faceOf('shaw').beard?.greyPct).toBeGreaterThan(0);
+    expect(worn('shaw')).not.toContain('stole');
     expect(visual.palette.vest).toBe(visual.palette.shirt);
-    expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(0x50);
+    expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(LIGHT_SHIRT_FLOOR);
     expect(visual.hem).not.toBe('none');
   });
 
   it('draws Rahool with a short beard and a T-shirt', () => {
     const { visual } = getFighterDef('rahool');
-    expect(visual.beard).toBe('short');
+    expect(faceOf('rahool').beard).not.toBeNull();
     expect(visual.sleeves).toBe('half');
     expect(visual.hem).toBe('none');
     expect(visual.palette.vest).toBe(visual.palette.shirt);
@@ -225,14 +234,16 @@ describe('caricature looks', () => {
 
   it('draws Kejri slim with a moustache, thin glasses and a muffler', () => {
     const { visual } = getFighterDef('kejri');
-    expect(visual.moustache).toBe('trim');
-    expect(worn('kejri')).toEqual(expect.arrayContaining(['thinGlasses', 'muffler']));
+    expect(faceOf('kejri').moustache).not.toBeNull();
+    expect(faceOf('kejri').glasses?.frame).toBeLessThanOrEqual(THIN_FRAME);
+    expect(worn('kejri')).toContain('muffler');
     expect(visual.torsoWidth).toBeLessThanOrEqual(SLIM_TORSO);
   });
 
   it('draws the Convenor as a costume with no real person features', () => {
     const { visual } = getFighterDef('cockroach');
     expect(worn('cockroach')).toEqual(expect.arrayContaining(['bugHood', 'bugShell']));
+    if (visual.face !== undefined) throw new Error('the Convenor stays a costume');
     expect(visual.hair).toBe('hooded');
     expect(visual.beard).toBe('none');
     expect(visual.moustache).toBe('none');
@@ -244,7 +255,7 @@ describe('caricature looks', () => {
     const { visual } = getFighterDef('tez');
     expect(visual.legLength).toBeGreaterThanOrEqual(TALL_LEG);
     expect(visual.limbRadius).toBeGreaterThanOrEqual(11);
-    expect(visual.beard).toBe('short');
+    expect(faceOf('tez').beard).not.toBeNull();
     expect(worn('tez')).toContain('stole');
   });
 
@@ -258,7 +269,8 @@ describe('caricature looks', () => {
 
   it('draws Maya with bobbed hair and salwar-kameez at an ordinary build', () => {
     const { visual } = getFighterDef('maya');
-    expect(visual.hair).toBe('bob');
+    expect(faceOf('maya').hair.thick).toBeGreaterThanOrEqual(THICK_HAIR);
+    expect(faceOf('maya').ear.size).toBe(0);
     expect(visual.hem).toBe('kameez');
     expect(visual.legCut).toBe('baggy');
     const others = Object.values(FIGHTERS).filter((def) => def.id !== 'maya');
@@ -275,22 +287,23 @@ describe('caricature looks', () => {
     expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(0xe0);
   });
 
-  it('draws Ribbon stocky with a short beard and scissors on the belt', () => {
+  it('draws Ribbon stocky with a trimmed beard and scissors on the belt', () => {
     const { visual } = getFighterDef('ribbon');
     expect(visual.torsoWidth).toBeGreaterThanOrEqual(STOCKY_TORSO);
-    expect(visual.beard).toBe('short');
+    expect(faceOf('ribbon').beard?.thick).toBeLessThan(FULL_BEARD);
     expect(worn('ribbon')).toContain('beltScissors');
   });
 
   it('draws Camera with grey hair, glasses and a camera on a strap', () => {
     const { visual } = getFighterDef('camera');
     expect(floorOf(visual.palette.hair)).toBeGreaterThanOrEqual(GREY_HAIR_FLOOR);
-    expect(worn('camera')).toEqual(expect.arrayContaining(['spectacles', 'neckCamera']));
+    expect(faceOf('camera').glasses?.topBar).toBeGreaterThan(0);
+    expect(worn('camera')).toContain('neckCamera');
   });
 
   it('draws Anna with black hair and moustache, a white shirt and a black-red scarf', () => {
     const { visual } = getFighterDef('anna');
-    expect(visual.moustache).not.toBe('none');
+    expect(faceOf('anna').moustache).not.toBeNull();
     expect(worn('anna')).toContain('bandedScarf');
     expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(0xe0);
     expect(inFamily(visual.palette.accent, 'red')).toBe(true);
@@ -300,8 +313,8 @@ describe('caricature looks', () => {
   it.each(ROSTER_IDS)(
     'gives %s a moustache with any beard, so no beard reads as a bare-lip style',
     (id) => {
-      const { visual } = getFighterDef(id);
-      if (visual.beard !== 'none') expect(visual.moustache).not.toBe('none');
+      const { face } = getFighterDef(id).visual;
+      if (face !== undefined && face.beard !== null) expect(face.moustache).not.toBeNull();
     },
   );
 
@@ -331,10 +344,9 @@ describe('caricature looks', () => {
 
   it('gives Palti a firm face and a build that is slim, not diminished', () => {
     const { visual } = getFighterDef('palti');
-    expect(visual.brows).toBe('bushy');
-    expect(visual.mouth).toBe('smirk');
+    expect(faceOf('palti').eye.open).toBeGreaterThanOrEqual(4);
     expect(visual.limbRadius).toBe(8);
-    expect(visual.torsoWidth).toBeGreaterThanOrEqual(46);
+    expect(visual.torsoWidth).toBeGreaterThanOrEqual(50);
     expect(visual.torsoWidth).toBeLessThanOrEqual(SLIM_TORSO);
   });
 
@@ -373,7 +385,8 @@ describe('caricature looks', () => {
 
   it.each(ROSTER_IDS)('names nothing religious or symbolic in the look of %s', (id) => {
     const { visual } = getFighterDef(id);
-    const names = [visual.hair, visual.specialProp ?? '', visual.superProp ?? '', ...visual.worn];
+    const hair = visual.face === undefined ? [visual.hair] : [];
+    const names = [...hair, visual.specialProp ?? '', visual.superProp ?? '', ...visual.worn];
     for (const name of names) {
       const words = name.split(/(?=[A-Z])/).map((word) => word.toLowerCase());
       expect(words.filter((word) => FORBIDDEN_LOOK_WORDS.includes(word))).toEqual([]);
