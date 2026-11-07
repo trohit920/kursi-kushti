@@ -232,7 +232,8 @@ body[data-screen="about"] footer {
   text-shadow: none;
 }
 
-.menu-item:disabled {
+.menu-item:disabled,
+.menu-item.arming {
   cursor: default;
   opacity: 0.55;
 }

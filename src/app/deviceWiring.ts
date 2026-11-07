@@ -7,7 +7,7 @@
 import { browserPads } from '../input/padInput';
 import { PadMenuInput } from '../input/padMenuInput';
 import { liveViewport, onViewportChange } from '../render/viewportWatch';
-import { heldInputs } from '../ui/heldWatch';
+import { pressWatch } from '../ui/heldWatch';
 import { LandscapeHint } from '../ui/landscapeHint';
 import { touchMode } from '../ui/touchMode';
 import type { Game } from './game';
@@ -21,7 +21,7 @@ export interface DeviceWiringDeps {
 /** Starts touch detection, the landscape hint and the gamepad menu reader. */
 export function wireDevices(deps: DeviceWiringDeps): void {
   const touch = touchMode();
-  heldInputs();
+  pressWatch();
   const hint = new LandscapeHint({
     size: liveViewport,
     isCoarsePrimary: () => touch.isCoarsePrimary(),

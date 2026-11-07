@@ -1,13 +1,12 @@
 /**
  * A keyboard-first list of real buttons. Arrow keys or WASD move focus and wrap, J or Enter or Space
  * activate, and a mouse hover moves focus too, so there is only ever one highlight. An optional arm
- * delay keeps the buttons inert until the game keys have gone quiet, so a mash cannot press them; a
- * list that opens early still takes a deliberate finger or mouse, and looks armed for it.
+ * delay keeps the buttons inert and dim until the page has gone quiet, so a mash by key or finger cannot
+ * press them; a list that opens early still takes a deliberate finger or mouse, and looks armed for it.
  */
 
-import { isGameKey } from '../../input/keyboard';
-import { heldInputs } from '../heldWatch';
-import { quietSinceAfterKey, rematchPressCounts } from '../rematchGuard';
+import { pressWatch } from '../heldWatch';
+import { arrivalOpensEarly, quietSinceAfterKey, rematchPressCounts } from '../rematchGuard';
 
 /** One entry of the list. */
 export interface MenuItem {
@@ -24,6 +23,8 @@ export interface MenuItem {
 const NEXT_KEYS: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD']);
 const PREVIOUS_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA']);
 const ACTIVATE_KEY = 'KeyJ';
+const ARMING_CLASS = 'arming';
+const ARIA_DISABLED = 'aria-disabled';
 
 /** A built list. */
 export class MenuList {
@@ -31,7 +32,9 @@ export class MenuList {
   private readonly buttons: HTMLButtonElement[];
   private readonly armDelayMs: number;
   private readonly opensEarly: boolean;
-  private heldOnArrival = false;
+  private openEarly = false;
+  private arrivedMs = 0;
+  private stopWatchingPresses: (() => void) | null = null;
   private quietSinceMs: number | null = null;
   private armTimer: number | null = null;
 
@@ -49,16 +52,24 @@ export class MenuList {
       this.buttons[0]?.focus();
       return;
     }
-    this.quietSinceMs = performance.now();
-    this.heldOnArrival = heldInputs().anyHeld();
-    const inert = !this.opensEarly || this.heldOnArrival;
-    for (const button of this.buttons) button.disabled = inert;
+    const presses = pressWatch();
+    this.arrivedMs = performance.now();
+    this.quietSinceMs = this.arrivedMs;
+    this.openEarly =
+      this.opensEarly &&
+      arrivalOpensEarly({
+        nowMs: this.arrivedMs,
+        lastPressMs: presses.lastPressMs(),
+        arrivedByClick: presses.inClick(),
+        held: presses.held.anyHeld(),
+      });
+    this.showArming(!this.openEarly);
+    this.stopWatchingPresses = presses.onPress(() => this.noteMash());
     this.startArmTimer();
   }
 
   /** Moves focus or activates; returns true when the key was used. */
   onKey(event: KeyboardEvent): boolean {
-    if (this.armTimer !== null && isGameKey(event.code) && !event.repeat) this.noteMash();
     if (NEXT_KEYS.has(event.code)) return this.moveFocus(event, 1);
     if (PREVIOUS_KEYS.has(event.code)) return this.moveFocus(event, -1);
     if (event.code !== ACTIVATE_KEY || event.repeat) return false;
@@ -67,22 +78,35 @@ export class MenuList {
     return focused !== undefined;
   }
 
-  /** Cancels a pending arm timer. */
+  /** Cancels a pending arm timer and stops watching for presses. */
   dispose(): void {
     if (this.armTimer !== null) window.clearTimeout(this.armTimer);
     this.armTimer = null;
+    this.stopWatchingPresses?.();
+    this.stopWatchingPresses = null;
   }
 
   /** Arms the buttons once the delay has passed with no timer restart. */
   private startArmTimer(): void {
     this.armTimer = window.setTimeout(() => {
       this.armTimer = null;
-      for (const button of this.buttons) button.disabled = false;
+      this.stopWatchingPresses?.();
+      this.stopWatchingPresses = null;
+      this.showArming(false);
       this.buttons[0]?.focus();
     }, this.armDelayMs);
   }
 
-  /** A game key pressed while arming: the quiet window starts again from now. */
+  /** Dims the buttons while a press would be refused; a disabled button would hide presses from the page. */
+  private showArming(arming: boolean): void {
+    for (const button of this.buttons) {
+      button.classList.toggle(ARMING_CLASS, arming);
+      if (arming) button.setAttribute(ARIA_DISABLED, 'true');
+      else button.removeAttribute(ARIA_DISABLED);
+    }
+  }
+
+  /** A press while arming: the quiet window starts again from now. */
   private noteMash(): void {
     const now = performance.now();
     this.quietSinceMs = quietSinceAfterKey(this.quietSinceMs, now);
@@ -127,8 +151,9 @@ export class MenuList {
       quietSinceMs: this.quietSinceMs,
       nowMs: performance.now(),
       byPointer: event.detail > 0,
-      opensEarly: this.opensEarly,
-      heldOnArrival: this.heldOnArrival,
+      openEarly: this.openEarly,
+      arrivedMs: this.arrivedMs,
+      pressBeganMs: pressWatch().lastPressMs() ?? this.arrivedMs,
     });
   }
 

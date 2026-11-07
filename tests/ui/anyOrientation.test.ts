@@ -85,3 +85,20 @@ describe('playing in any orientation', () => {
     expect(PHONE_CSS).toContain('env(safe-area-inset-bottom)');
   });
 });
+
+describe('buttons after a fight', () => {
+  it('stay clear of the control positions on touch', () => {
+    expect(PHONE_CSS).toContain('body.touch-ui .bracket-action');
+    expect(PHONE_CSS).toContain('margin-bottom: calc(var(--keys-stack) - var(--footer-room))');
+    expect(PHONE_CSS).toContain('body.touch-ui .results-panel .menu-list');
+  });
+});
+
+describe('select at the shortest screens', () => {
+  it('gives up the roster height and every long line so the action fits', () => {
+    const block = /@media \(max-height: 270px\) \{[\s\S]*?\n\}/.exec(PHONE_CSS)?.[0] ?? '';
+    expect(block).toContain('.dossier-archetype');
+    expect(block).toContain('height: 38px');
+    expect(block).toContain('--footer-room: calc(18px');
+  });
+});

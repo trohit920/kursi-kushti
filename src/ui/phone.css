@@ -315,9 +315,37 @@ body.touch-ui .creator-input {
 
 /* At this height there is only room for the name and the action. */
 @media (max-height: 270px) {
+  .screen {
+    --footer-room: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .dossier {
+    padding-top: 0;
+  }
+
   .dossier-passive,
-  .dossier-locked {
+  .dossier-locked,
+  .dossier-archetype {
     display: none;
+  }
+
+  .dossier-name {
+    overflow: hidden;
+    font-size: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tile,
+  .roster.two-rows .tile,
+  body.touch-ui .roster.two-rows .tile {
+    height: 38px;
+  }
+
+  .roster,
+  .roster.two-rows {
+    row-gap: 5px;
+    margin-top: 14px;
   }
 }
 
@@ -465,5 +493,43 @@ body.touch-ui .creator-input {
 
   .bracket-columns {
     gap: 6px;
+  }
+}
+
+/* Buttons that follow a fight stay clear of where the fingers were: a mash must not land on them. */
+body.touch-ui .bracket-action {
+  align-items: center;
+}
+
+@media (min-aspect-ratio: 6 / 5) {
+  body.touch-ui .results-panel .menu-list {
+    margin-left: calc(var(--joystick-size) + 8px - var(--gutter));
+  }
+}
+
+@media (max-aspect-ratio: 6 / 5) {
+  :root {
+    --keys-stack: calc(
+      3 *
+      var(--screen-key-size) +
+      4 *
+      var(--screen-key-gap) +
+      max(0.8 * var(--screen-key-size), 44px) +
+      24px +
+      env(safe-area-inset-bottom)
+    );
+  }
+
+  .fight-list,
+  .bracket-action {
+    margin-bottom: calc(var(--keys-stack) - var(--footer-room));
+  }
+
+  .bracket-action {
+    align-items: center;
+  }
+
+  .screen-results {
+    align-items: flex-start;
   }
 }

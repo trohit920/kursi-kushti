@@ -196,3 +196,6 @@
 - Painted maps: `paintedMapBudget` is open on desktop and 32 MB on coarse or low-memory devices. `holdArenaMaps` holds a match's maps from before painting until the view is built; the weave is held for good.
 - `startDeadline`: 20 s of silence or a 60 s hard limit; steps report through `render/startProgress.ts`. Phones stop at medium until a real one has been measured (`highestTierFor`). `Array.prototype.at` polyfill removed: every `.at(` in the chunks is `Ray.at`. `scripts/checkChunks.mjs` is plain node with no `import.meta.main`, which on older Node would have skipped the check silently.
 - Short screens: the select dossier gives up moves first, then passive text below 270 px, and keeps its action above the roster. Callouts sit below the meters. `[hidden]` now beats any display rule.
+
+## Task 31 fix round 2
+- `ui/heldWatch.ts` (`pressWatch`) records every pointer press and game key; a guarded list arms 600 ms after the last. Lists dim with `.arming`, not `disabled`, so presses stay visible to the page. Pre-match opens early only if nothing was held, nothing was pressed in the 600 ms before arrival unless a click brought it up, and the press began at least 200 ms after arrival. Fight, bracket and results moved clear of the control positions. Select at 270 px high or less keeps NOMINATE and EDIT in view.
