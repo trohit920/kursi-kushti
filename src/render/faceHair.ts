@@ -1,14 +1,16 @@
 /**
  * Hair and beard of a sculpted head as their own lit surfaces. Each mesh starts exactly on its edge, the
  * hairline or the beard line, so the edge stays crisp at any size, however coarse the skin below it. The
- * hair's grid runs front to back around the side axis, so its combed strands never bunch at the crown.
+ * hair's grid runs from the hairline up to the crown, the way short hair lies on a head.
  */
 
 import type * as THREE from 'three';
 import type { FaceSculpt } from '../core/faceTypes';
+import type { FighterPalette } from '../core/types';
 import {
   emptyArrays,
   type MeshArrays,
+  mixColor,
   type Point3,
   pushVertex,
   shadeColor,
@@ -21,20 +23,15 @@ import { curveAt, type FaceSurface, smoothStep } from './faceSurface';
 const HUNDREDTH = 0.01;
 const SEARCH_STEPS = 14;
 
-const HAIR_COLUMNS = 42;
-const HAIR_ROWS = 13;
-/** The sweep of the hair's grid: its columns run between these angles off straight up. */
-const SWEEP_FRONT = 2.6;
-const SWEEP_BACK = -2.8;
-/** How close a column may run to the head's side poles, as a share of a quarter turn. */
-const COLUMN_REACH = 0.97;
-const HAIR_RAMP = 0.1;
-/** Hair thins away over this share of the columns nearest each side. */
-const HAIR_SIDE_RAMP = 0.16;
+const HAIR_COLUMNS = 52;
+const HAIR_ROWS = 11;
+/** Share of a straight line in the warp of the columns: lower packs more of them toward the face. */
+const YAW_PACK = 0.5;
+const HAIR_RAMP = 0.12;
 /** Times the strand pattern repeats across a whole hair or beard mesh. */
 const STRAND_TILES = 7;
 const HAIR_EDGE_SHADE = 0.86;
-const LOCK_SHADE = 0.68;
+const LOCK_SHADE = 0.84;
 const LOCK_ROOT_SHADE = 0.9;
 
 const BEARD_COLUMNS = 40;
@@ -49,31 +46,28 @@ const BEARD_SHADE = 0.72;
 const BEARD_STRAND_RATE = 40;
 const BEARD_WAVE = 0.8;
 const BEARD_ROOT_SHADE = 0.84;
+/** How much skin shows through a beard at its top edge, and over what share of its rows. */
+const BEARD_THIN_TOP = 0.32;
+const BEARD_THIN_ROWS = 0.3;
 
-/** Unit direction of a hair grid point: the column leans toward a side, the sweep goes over the top. */
-function hairDirection(column: number, sweep: number): Point3 {
-  const lean = (Math.PI / 2) * COLUMN_REACH * column;
-  const ring = Math.cos(lean);
-  return [Math.sin(lean), ring * Math.cos(sweep), ring * Math.sin(sweep)];
-}
-
-/** Searches along a column between a place with hair and a place without for the hairline. */
-function hairlineSweep(
-  surface: FaceSurface,
-  column: number,
-  inside: number,
-  outside: number,
-): number {
-  let hit = inside;
-  let miss = outside;
-  for (let step = 0; step < SEARCH_STEPS; step++) {
-    const middle = (hit + miss) / 2;
-    const [x, y, z] = hairDirection(column, middle);
-    if (surface.hairShare(x, y, z) > 0.5) hit = middle;
-    else miss = middle;
-  }
-  return hit;
-}
+const GREY_COLOR = 0xa8a7a6;
+/** Hair is grey by its full share below the low height, in head radii, and not at all above the high. */
+const GREY_LOW = 0.15;
+const GREY_HIGH = 0.72;
+/** Hair is thin across the front and crown, and full from these yaws round to the back. */
+const SPARSE_FULL_YAW = 0.7;
+const SPARSE_END_YAW = 1.7;
+const SPARSE_FLOOR = 0.35;
+const SPARSE_WISP = 0.65;
+const WISP_RATE = 34;
+/** Thin hair fades further into the scalp as it nears the hairline, leaving no hard rim. */
+const SPARSE_EDGE = 0.8;
+const SPARSE_EDGE_SHARE = 0.4;
+/** A parting shows as a pale line across the front of the head. */
+const PART_END_YAW = 1.3;
+const PART_END_SHARE = 0.28;
+const PART_LINE_WIDTH = 0.022;
+const PART_SHOW = 0.2;
 
 /** Colour of a lock of hair at a column: bands of light and shade that run with the comb. */
 function lockTone(base: VertexColor, column: number, row: number, locks: number): VertexColor {
@@ -82,6 +76,28 @@ function lockTone(base: VertexColor, column: number, row: number, locks: number)
   const root = LOCK_ROOT_SHADE + (1 - LOCK_ROOT_SHADE) * row;
   const edge = HAIR_EDGE_SHADE + (1 - HAIR_EDGE_SHADE) * smoothStep(0, HAIR_RAMP, row);
   return shadeColor(base, strand * root * edge);
+}
+
+/** Finishes a hair colour: grey low on the sides, scalp through thin hair, and the line of a parting. */
+function hairTone(
+  face: FaceSculpt,
+  tones: { lock: VertexColor; skin: VertexColor },
+  place: { x: number; y: number; yaw: number; share: number },
+): VertexColor {
+  const { hair } = face;
+  const h = HUNDREDTH;
+  const grey = hair.greyPct * h * (1 - smoothStep(GREY_LOW, GREY_HIGH, place.y));
+  let color = mixColor(tones.lock, toVertexColor(GREY_COLOR), grey);
+  const crownward = 1 - smoothStep(SPARSE_FULL_YAW, SPARSE_END_YAW, Math.abs(place.yaw));
+  const wisp = (1 + Math.sin(place.yaw * WISP_RATE)) / 2;
+  const hairlineFade = 1 + SPARSE_EDGE * (1 - smoothStep(0, SPARSE_EDGE_SHARE, place.share));
+  const strength = (SPARSE_FLOOR + wisp * SPARSE_WISP) * hairlineFade;
+  const scalp = Math.min(1, hair.sparsePct * h * crownward * strength);
+  color = mixColor(color, tones.skin, scalp);
+  const beyond = place.share > PART_END_SHARE || Math.abs(place.yaw) > PART_END_YAW;
+  if (hair.partDepth === 0 || beyond) return color;
+  const off = (place.x - hair.partX * h) / PART_LINE_WIDTH;
+  return mixColor(color, tones.skin, PART_SHOW * Math.exp(-off * off));
 }
 
 /** Appends the triangles of a grid laid out by column then row. */
@@ -103,29 +119,31 @@ function pushGrid(
   }
 }
 
-/** Adds the hair: columns from the front hairline, over the crown, to the nape. */
+/** Adds the hair: columns round the head, each from its place on the hairline up to the crown. */
 export function buildHair(
   surface: FaceSurface,
   face: FaceSculpt,
-  hairColor: number,
+  palette: FighterPalette,
 ): THREE.BufferGeometry {
   const mesh = emptyArrays();
-  const base = toVertexColor(hairColor);
-  const locks = face.hair.locks;
+  const base = toVertexColor(palette.hair);
+  const skin = toVertexColor(palette.skin);
   for (let c = 0; c <= HAIR_COLUMNS; c++) {
-    const column = (c / HAIR_COLUMNS) * 2 - 1;
-    const front = hairlineSweep(surface, column, 0, SWEEP_FRONT);
-    const back = hairlineSweep(surface, column, 0, SWEEP_BACK);
+    const across = (c / HAIR_COLUMNS) * 2 - 1;
+    const yaw = Math.PI * (YAW_PACK * across + (1 - YAW_PACK) * across ** 3);
+    const edge = curveAt(face.hair.hairline, yaw);
     for (let r = 0; r <= HAIR_ROWS; r++) {
       const share = r / HAIR_ROWS;
-      const [dx, dy, dz] = hairDirection(column, front + (back - front) * share);
-      const skin = surface.skinRadius(dx, dy, dz);
-      const edgeRamp = Math.min(share, 1 - share);
-      const ramp =
-        smoothStep(0, HAIR_RAMP, edgeRamp) * smoothStep(0, HAIR_SIDE_RAMP, 1 - Math.abs(column));
-      const out = skin + surface.hairLift(dx, dy, dz) * ramp;
+      const pitch = edge + (Math.PI / 2 - edge) * share;
+      const dx = Math.sin(yaw) * Math.cos(pitch);
+      const dy = Math.sin(pitch);
+      const dz = Math.cos(yaw) * Math.cos(pitch);
+      const out =
+        surface.skinRadius(dx, dy, dz) +
+        surface.hairLift(dx, dy, dz) * smoothStep(0, HAIR_RAMP, share);
       const p: Point3 = [dx * out, dy * out, dz * out];
-      const tone = lockTone(base, c / HAIR_COLUMNS, edgeRamp * 2, locks);
+      const lock = lockTone(base, c / HAIR_COLUMNS, share, face.hair.locks);
+      const tone = hairTone(face, { lock, skin }, { x: p[0], y: p[1], yaw, share });
       pushVertex(mesh, p, [dx, dy, dz], tone, 'hair', [(c / HAIR_COLUMNS) * STRAND_TILES, share]);
     }
   }
@@ -151,24 +169,27 @@ function beardEdgePitch(surface: FaceSurface, face: FaceSculpt, yaw: number): nu
   return low;
 }
 
-/** Colour of a beard at a column and row: wavy strands, paler toward its ends. */
-function beardTone(base: VertexColor, column: number, row: number): VertexColor {
+/** Colour of a beard at a column and row: wavy strands, with skin showing through near its top edge. */
+function beardTone(base: VertexColor, skin: VertexColor, column: number, row: number): VertexColor {
   const wave = BEARD_WAVE * Math.sin(row * Math.PI * 2);
   const band = 0.5 + 0.5 * Math.sin(column * BEARD_STRAND_RATE + wave);
   const root = BEARD_ROOT_SHADE + (1 - BEARD_ROOT_SHADE) * smoothStep(0, 0.3, row);
-  return shadeColor(base, (BEARD_SHADE + (1 - BEARD_SHADE) * band) * root);
+  const strand = shadeColor(base, (BEARD_SHADE + (1 - BEARD_SHADE) * band) * root);
+  const thin = BEARD_THIN_TOP * (1 - smoothStep(0, BEARD_THIN_ROWS, row));
+  return mixColor(strand, skin, thin);
 }
 
 /** Adds a beard: columns round the jaw, from the beard line down under the chin. */
 export function buildBeard(
   surface: FaceSurface,
   face: FaceSculpt,
-  hairColor: number,
+  palette: FighterPalette,
 ): THREE.BufferGeometry | null {
   const { beard } = face;
   if (beard === null) return null;
   const mesh = emptyArrays();
-  const base = toVertexColor(hairColor);
+  const base = toVertexColor(palette.hair);
+  const skinColor = toVertexColor(palette.skin);
   const limit = beard.backYaw * HUNDREDTH;
   for (let c = 0; c <= BEARD_COLUMNS; c++) {
     const column = c / BEARD_COLUMNS;
@@ -189,7 +210,7 @@ export function buildBeard(
       const lift = surface.beardLift(x, y) * smoothStep(0, BEARD_RAMP, share) * endRamp;
       const out = skin + lift;
       const p: Point3 = [dx * out, dy * out, dz * out];
-      pushVertex(mesh, p, [dx, dy, dz], beardTone(base, column, share), 'hair', [
+      pushVertex(mesh, p, [dx, dy, dz], beardTone(base, skinColor, column, share), 'hair', [
         column * STRAND_TILES,
         share,
       ]);

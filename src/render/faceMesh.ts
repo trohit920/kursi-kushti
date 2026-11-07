@@ -32,30 +32,37 @@ const PITCH_LINEAR = 0.36;
 const HIDDEN_LIFT = 0.03;
 
 /** Skin darkens toward these: the socket's shade, under the nose, and under the jaw. */
-const SOCKET_SHADE = 0.76;
-const SOCKET_SPREAD_X = 0.26;
-const SOCKET_SPREAD_Y = 0.15;
+const SOCKET_SHADE = 0.82;
+const SOCKET_SPREAD_X = 0.17;
+const SOCKET_SPREAD_Y = 0.11;
 const JAW_SHADE = 0.72;
-const JAW_SHADE_TOP = -0.62;
-const JAW_SHADE_BOTTOM = -1.02;
-const NOSE_SHADOW = 0.62;
-const NOSE_SHADOW_WIDTH = 0.22;
-const NOSE_SHADOW_HEIGHT = 0.07;
+const JAW_SHADE_TOP = -0.85;
+const JAW_SHADE_BOTTOM = -1.2;
+const NOSE_SHADOW = 0.7;
+const NOSE_SHADOW_WIDTH = 0.2;
+const NOSE_SHADOW_HEIGHT = 0.06;
+const FOLD_SHADE = 0.82;
+const FOLD_SPREAD = 0.045;
+/** How far past the corner of the mouth the fold ends, in hundredths of a head radius. */
+const FOLD_PAST_MOUTH = 4;
+const TEMPLE_SHADE = 0.84;
+const TEMPLE_FROM = 0.45;
+const TEMPLE_TO = 0.75;
 const BLUSH_COLOR = 0xc25a48;
-const BLUSH_SHARE = 0.16;
-const BLUSH_SPREAD = 0.26;
+const BLUSH_SHARE = 0.22;
+const BLUSH_SPREAD = 0.2;
 const NOSE_TIP_BLUSH = 0.1;
 const NOSE_TIP_SPREAD = 0.16;
 
 const EAR_COLUMNS = 10;
 const EAR_ROWS = 7;
 const EAR_THICK = 0.22;
-const EAR_DEPTH_SHARE = 0.72;
+const EAR_DEPTH_SHARE = 0.56;
 /** Below 1, squares off the egg of an ear so its top is round and never a point. */
 const EAR_ROUNDNESS = 0.7;
 const EAR_TOP_WIDEN = 0.3;
-const EAR_BOWL = 0.55;
-const EAR_BOWL_SHADE = 0.62;
+const EAR_BOWL = 0.7;
+const EAR_BOWL_SHADE = 0.5;
 const EAR_SEAT_SINK = 0.05;
 const EAR_BOWL_RIM = 0.2;
 const EAR_FORWARD = 0.6;
@@ -65,29 +72,54 @@ function warp(share: number, linear: number): number {
   return linear * share + (1 - linear) * share * share * share;
 }
 
-/** Tone of the bare skin at a point on it, with sockets, jaw shade and warm cheeks painted in. */
+/** A soft round falloff: 1 at the centre, near 0 a spread or two out. */
+function falloff(dx: number, dy: number, spreadX: number, spreadY: number): number {
+  return Math.exp(-((dx / spreadX) ** 2 + (dy / spreadY) ** 2));
+}
+
+/** Darkening along the fold from the side of the nose to the corner of the mouth, 0 to 1. */
+function foldShade(face: FaceSculpt, x: number, y: number): number {
+  const h = HUNDREDTH;
+  const fromX = (face.nose.wing + face.nose.wingSize) * h;
+  const fromY = face.nose.tipY * h;
+  const toX = (face.lips.width + FOLD_PAST_MOUTH) * h;
+  const toY = face.lips.y * h;
+  const share = Math.min(1, Math.max(0, (y - fromY) / (toY - fromY)));
+  return (
+    falloff(Math.abs(x) - (fromX + (toX - fromX) * share), 0, FOLD_SPREAD, 1) * (y < fromY ? 1 : 0)
+  );
+}
+
+/** Tone of the bare skin at a point on it: painted sockets, folds, temples, jaw and warm cheeks. */
 export function skinTone(face: FaceSculpt, base: VertexColor, p: Point3): VertexColor {
   const h = HUNDREDTH;
   const [x, y, z] = p;
+  const side = Math.abs(x);
   const front = smoothStep(0, 0.5, z);
-  const across = (Math.abs(x) - face.eye.x * h) / SOCKET_SPREAD_X;
-  const up = (y - face.eye.y * h) / SOCKET_SPREAD_Y;
-  const socket = Math.exp(-(across * across + up * up)) * front;
+  const socket = falloff(
+    side - face.eye.x * h,
+    y - face.eye.y * h,
+    SOCKET_SPREAD_X,
+    SOCKET_SPREAD_Y,
+  );
   const jaw = smoothStep(JAW_SHADE_TOP, JAW_SHADE_BOTTOM, y);
-  const nostrilAcross = x / NOSE_SHADOW_WIDTH;
-  const nostrilUp = (y - (face.nose.tipY - face.nose.tip) * h) / NOSE_SHADOW_HEIGHT;
-  const nostril = Math.exp(-(nostrilAcross * nostrilAcross + nostrilUp * nostrilUp)) * front;
+  const shadow = falloff(
+    x,
+    y - (face.nose.tipY - face.nose.tip) * h,
+    NOSE_SHADOW_WIDTH,
+    NOSE_SHADOW_HEIGHT,
+  );
+  const temple = smoothStep(TEMPLE_FROM, TEMPLE_TO, side) * smoothStep(0, 0.3, y);
   const shade =
-    (1 - (1 - SOCKET_SHADE) * socket) *
+    (1 - (1 - SOCKET_SHADE) * socket * front) *
     (1 - (1 - JAW_SHADE) * jaw) *
-    (1 - (1 - NOSE_SHADOW) * nostril);
-  const cheekAcross = (Math.abs(x) - face.cheek.x * h) / BLUSH_SPREAD;
-  const cheekUp = (y - face.cheek.y * h) / BLUSH_SPREAD;
-  const blush = BLUSH_SHARE * Math.exp(-(cheekAcross * cheekAcross + cheekUp * cheekUp)) * front;
-  const tipAcross = x / NOSE_TIP_SPREAD;
-  const tipUp = (y - face.nose.tipY * h) / NOSE_TIP_SPREAD;
-  const tip = NOSE_TIP_BLUSH * Math.exp(-(tipAcross * tipAcross + tipUp * tipUp)) * front;
-  return shadeColor(mixColor(base, toVertexColor(BLUSH_COLOR), blush + tip), shade);
+    (1 - (1 - NOSE_SHADOW) * shadow * front) *
+    (1 - (1 - FOLD_SHADE) * foldShade(face, x, y) * front) *
+    (1 - (1 - TEMPLE_SHADE) * temple);
+  const cheek = falloff(side - face.cheek.x * h, y - face.cheek.y * h, BLUSH_SPREAD, BLUSH_SPREAD);
+  const tip = falloff(x, y - face.nose.tipY * h, NOSE_TIP_SPREAD, NOSE_TIP_SPREAD);
+  const warm = (BLUSH_SHARE * cheek + NOSE_TIP_BLUSH * tip) * front;
+  return shadeColor(mixColor(base, toVertexColor(BLUSH_COLOR), warm), shade);
 }
 
 /** Appends one vertex of the bare skin. */

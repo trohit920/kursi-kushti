@@ -35,6 +35,8 @@ const TORSO_DEPTH_SCALE = 0.82;
 const HIP_SPREAD_SHARE = 0.27;
 const SHOULDER_DROP = 0.1;
 const FIST_RADIUS_SCALE = 1.5;
+/** A hand in proportion to a natural-sized sculpted head, rather than a toy's big fist. */
+const SCULPTED_FIST_SCALE = 1.25;
 /** A half sleeve is cut wide over the upper arm, and the bare forearm shows below it. */
 const HALF_SLEEVE_SCALE = 1.28;
 /** A salwar stays loose down the thigh and narrows a little to the ankle. */
@@ -70,9 +72,9 @@ const TORUS_RADIAL_SEGMENTS = 8;
 const TORUS_TUBULAR_SEGMENTS = 16;
 
 /** A sculpted head's neck, in head radii. */
-const SCULPTED_NECK_RADIUS = 0.36;
-const SCULPTED_NECK_LENGTH = 0.7;
-const SCULPTED_NECK_FORWARD = -0.06;
+const SCULPTED_NECK_RADIUS = 0.42;
+const SCULPTED_NECK_LENGTH = 1.1;
+const SCULPTED_NECK_FORWARD = -0.14;
 
 const SILHOUETTE_LIMB_FATTEN = 1.15;
 const SILHOUETTE_HEAD_FATTEN = 1.08;
@@ -123,6 +125,7 @@ function buildArm(
   const sleeve = sleeveOf(visual);
   const upper = length * UPPER_ARM_SHARE;
   const fore = length * FOREARM_SHARE;
+  const fistScale = visual.face === undefined ? FIST_RADIUS_SCALE : SCULPTED_FIST_SCALE;
   const shoulder = new THREE.Group();
   const upperPart = new PartBuilder().solid(capsuleOf(sleeve.radius, upper), sleeve.color, {
     position: [0, -upper * HALF, 0],
@@ -138,7 +141,7 @@ function buildArm(
     .solid(capsuleOf(sleeve.foreRadius, fore), sleeve.foreColor, {
       position: [0, -fore * HALF, 0],
     })
-    .solid(sphereOf(limb * FIST_RADIUS_SCALE), visual.palette.skin, { position: [0, -fore, 0] });
+    .solid(sphereOf(limb * fistScale), visual.palette.skin, { position: [0, -fore, 0] });
   if (carriesLaptop) addLaptop(forePart, -fore);
   elbow.add(forePart.build(materials));
   const hand = new THREE.Group();

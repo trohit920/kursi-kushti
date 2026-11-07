@@ -145,6 +145,10 @@ export interface HairShape {
   partX: number;
   /** Depth of the side parting, or 0 for none. */
   partDepth: number;
+  /** How much scalp shows through at the front and crown, in percent. */
+  sparsePct: number;
+  /** How grey the hair goes low on the sides, in percent. */
+  greyPct: number;
 }
 
 /** A beard grown on the skin. */

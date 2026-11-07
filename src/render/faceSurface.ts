@@ -8,20 +8,20 @@ import type { CurvePoint, FaceSculpt, HairShape } from '../core/faceTypes';
 
 const HUNDREDTH = 0.01;
 /** Softness of the blend between the masses of the face, in head radii. */
-const BLEND = 0.14;
+const BLEND = 0.1;
 const SOCKET_BLEND = 0.09;
 const NOSE_BLEND = 0.08;
 /** Fixed depths of the face in head radii; the data moves the shapes across and up. */
 const FACE_PLANE_Z = 0.8;
 const BROW_Z = 0.74;
 const BROW_DEPTH = 0.12;
-const BROW_HALF_HEIGHT = 0.11;
+const BROW_HALF_HEIGHT = 0.075;
 const MUZZLE_Z = 0.58;
 const MUZZLE_DEPTH = 0.3;
 const MUZZLE_WIDTH_SHARE = 1.3;
 const MUZZLE_HEIGHT = 0.24;
-const SOCKET_WIDTH_SHARE = 1.25;
-const SOCKET_HEIGHT_SHARE = 1.8;
+const SOCKET_WIDTH_SHARE = 1.5;
+const SOCKET_HEIGHT_SHARE = 2.6;
 const SOCKET_DEPTH = 0.12;
 const CHIN_DEPTH_SHARE = 1.15;
 const CHEEK_DEPTH_SHARE = 0.9;
@@ -34,6 +34,8 @@ const MARCH_DONE = 0.0015;
 const MARCH_LEAST_STEP = 0.0025;
 const MARCH_SAFETY = 0.75;
 const MARCH_LIMIT = 72;
+/** Extra steps onto the surface after a march, so its small error does not show as ripples in the shading. */
+const REFINE_STEPS = 2;
 const MIN_RADIUS = 0.05;
 
 const HAIR_EDGE = 0.045;
@@ -41,8 +43,8 @@ const PART_WIDTH = 0.05;
 const PART_MIN_RISE = 0.4;
 const BEARD_EDGE = 0.035;
 const BEARD_YAW_EDGE = 0.14;
-const CHIN_TOP_Y = -0.4;
-const CHIN_FULL_Y = -0.92;
+const CHIN_TOP_Y = -0.72;
+const CHIN_FULL_Y = -1.12;
 const TUFT_DEPTH = 0.012;
 const TUFT_RATE_X = 21;
 const TUFT_RATE_Y = 9;
@@ -266,8 +268,11 @@ function marchIn(
   let along = reach;
   for (let step = 0; step < MARCH_LIMIT && along > MIN_RADIUS; step++) {
     const distance = field(ox + dx * along, oy + dy * along, oz + dz * along);
-    if (distance < MARCH_DONE) return along;
+    if (distance < MARCH_DONE) break;
     along -= Math.max(distance * MARCH_SAFETY, MARCH_LEAST_STEP);
+  }
+  for (let step = 0; step < REFINE_STEPS; step++) {
+    along -= field(ox + dx * along, oy + dy * along, oz + dz * along);
   }
   return Math.max(along, MIN_RADIUS);
 }
@@ -281,9 +286,10 @@ function frontDepth(
   let z = MARCH_REACH;
   for (let step = 0; step < MARCH_LIMIT && z > 0; step++) {
     const distance = field(x, y, z);
-    if (distance < MARCH_DONE) return z;
+    if (distance < MARCH_DONE) break;
     z -= Math.max(distance * MARCH_SAFETY, MARCH_LEAST_STEP);
   }
+  for (let step = 0; step < REFINE_STEPS; step++) z -= field(x, y, z);
   return Math.max(z, 0);
 }
 

@@ -84,7 +84,7 @@ describe('caricature face data', () => {
     expect(kejri.moustache).not.toBeNull();
     expect(kejri.glasses).not.toBeNull();
     expect(mody.jaw.width).toBeGreaterThan(kejri.jaw.width);
-    expect(kejri.ear.size).toBeGreaterThan(mody.ear.size);
-    expect(kejri.glasses?.frame ?? 0).toBeGreaterThan(mody.glasses?.frame ?? 0);
+    expect(mody.ear.size).toBeGreaterThan(kejri.ear.size);
+    expect(kejri.glasses?.color).not.toBe(mody.glasses?.color);
   });
 });

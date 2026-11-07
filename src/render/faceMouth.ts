@@ -23,10 +23,10 @@ import type { FaceSurface } from './faceSurface';
 
 const HUNDREDTH = 0.01;
 
-const LIP_COLOR = 0x9a4a4a;
+const LIP_COLOR = 0x7e3b38;
 const LOWER_LIP_LIGHT = 1.16;
 const MOUTH_DARK = 0x3a1518;
-const TEETH_COLOR = 0xf4efe2;
+const TEETH_COLOR = 0xd8d2c4;
 const LINE_DARK = 0x3a1b1d;
 const LIP_COLUMNS = 10;
 const LIP_ROWS = 2;
@@ -34,8 +34,8 @@ const LIP_PROUD = 0.012;
 const LIP_DOME = 0.02;
 const MOUTH_PROUD = 0.01;
 const TEETH_PROUD = 0.016;
-const TEETH_SHARE = 0.62;
-const LINE_WIDTH = 0.007;
+const TEETH_SHARE = 0.4;
+const LINE_WIDTH = 0.011;
 /** Fullness of a lip along its width: below 1 keeps it thick toward the corners. */
 const LIP_CURVE = 0.6;
 /** Share of an open mouth above the mouth line. */
@@ -46,14 +46,14 @@ const BOW_WIDTH = 0.16;
 
 const MOUSTACHE_COLUMNS = 14;
 const MOUSTACHE_ROWS = 3;
-const MOUSTACHE_FRINGE = 0.005;
+const MOUSTACHE_FRINGE = 0.002;
 const MOUSTACHE_FRINGE_RATE = 60;
-const MOUSTACHE_STREAK = 0.2;
+const MOUSTACHE_STREAK = 0.34;
 const MOUSTACHE_STREAK_RATE = 60;
 const GREY_COLOR = 0xb9b7b4;
 const MOUSTACHE_PROUD = 0.008;
 /** Below 1 keeps the ends of a moustache round rather than pointed. */
-const MOUSTACHE_END_ROUND = 0.6;
+const MOUSTACHE_END_ROUND = 0.4;
 const MOUSTACHE_END_POWER = 6;
 const CENTRE_DIP = 0.3;
 const CENTRE_DIP_WIDTH = 0.1;

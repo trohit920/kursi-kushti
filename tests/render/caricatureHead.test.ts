@@ -17,6 +17,8 @@ const MAX_HEAD_MESHES = 2;
 /** Nothing of a head, hair and beard included, should stand further out than this many radii. */
 const MAX_REACH_RADII = 2.2;
 const HUNDRED = 100;
+/** The radius of a head at 100 percent, in scene units. */
+const HEAD_BASE_RADIUS = 0.46;
 
 /** The visual of a pilot. */
 function visualOf(id: string): FighterVisual {
@@ -102,6 +104,73 @@ describe('sculpted head geometry', () => {
     expect(lit).toBeDefined();
     const box = new THREE.Box3().setFromObject(lit as THREE.Mesh);
     expect(box.max.z).toBeGreaterThan(RADIUS * 0.9);
+  });
+});
+
+/** Measures of a built face, in head radii, as a portrait artist would take them. */
+function measure(face: FaceSculpt): { width: number; height: number; forehead: number } {
+  const surface = createFaceSurface(face);
+  let halfWidth = 0;
+  for (let rise = -0.7; rise <= 0.4; rise += 0.05) {
+    const out = surface.skinRadius(1, rise, 0) / Math.hypot(1, rise);
+    halfWidth = Math.max(halfWidth, out);
+  }
+  let chin = 0;
+  for (let pitch = -1.5; pitch <= -0.5; pitch += 0.02) {
+    chin = Math.min(
+      chin,
+      surface.skinRadius(0, Math.sin(pitch), Math.cos(pitch)) * Math.sin(pitch),
+    );
+  }
+  const line = (face.hair.hairline.find(([yaw]) => yaw === 0)?.[1] ?? 0) / HUNDRED;
+  const hairlineY = surface.skinRadius(0, Math.sin(line), Math.cos(line)) * Math.sin(line);
+  const browY = face.brow.y / HUNDRED;
+  const height = hairlineY - chin;
+  return { width: halfWidth * 2, height, forehead: (hairlineY - browY) / height };
+}
+
+describe('built to the studied proportions', () => {
+  /** Measured from the study: face height over width, about 1.27 for both before any exaggeration. */
+  it('gives Mody a face no rounder than the study', () => {
+    const { width, height } = measure(faceOf('mody'));
+    expect(height / width).toBeGreaterThanOrEqual(1.2);
+    expect(height / width).toBeLessThanOrEqual(1.4);
+  });
+
+  it('exaggerates the lean of Kejri, whose face is longer and narrower than the other', () => {
+    const kejri = measure(faceOf('kejri'));
+    expect(kejri.height / kejri.width).toBeGreaterThanOrEqual(1.35);
+    expect(kejri.width).toBeLessThan(measure(faceOf('mody')).width * 0.9);
+  });
+
+  it('keeps the high forehead of Mody, over a third of the face', () => {
+    expect(measure(faceOf('mody')).forehead).toBeGreaterThanOrEqual(0.33);
+  });
+
+  it.each(PILOTS)('keeps the eyes of %s small and narrow against the face', (id) => {
+    const face = faceOf(id);
+    const { width } = measure(face);
+    expect((face.eye.width * 2) / HUNDRED / width).toBeLessThanOrEqual(0.2);
+    expect(face.eye.open / face.eye.width).toBeLessThanOrEqual(0.5);
+  });
+
+  it('frames Kejri in thin glasses and keeps his hair short', () => {
+    const face = faceOf('kejri');
+    expect(face.glasses?.frame ?? 0).toBeLessThanOrEqual(2);
+    const surface = createFaceSurface(face);
+    expect(surface.hairLift(0, 1, 0)).toBeLessThanOrEqual(0.14);
+  });
+
+  it('thins the hair of Mody at the crown, so the scalp shows through', () => {
+    expect(faceOf('mody').hair.sparsePct).toBeGreaterThan(0);
+    expect(faceOf('kejri').hair.sparsePct).toBe(0);
+  });
+
+  it.each(PILOTS)('sets %s a natural head on the body, no bobblehead', (id) => {
+    const visual = visualOf(id);
+    const radius = (HEAD_BASE_RADIUS * visual.headScalePct) / HUNDRED;
+    const bodyHeight = (visual.torsoHeight + visual.legLength) / HUNDRED;
+    expect(radius * 2.4).toBeLessThanOrEqual(bodyHeight * 0.65);
   });
 });
 

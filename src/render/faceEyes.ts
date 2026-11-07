@@ -24,31 +24,35 @@ const HUNDREDTH = 0.01;
 
 const EYE_COLUMNS = 8;
 const EYE_ROWS = 3;
-const EYE_WHITE = 0xf3ecdf;
-const EYE_PROUD = 0.014;
-const EYE_DOME = 0.022;
+const EYE_WHITE = 0xc4bbad;
+const EYE_PROUD = 0.012;
+const EYE_DOME = 0.014;
 /** How far the lower lid drops, as a share of how far the upper lid rises. */
-const EYE_LOWER_SHARE = 0.55;
+const EYE_LOWER_SHARE = 0.5;
 /** Roundness of an eye's opening: below 1 is fuller toward its corners. */
-const EYE_CURVE = 0.6;
+const EYE_CURVE = 0.75;
 /** How high in the opening the iris sits, with 0 the lower lid and 1 the upper. */
-const IRIS_HEIGHT_SHARE = 0.56;
+const IRIS_HEIGHT_SHARE = 0.6;
 const IRIS_COLOR = 0x2a1a14;
 const PUPIL_COLOR = 0x0b0708;
 const GLINT_COLOR = 0xfffaf0;
-const IRIS_PROUD = 0.044;
-const PUPIL_PROUD = 0.05;
-const GLINT_PROUD = 0.056;
+const IRIS_PROUD = 0.028;
+const PUPIL_PROUD = 0.032;
+const GLINT_PROUD = 0.036;
 const PUPIL_SHARE = 0.55;
-const GLINT_SHARE = 0.3;
+const GLINT_SHARE = 0.2;
 const GLINT_SHIFT = 0.36;
 const DISC_POINTS = 10;
 
 const LASH_COLOR = 0x1d1218;
-const LASH_WIDTH = 0.018;
-const LASH_HEIGHT = 0.016;
-const LOWER_LID_WIDTH = 0.007;
-const LID_LIFT = 0.032;
+const LASH_WIDTH = 0.013;
+const LASH_HEIGHT = 0.012;
+const LOWER_LID_WIDTH = 0.005;
+const LID_LIFT = 0.026;
+/** The upper lid: a band of skin between the eye and its fold, a shade darker than the face. */
+const LID_SHADE = 0.86;
+const LID_ROWS = 1;
+const LID_PROUD = 0.016;
 /** Where a bag runs across the eye, as shares of its width. */
 const BAG_START = 0.1;
 const BAG_SPAN = 0.8;
@@ -62,7 +66,7 @@ const BROW_PROUD = 0.012;
 const BROW_DOME = 0.03;
 const BROW_FRINGE = 0.1;
 const BROW_FRINGE_RATE = 26;
-const BROW_DARKEN_PALE = 0.9;
+const BROW_DARKEN_PALE = 0.84;
 const BROW_DARKEN_DARK = 0.7;
 const PALE_HAIR_LIMIT = 0.5;
 /** A brow's thickness tapers along it, thickest a little inside its middle. */
@@ -146,6 +150,25 @@ function addEyeball(site: EyeSite): void {
   addEyeDisc(site, glint, iris * GLINT_SHARE, GLINT_PROUD, toVertexColor(GLINT_COLOR));
 }
 
+/** Adds the upper lid, a band of skin that hoods the eye up to its fold. */
+function addUpperLid(site: EyeSite, skin: VertexColor): void {
+  const { mesh, surface, face, side } = site;
+  const tone = shadeColor(skin, LID_SHADE);
+  addLens(mesh, {
+    columns: EYE_COLUMNS,
+    rows: LID_ROWS,
+    point: (column, row) => {
+      const edges = eyeEdges(face, column);
+      const y = edges.top + LID_LIFT * row * Math.sin(column * Math.PI);
+      const x = side * edges.x;
+      return [x, y, surface.outerFrontZ(x, y) + LID_PROUD];
+    },
+    color: () => tone,
+    finish: 'skin',
+    flip: side < 0,
+  });
+}
+
 /** Adds the ink lines round an eye: both lids, the fold above, and the bag below if it has one. */
 function addEyeLines(site: EyeSite, skin: VertexColor): void {
   const { mesh, surface, face, side } = site;
@@ -205,6 +228,7 @@ export function addEyeAndBrow(
 ): void {
   const site: EyeSite = { mesh, surface, face, side };
   addEyeball(site);
+  addUpperLid(site, tones.skin);
   addEyeLines(site, tones.skin);
   addBrow(site, tones.hair);
 }

@@ -15,7 +15,7 @@ import { createFaceSurface } from './faceSurface';
 import { PartBuilder, type RigMaterials } from './rigParts';
 
 /** How far a sculpted head rides above where a round head would, to clear its chin off the chest. */
-export const SCULPTED_HEAD_LIFT = 0.2;
+export const SCULPTED_HEAD_LIFT = 0.55;
 
 /** The geometry of one face at unit radius. */
 interface UnitHead {
@@ -31,13 +31,13 @@ function unitHeadOf(face: FaceSculpt, palette: FighterPalette): UnitHead {
   if (known !== undefined) return known;
   const surface = createFaceSurface(face);
   const optional = [
-    buildBeard(surface, face, palette.hair),
+    buildBeard(surface, face, palette),
     buildMoustache(surface, face, palette),
   ].filter((geometry) => geometry !== null);
   const lit = [
     buildShell(surface, face, palette),
     buildEars(surface, face, palette),
-    buildHair(surface, face, palette.hair),
+    buildHair(surface, face, palette),
     ...optional,
   ];
   const head = { lit, marks: buildFaceMarks(surface, face, palette) };

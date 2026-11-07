@@ -28,7 +28,7 @@ const HUNDREDTH = 0.01;
 const SIDES = [1, -1] as const;
 
 /** Heights of the forehead lines above the brow, their span along it, and how far their ends drop. */
-const FOREHEAD_LIFTS: readonly number[] = [0.09, 0.17];
+const FOREHEAD_LIFTS: readonly number[] = [0.2, 0.32];
 const FOREHEAD_SPAN_SHARE = 0.7;
 const FOREHEAD_BEND = 0.02;
 const FOREHEAD_BEND_RATE = 1.6;
@@ -45,7 +45,7 @@ const FOLD_MOUTH_DROP = 0.04;
 const FOLD_BOW = 0.035;
 
 const NOSTRIL_COLOR = 0x4a2820;
-const NOSTRIL_WIDTH = 0.018;
+const NOSTRIL_WIDTH = 0.012;
 const NOSTRIL_HEIGHT = 0.008;
 const NOSTRIL_SHIFT = 0.05;
 const NOSTRIL_RUN_SHARE = 0.7;
@@ -54,10 +54,17 @@ const NOSTRIL_DROP_SHARE = 0.72;
 const NOSTRIL_ARCH = 0.012;
 
 const FRAME_POINTS = 16;
+/** A frame's wire radius, as a share of the measure in the face data. */
+const FRAME_THIN = 0.65;
 const FRAME_CURVE = 0.42;
 /** Below 1 squares off a lens from an ellipse toward a rectangle. */
 const FRAME_POWER = 0.42;
-const FRAME_STANDOFF = 0.1;
+/** Places across a lens, as shares of its half size, that it must clear; the nose side rests on the nose. */
+const LENS_ACROSS: readonly number[] = [-0.3, 0, 0.5, 1];
+const LENS_UP: readonly number[] = [-1, -0.5, 0, 0.5, 1];
+const FRAME_STANDOFF = 0.025;
+/** How far a frame rides above whatever it would otherwise sink into, such as the nose. */
+const FRAME_RIDE = 0.016;
 const TEMPLE_BACK = 0.72;
 const TEMPLE_START = 0.05;
 const TEMPLE_SPREAD = 0.1;
@@ -148,14 +155,14 @@ function addNostril(mesh: MeshArrays, surface: FaceSurface, face: FaceSculpt, si
 function addLensFrame(
   mesh: MeshArrays,
   face: FaceSculpt,
-  depthAt: (x: number) => number,
+  depthAt: (x: number, y: number) => number,
   side: 1 | -1,
 ): void {
   const { glasses } = face;
   if (glasses === null) return;
   const h = HUNDREDTH;
   const color = toVertexColor(glasses.color);
-  const frame = glasses.frame * h;
+  const frame = glasses.frame * h * FRAME_THIN;
   const rim: Point3[] = [];
   for (let i = 0; i < FRAME_POINTS; i++) {
     const turn = (i / FRAME_POINTS) * Math.PI * 2;
@@ -163,7 +170,7 @@ function addLensFrame(
     const s = Math.sin(turn);
     const x = side * (glasses.x + glasses.width * Math.sign(c) * Math.abs(c) ** FRAME_POWER) * h;
     const y = (glasses.y + glasses.height * Math.sign(s) * Math.abs(s) ** FRAME_POWER) * h;
-    rim.push([x, y, depthAt(x)]);
+    rim.push([x, y, depthAt(x, y)]);
   }
   addWire(mesh, rim, frame, color, 'metal', true);
   const hingeX = side * (glasses.x + glasses.width) * h;
@@ -171,20 +178,40 @@ function addLensFrame(
   const temple: Point3[] = [];
   for (let i = 0; i <= TEMPLE_STEPS; i++) {
     const share = i / TEMPLE_STEPS;
-    const z = depthAt(hingeX) - share * TEMPLE_BACK - TEMPLE_START;
+    const z = depthAt(hingeX, hingeY) - share * TEMPLE_BACK - TEMPLE_START;
     temple.push([hingeX + side * share * TEMPLE_SPREAD, hingeY, z]);
   }
   addWire(mesh, temple, frame, color, 'metal', false);
 }
 
-/** Adds spectacle frames, bridge and temples, standing off the face on a gentle curve. */
+/** How far forward a lens must stand to clear the face behind it, measured at the eye's own width. */
+function lensClearance(surface: FaceSurface, face: FaceSculpt): number {
+  const { glasses, eye } = face;
+  const h = HUNDREDTH;
+  if (glasses === null) return 0;
+  let furthest = 0;
+  for (const across of LENS_ACROSS) {
+    for (const up of LENS_UP) {
+      const x = (glasses.x + glasses.width * across) * h;
+      const y = (glasses.y + glasses.height * up) * h;
+      const curve = FRAME_CURVE * (x * x - (eye.x * h) ** 2);
+      furthest = Math.max(furthest, surface.outerFrontZ(x, y) + curve);
+    }
+  }
+  return furthest;
+}
+
+/** Adds spectacle frames, bridge and temples, on a gentle curve that rides over anything in its way. */
 function addGlasses(mesh: MeshArrays, surface: FaceSurface, face: FaceSculpt): void {
   const { glasses, eye } = face;
   if (glasses === null) return;
   const h = HUNDREDTH;
-  const baseZ = surface.outerFrontZ(eye.x * h, eye.y * h) + FRAME_STANDOFF;
-  const depthAt = (x: number): number =>
-    baseZ - FRAME_CURVE * x * x + FRAME_CURVE * (eye.x * h) ** 2;
+  const baseZ = lensClearance(surface, face) + FRAME_STANDOFF;
+  const depthAt = (x: number, y: number): number =>
+    Math.max(
+      baseZ - FRAME_CURVE * x * x + FRAME_CURVE * (eye.x * h) ** 2,
+      surface.outerFrontZ(x, y) + FRAME_RIDE,
+    );
   for (const side of SIDES) addLensFrame(mesh, face, depthAt, side);
   const inner = (glasses.x - glasses.width) * h;
   const bridge: Point3[] = [];
@@ -192,9 +219,11 @@ function addGlasses(mesh: MeshArrays, surface: FaceSurface, face: FaceSculpt): v
     const across = (i / TEMPLE_STEPS) * 2 - 1;
     const x = across * inner;
     const arch = BRIDGE_ARCH * (1 - across * across);
-    bridge.push([x, (glasses.y + glasses.height * BRIDGE_HEIGHT_SHARE) * h + arch, depthAt(x)]);
+    const y = (glasses.y + glasses.height * BRIDGE_HEIGHT_SHARE) * h + arch;
+    bridge.push([x, y, depthAt(x, y)]);
   }
-  addWire(mesh, bridge, glasses.frame * h, toVertexColor(glasses.color), 'metal', false);
+  const wire = glasses.frame * h * FRAME_THIN;
+  addWire(mesh, bridge, wire, toVertexColor(glasses.color), 'metal', false);
 }
 
 /** Builds the feature mesh of a head, everything that is drawn rather than sculpted. */

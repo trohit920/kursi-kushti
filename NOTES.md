@@ -209,3 +209,9 @@
 - `closedJacket` is a new worn piece: band collar, no shirt strip. `headScalePct` rose to 124 and 122 from 112 and 102, and the muffler to three thicker rings.
 - Known limits: expression is fixed; no mouth or eye animation. Larger heads overlap when fighters stand close. X-ray silhouette keeps its sphere for the head, covered by unit tests but not looked at live. Two more leaders would need the same head turn to look consistent.
 
+## Task 33 Stage A round 2 (owner: "still no resemblance")
+- Same system, rebuilt to proportions studied by eye from the two listed Commons portraits, then pushed on two or three traits. The figures and the study notes are in `.superpowers/sdd/2026-11-06-neta-brawls/task-33-report.md`; no reference image is kept anywhere.
+- Natural figure: `headScalePct` 78 and 76, longer torso and legs, smaller fists on sculpted fighters; the head rides on a real neck (`SCULPTED_HEAD_LIFT`, `addSculptedNeck`).
+- Hair is now a grid from the hairline to the crown (no search along side poles). `hair.sparsePct` shows scalp through thin hair, `hair.greyPct` greys the sides. Lens frames clear the face (`lensClearance`), thin wire at any tier. Marches refine onto the surface, removing ripples in the shading.
+- Eyes are small with a lid band, and skin paint adds folds, temples and tighter sockets.
+
