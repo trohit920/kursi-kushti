@@ -199,3 +199,13 @@
 
 ## Task 31 fix round 2
 - `ui/heldWatch.ts` (`pressWatch`) records every pointer press and game key; a guarded list arms 600 ms after the last. Lists dim with `.arming`, not `disabled`, so presses stay visible to the page. Pre-match opens early only if nothing was held, nothing was pressed in the 600 ms before arrival unless a click brought it up, and the press began at least 200 ms after arrival. Fight, bracket and results moved clear of the control positions. Select at 270 px high or less keeps NOMINATE and EDIT in view.
+
+## Task 33 Stage A checkpoint (sculpted caricature heads, pilot)
+- Shipped for `mody` and `kejri` only; everything else, and the creator, keeps the sphere head. Stopped for the owner: Stage B (the other 11 leaders) waits for approval. See `docs/screenshots/caricature-pilot.png`.
+- System: `core/faceTypes.ts` is one plain-data shape (`FaceSculpt`, whole hundredths of a head radius or radian, on `FighterVisual.face`); `core/data/caricatures.ts` holds the two faces. A new leader is a new data block, with no new code path.
+- Shape: `render/faceSurface.ts` is pure: soft-blended ellipsoids as a distance field (skull, jaw, chin, cheeks, muzzle, brow, nose; sockets carved out), plus hair and beard as thickness. `faceMesh.ts` marches rays from the head's centre into a grid packed toward the face (skin) and builds the ears. `faceHair.ts` builds hair and beard as grids that start exactly on their edge, so the edge is crisp. `faceEyes.ts`, `faceMouth.ts`, `faceFeatures.ts` lay eyes, brows, lips, moustache, creases, nostrils and glasses onto the surface with `faceDrawing.ts` (ribbon, lens, wire, disc). `rigFace.ts` caches a face at unit radius and merges it into one rigid part. No photo, texture or capture anywhere: every number was chosen by hand.
+- Colour and finish travel per vertex; `PartBuilder.prepared` and `preparedFeature` add such geometry, so a head stays one lit mesh and one feature mesh.
+- In a match the camera is high and fighters stand side-on, so a face shows as a top-down profile. `render/headAim.ts` and `rig.faceViewer` turn a sculpted head up to 0.95 rad toward the viewer and lift its chin. Called from `MatchView` only; menus keep their pose. This was the biggest gain at real size. The neck lives on the torso (`addSculptedNeck`), so it stays put as the head turns.
+- `closedJacket` is a new worn piece: band collar, no shirt strip. `headScalePct` rose to 124 and 122 from 112 and 102, and the muffler to three thicker rings.
+- Known limits: expression is fixed; no mouth or eye animation. Larger heads overlap when fighters stand close. X-ray silhouette keeps its sphere for the head, covered by unit tests but not looked at live. Two more leaders would need the same head turn to look consistent.
+

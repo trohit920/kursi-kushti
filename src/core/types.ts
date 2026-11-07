@@ -3,6 +3,7 @@
  * Everything here is JSON-serialisable; later tasks extend these shapes with more fields.
  */
 
+import type { FaceSculpt } from './faceTypes';
 import type { FloorItemKind, HeldItemKind, MatchRules } from './modes/modeTypes';
 
 /** One tick of controller state for one fighter. */
@@ -266,6 +267,7 @@ export type WornProp =
   | 'teeShirt'
   | 'plainCap'
   | 'muffler'
+  | 'closedJacket'
   | 'stole'
   | 'bandedScarf'
   | 'dupatta'
@@ -323,6 +325,8 @@ export interface FighterVisual {
   specialProp: MoveProp | null;
   /** Prop that appears in the super, or null when the body does the work. */
   superProp: MoveProp | null;
+  /** Sculpted caricature head, when the fighter has one; absent means the plain generic head. */
+  face?: FaceSculpt;
 }
 
 /** Static definition of one fighter: tuning, signature moves and model look. */

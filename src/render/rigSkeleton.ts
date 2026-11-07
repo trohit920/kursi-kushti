@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { FighterVisual } from '../core/types';
 import { addLaptop, addTorsoWear, bodySizeOf } from './costumes';
 import { addHem, placketStations, torsoFlatten } from './garments';
+import { SCULPTED_HEAD_LIFT } from './rigFace';
 import { buildHead } from './rigHead';
 import {
   capsuleOf,
@@ -15,6 +16,7 @@ import {
   PartBuilder,
   type RigMaterials,
   sphereOf,
+  taperOf,
 } from './rigParts';
 import { WORLD_UNITS_PER_SCENE_UNIT as UNITS } from './viewMath';
 import type { SilhouetteBone } from './xray';
@@ -59,8 +61,18 @@ const BELT_HEIGHT_SHARE = 0.16;
 const BELT_RADIUS_SCALE = 1.03;
 const COLLAR_RADIUS = 0.17;
 const COLLAR_TUBE = 0.05;
+/** The upright band collar of a closed jacket. */
+const BAND_TOP_RADIUS = 0.2;
+const BAND_BOTTOM_RADIUS = 0.24;
+const BAND_HEIGHT = 0.12;
+const BAND_SINK = 0.03;
 const TORUS_RADIAL_SEGMENTS = 8;
 const TORUS_TUBULAR_SEGMENTS = 16;
+
+/** A sculpted head's neck, in head radii. */
+const SCULPTED_NECK_RADIUS = 0.36;
+const SCULPTED_NECK_LENGTH = 0.7;
+const SCULPTED_NECK_FORWARD = -0.06;
 
 const SILHOUETTE_LIMB_FATTEN = 1.15;
 const SILHOUETTE_HEAD_FATTEN = 1.08;
@@ -186,7 +198,8 @@ function addTorsoBody(part: PartBuilder, visual: FighterVisual): void {
     scale: [1, flatten, TORSO_DEPTH_SCALE],
   });
   const noJacket = palette.vest === palette.shirt;
-  if (!noJacket || visual.sleeves === 'none') {
+  const closedJacket = visual.worn.includes('closedJacket');
+  if ((!noJacket && !closedJacket) || visual.sleeves === 'none') {
     part.lit(
       capsuleOf(radius, straight)(),
       visual.sleeves === 'none' ? palette.skin : palette.shirt,
@@ -209,6 +222,15 @@ function addTorsoBody(part: PartBuilder, visual: FighterVisual): void {
   }
 }
 
+/** Adds a neck to the torso under a sculpted head, so it stays put while the head turns on it. */
+function addSculptedNeck(part: PartBuilder, visual: FighterVisual): void {
+  const headRadius = (BASE_HEAD_RADIUS * visual.headScalePct) / PERCENT;
+  const length = headRadius * SCULPTED_NECK_LENGTH;
+  part.solid(capsuleOf(headRadius * SCULPTED_NECK_RADIUS, length), visual.palette.skin, {
+    position: [0, visual.torsoHeight / UNITS + length * HALF, headRadius * SCULPTED_NECK_FORWARD],
+  });
+}
+
 /** Builds the torso: vest, shirt front, belt, collar and whatever is worn on it. */
 function buildTorso(visual: FighterVisual, materials: RigMaterials): THREE.Group {
   const { palette } = visual;
@@ -227,21 +249,28 @@ function buildTorso(visual: FighterVisual, materials: RigMaterials): THREE.Group
       },
     );
   }
-  part.lit(
-    new THREE.TorusGeometry(
-      COLLAR_RADIUS,
-      COLLAR_TUBE,
-      TORUS_RADIAL_SEGMENTS,
-      TORUS_TUBULAR_SEGMENTS,
-    ),
-    visual.sleeves === 'none' ? palette.skin : palette.shirt,
-    { position: [0, height, 0], rotation: [Math.PI * HALF, 0, 0] },
-  );
+  if (visual.worn.includes('closedJacket')) {
+    part.solid(taperOf(BAND_TOP_RADIUS, BAND_BOTTOM_RADIUS, BAND_HEIGHT), palette.vest, {
+      position: [0, height + BAND_HEIGHT * HALF - BAND_SINK, 0],
+    });
+  } else {
+    part.lit(
+      new THREE.TorusGeometry(
+        COLLAR_RADIUS,
+        COLLAR_TUBE,
+        TORUS_RADIAL_SEGMENTS,
+        TORUS_TUBULAR_SEGMENTS,
+      ),
+      visual.sleeves === 'none' ? palette.skin : palette.shirt,
+      { position: [0, height, 0], rotation: [Math.PI * HALF, 0, 0] },
+    );
+  }
   if (visual.sleeves === 'none') {
     part.solid(capsuleOf(radius * NECK_RADIUS_SHARE, NECK_OVERLAP), palette.skin, {
       position: [0, height + NECK_OVERLAP, 0],
     });
   }
+  if (visual.face !== undefined) addSculptedNeck(part, visual);
   addTorsoWear(part, visual, bodySizeOf(visual));
   return part.build(materials);
 }
@@ -280,7 +309,8 @@ export function buildSkeleton(visual: FighterVisual, materials: RigMaterials): S
   spine.add(buildTorso(visual, materials));
 
   const head = buildHead(visual, headRadius, materials);
-  head.position.y = height + headRadius - NECK_OVERLAP;
+  const lift = visual.face === undefined ? 0 : SCULPTED_HEAD_LIFT * headRadius;
+  head.position.y = height + headRadius - NECK_OVERLAP + lift;
   spine.add(head);
 
   const leftArm = buildArm(visual, materials, visual.worn.includes('laptop'));

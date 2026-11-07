@@ -1,11 +1,12 @@
 /**
  * Builds a fighter's oversized head: skull, hair, ears, simple eyes, brows, nose, mouth, and the
  * beard, moustache, eyewear and headwear a visual asks for. Features sit on the head sphere by yaw and
- * pitch, and all of them merge into one rigid part. Eyewear is square-framed, thin-framed or dark.
+ * pitch, and all of them merge into one rigid part; a visual with face data gets a sculpted head instead.
  */
 
 import * as THREE from 'three';
 import type { BrowStyle, FighterVisual, HairStyle, MouthStyle } from '../core/types';
+import { buildSculptedHead } from './rigFace';
 import { addHair } from './rigHair';
 import { addBeard, addBugHood, addPlainCap } from './rigHeadwear';
 import {
@@ -268,6 +269,7 @@ export function buildHead(
   materials: RigMaterials,
 ): THREE.Group {
   const { palette } = visual;
+  if (visual.face !== undefined) return buildSculptedHead(visual.face, palette, radius, materials);
   const part = new PartBuilder();
   part.solid(sphereOf(radius), palette.skin);
   part.useFinish('hair');

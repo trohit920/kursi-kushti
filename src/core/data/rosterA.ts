@@ -4,6 +4,7 @@
  */
 
 import type { FighterDef } from '../types';
+import { KEJRI_FACE, MODY_FACE } from './caricatures';
 import { DEFAULT_TUNING, HOSTEL_TUNING, THICK_SKIN_TUNING } from './fighterTuning';
 
 const MODY: FighterDef = {
@@ -27,7 +28,7 @@ const MODY: FighterDef = {
     armLength: 56,
     legLength: 52,
     limbRadius: 11,
-    headScalePct: 112,
+    headScalePct: 124,
     palette: {
       skin: 0xa87850,
       hair: 0xf2f2ee,
@@ -46,9 +47,10 @@ const MODY: FighterDef = {
     sleeves: 'half',
     hem: 'kurta',
     legCut: 'straight',
-    worn: ['beltMegaphone'],
+    worn: ['beltMegaphone', 'closedJacket'],
     specialProp: 'megaphone',
     superProp: 'megaphone',
+    face: MODY_FACE,
   },
 };
 
@@ -257,7 +259,7 @@ const KEJRI: FighterDef = {
     armLength: 52,
     legLength: 58,
     limbRadius: 7,
-    headScalePct: 102,
+    headScalePct: 122,
     palette: {
       skin: 0xa67652,
       hair: 0x34313a,
@@ -265,7 +267,7 @@ const KEJRI: FighterDef = {
       vest: 0xa8dcf5,
       trousers: 0xc9b78e,
       shoes: 0x2c2520,
-      drape: 0x1f3b6e,
+      drape: 0x2b4c8c,
       accent: 0x2d5aa8,
     },
     hair: 'sidePart',
@@ -279,6 +281,7 @@ const KEJRI: FighterDef = {
     worn: ['thinGlasses', 'muffler'],
     specialProp: 'pressMic',
     superProp: 'flyingFiles',
+    face: KEJRI_FACE,
   },
 };
 

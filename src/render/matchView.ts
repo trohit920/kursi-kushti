@@ -367,6 +367,7 @@ export class MatchView {
     const sceneZ = worldToSceneZ(position.z);
     slot.rig.root.position.set(sceneX, sceneY, sceneZ);
     slot.rig.root.rotation.y = bodyYaw(slot.heading, frame.pose.bodyTurn);
+    slot.rig.faceViewer(slot.rig.root.rotation.y);
 
     slot.flashTicksLeft = Math.max(0, slot.flashTicksLeft - elapsedTicks);
     slot.rig.setFlash((slot.flashTicksLeft / FLASH_TICKS) * FLASH_STRENGTH);

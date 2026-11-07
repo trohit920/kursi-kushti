@@ -108,8 +108,8 @@ const NECK_CLOTHS: readonly NeckCloth[] = [
   {
     worn: 'muffler',
     ringRadius: 0.27,
-    ringTube: 0.115,
-    ringCount: 2,
+    ringTube: 0.125,
+    ringCount: 3,
     thickness: 0.07,
     tails: [{ x: 0.42, length: 0.62, width: 0.24, tilt: 0.06 }],
     bands: 1,

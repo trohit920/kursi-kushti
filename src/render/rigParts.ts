@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createFigureMaterial, type Finish, setFinish } from './figureMaterial';
+import { createFigureMaterial, FINISH_ATTRIBUTE, type Finish, setFinish } from './figureMaterial';
 
 export const DARK_FEATURE_COLOR = 0x1d1420;
 export const SPHERE_WIDTH_SEGMENTS = 20;
@@ -15,6 +15,8 @@ export const CAP_SEGMENTS = 4;
 export const RADIAL_SEGMENTS = 12;
 const HALF = 0.5;
 const COLOR_ITEM_SIZE = 3;
+/** Stands in for the colour of a surface painted vertex by vertex. */
+const PREPARED_COLOR = -1;
 /** Thread pattern tiles per scene unit, so a stitch is the same size on every part of a figure. */
 const WEAVE_TILES_PER_UNIT = 5;
 
@@ -152,11 +154,26 @@ export class PartBuilder {
     return this;
   }
 
+  /** Adds a lit surface that already carries its own colours and finishes on its vertices. */
+  prepared(geometry: THREE.BufferGeometry): this {
+    this.lits.push(geometry);
+    this.finishes.push(this.current);
+    this.colors.push(PREPARED_COLOR);
+    return this;
+  }
+
+  /** Adds small features that already carry their own colours and finishes on their vertices. */
+  preparedFeature(geometry: THREE.BufferGeometry): this {
+    this.flat.push(geometry);
+    return this;
+  }
+
   /** Merges everything added so far into meshes under a new group. */
   build(materials: RigMaterials): THREE.Group {
     const group = new THREE.Group();
     if (this.lits.length > 0) {
       this.lits.forEach((geometry, index) => {
+        if (geometry.hasAttribute(FINISH_ATTRIBUTE)) return;
         const isSkin = this.colors[index] === materials.skinColor;
         setFinish(geometry, isSkin ? 'skin' : (this.finishes[index] ?? this.current));
       });
