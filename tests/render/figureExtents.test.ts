@@ -9,7 +9,7 @@ import {
   frameCamera,
   projectPoint,
 } from '../../src/render/cameraFraming';
-import { nearestFirst } from '../../src/render/headsAhead';
+import { HeadsAheadGate, nearestFirst } from '../../src/render/headsAhead';
 import { createRig } from '../../src/render/rig';
 import { fighterOf } from '../core/helpers';
 import { animate } from './animate';
@@ -74,5 +74,23 @@ describe('nearestFirst', () => {
       [roster[at - 1]?.id ?? '', roster[at + 1]?.id ?? ''].sort(),
     );
     expect(new Set(order).size).toBe(roster.length);
+  });
+});
+
+describe('HeadsAheadGate', () => {
+  it('stays shut until the stage has warmed', () => {
+    const gate = new HeadsAheadGate();
+    expect(gate.mayBuild()).toBe(false);
+    gate.open();
+    expect(gate.mayBuild()).toBe(true);
+  });
+
+  it('stays shut for good once a real match starts, whatever opens it afterwards', () => {
+    const gate = new HeadsAheadGate();
+    gate.open();
+    gate.latchShut();
+    expect(gate.mayBuild()).toBe(false);
+    gate.open();
+    expect(gate.mayBuild()).toBe(false);
   });
 });

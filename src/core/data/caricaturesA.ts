@@ -1,7 +1,7 @@
 /**
- * Face data of the first six sculpted caricature heads, as a cartoonist's measurements in whole
- * hundredths of a head radius and of a radian, built to proportions studied by eye and then pushed on a
- * few traits. Every leader fills in the same fields; only bone, hair and glasses go here.
+ * Face data of the first six sculpted caricature heads, in whole hundredths of a head radius and of a
+ * radian. Numbers were set by hand, first read off gridded crops of reference photos and tuned beside
+ * them, a method since ruled too close and not to be repeated, then pulled into one band for all leaders.
  */
 
 import type { FaceSculpt } from '../faceTypes';
@@ -236,7 +236,7 @@ export const GAVEL_FACE: FaceSculpt = {
 
 /** Pushed: the plain red cap, the smooth full face, and the easy small smile. */
 export const AKHIL_FACE: FaceSculpt = {
-  skull: { width: 84, height: 90, depth: 96, rise: 30, back: 6 },
+  skull: { width: 84, height: 76, depth: 96, rise: 26, back: 6 },
   jaw: { width: 78, height: 72, depth: 76, drop: 40 },
   chin: { width: 32, height: 16, drop: 98, forward: 42 },
   cheek: { x: 50, y: -18, size: 30, forward: 42 },
@@ -271,20 +271,20 @@ export const AKHIL_FACE: FaceSculpt = {
     greyPct: 0,
     saltPct: 0,
     tousle: 0,
-    crown: 157,
+    crown: 80,
   },
   beard: null,
   moustache: null,
   glasses: null,
 };
 
-/** Pushed: a leaner, longer face than the study, thin frames, the bushy moustache and the muffler. */
+/** Pushed: a lean face, thin frames, the bushy moustache and the muffler. */
 export const KEJRI_FACE: FaceSculpt = {
   skull: { width: 74, height: 83, depth: 92, rise: 25, back: 6 },
   jaw: { width: 64, height: 72, depth: 66, drop: 42 },
   chin: { width: 24, height: 15, drop: 100, forward: 42 },
   cheek: { x: 40, y: -14, size: 22, forward: 36 },
-  nose: { topY: 6, tipY: -34, length: 13, bridge: 10, tip: 14, wing: 20, wingSize: 9 },
+  nose: { topY: 6, tipY: -34, length: 16, bridge: 9, tip: 13, wing: 17, wingSize: 9 },
   ear: { y: -12, size: 33, flare: 64, back: -2 },
   brow: { ridge: 5, x: 12, y: 17, length: 44, thick: 3, arch: 3, fall: 2 },
   eye: { x: 31, y: 0, width: 12, open: 4, fall: 1, iris: 4, socket: 6 },

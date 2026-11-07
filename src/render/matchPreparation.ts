@@ -9,7 +9,7 @@ import type { ArenaId } from '../core/matchTypes';
 import type { RulesKind } from '../core/modes/modeTypes';
 import type { FighterVisual } from '../core/types';
 import { type Arena, arenaLights, shelveArena, takeArena } from './arena';
-import { stopHeadsAhead } from './headsAhead';
+import { latchHeadsAheadShut } from './headsAhead';
 import { holdArenaMaps, paintArenaMaps } from './mapCache';
 import { MatchView } from './matchView';
 import { pixelRatioFor, type QualityConfig } from './quality';
@@ -33,6 +33,8 @@ export interface MatchViewRequest {
   twoPlayerKeys: boolean;
   isTouch(): boolean;
   rules: RulesKind | null;
+  /** True when idle time is only practising a match, which leaves heads being built ahead alone. */
+  rehearsal?: boolean;
 }
 
 /** Builds a fighter's sculpted head in short steps with waits between, so the rig after it is quick. */
@@ -77,7 +79,7 @@ export async function prepareMatchView(
   pacing: WarmPacing = PROMPT_PACING,
 ): Promise<MatchView> {
   const { arenaId } = request;
-  stopHeadsAhead();
+  if (request.rehearsal !== true) latchHeadsAheadShut();
   const builtAt = activeQuality();
   const letGoOfMaps = holdArenaMaps(arenaId, builtAt.textureSize);
   try {

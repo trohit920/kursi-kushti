@@ -14,7 +14,7 @@ import {
   motionFrame,
   RESTING_CONTEXT,
 } from './animations';
-import { buildHeadsAhead } from './headsAhead';
+import { buildHeadsAhead, openHeadsAhead } from './headsAhead';
 import { LightRig, type StageLights } from './lighting';
 import { disposeTree } from './materials';
 import { pixelRatioFor, type QualityConfig } from './quality';
@@ -193,6 +193,7 @@ export class PortraitStage {
       await warmScene(this.host, this.scene, this.camera, this.lightRig, pacing);
     } finally {
       this.show(0, wanted?.def ?? null, wanted?.mood);
+      openHeadsAhead();
     }
   }
 

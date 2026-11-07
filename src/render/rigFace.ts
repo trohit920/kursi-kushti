@@ -19,7 +19,7 @@ import {
 } from './faceMesh';
 import { buildMoustache } from './faceMouth';
 import { createFaceSurface } from './faceSurface';
-import { barGeometry, PartBuilder, type RigMaterials, taperOf } from './rigParts';
+import { barGeometry, PartBuilder, type RigMaterials } from './rigParts';
 
 /** How far a sculpted head rides above where a round head would, to clear its chin off the chest. */
 export const SCULPTED_HEAD_LIFT = 0.55;
@@ -27,11 +27,12 @@ export const SCULPTED_HEAD_LIFT = 0.55;
 const HUNDREDTH = 0.01;
 const HALF = 0.5;
 /** The plain cap, in head radii: how far past the skull it sits, how tall, and how it lies. */
-const CAP_GROWTH = 0.05;
-const CAP_HEIGHT = 0.44;
+const CAP_GROWTH = 0.03;
+const CAP_HEIGHT = 0.48;
+const CAP_SEGMENTS = 28;
 const CAP_SEAT = 0.38;
-const CAP_TOP_SHARE = 0.68;
-const CAP_TILT = -0.2;
+const CAP_TOP_SHARE = 0.8;
+const CAP_TILT = -0.12;
 const CAP_DEPTH_STRETCH = 1.3;
 const CAP_CREASE_SHADE = 0.72;
 const CAP_CREASE_LENGTH = 1.1;
@@ -103,7 +104,9 @@ function addFittedCap(part: PartBuilder, face: FaceSculpt, radius: number, color
   const y = (skull.rise * HUNDREDTH + skull.height * HUNDREDTH * CAP_SEAT) * radius + height * HALF;
   const tilt = [CAP_TILT, 0, 0] as const;
   const z = -skull.back * HUNDREDTH * radius;
-  part.solid(taperOf(width * CAP_TOP_SHARE, width, height), color, {
+  const shape = (): THREE.BufferGeometry =>
+    new THREE.CylinderGeometry(width * CAP_TOP_SHARE, width, height, CAP_SEGMENTS);
+  part.solid(shape, color, {
     position: [0, y, z],
     rotation: tilt,
     scale: [1, 1, CAP_DEPTH_STRETCH],

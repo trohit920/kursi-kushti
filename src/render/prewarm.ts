@@ -39,6 +39,7 @@ async function rehearseMatch(
       twoPlayerKeys: false,
       isTouch: () => false,
       rules: null,
+      rehearsal: true,
     },
     pacing,
   );

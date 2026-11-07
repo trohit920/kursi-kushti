@@ -1,7 +1,8 @@
 /**
  * Builds sculpted heads ahead of need, a short step at a time on idle turns, nearest the shown fighter
  * first, so a tap on a tile, and a random rival, find a head ready. Geometry goes in rigFace's cache,
- * and the next tile asked for moves to the front of the queue.
+ * and the next tile asked for moves to the front of the queue. It waits for the stage to warm, and a
+ * real match start shuts it for good; heads not built by then build at their own tap.
  */
 
 import { FIGHTERS } from '../core/data/fighters';
@@ -9,6 +10,28 @@ import type { FighterDef } from '../core/types';
 import { nextIdleTurn } from './idleTurns';
 import { buildNextHeadStep } from './rigFace';
 
+/** Whether heads may be built ahead: not while the stage warms, and never after a real match starts. */
+export class HeadsAheadGate {
+  private opened = false;
+  private latched = false;
+
+  /** Lets building begin; does nothing once latched shut. */
+  open(): void {
+    this.opened = true;
+  }
+
+  /** Shuts for good, so nothing a later screen shows can start building again. */
+  latchShut(): void {
+    this.latched = true;
+  }
+
+  /** True when building may run. */
+  mayBuild(): boolean {
+    return this.opened && !this.latched;
+  }
+}
+
+const gate = new HeadsAheadGate();
 let building = false;
 let queue: readonly FighterDef[] = [];
 
@@ -40,19 +63,31 @@ export function buildOneHeadStep(defs: readonly FighterDef[]): boolean {
 async function pump(): Promise<void> {
   do {
     await nextIdleTurn();
-  } while (buildOneHeadStep(queue));
+  } while (gate.mayBuild() && buildOneHeadStep(queue));
   building = false;
 }
 
-/** Stops building ahead, as a match about to start needs the time; the next fighter shown starts it again. */
-export function stopHeadsAhead(): void {
-  queue = [];
+/** Starts the pump if the gate allows it and it is not running. */
+function startPump(): void {
+  if (building || !gate.mayBuild()) return;
+  building = true;
+  void pump();
 }
 
 /** Asks for heads to be built ahead, nearest this fighter first; a repeat only changes the order. */
 export function buildHeadsAhead(id: string): void {
   queue = nearestFirst(Object.values(FIGHTERS), id);
-  if (building) return;
-  building = true;
-  void pump();
+  startPump();
+}
+
+/** The stage has finished warming, so idle turns are free for heads. */
+export function openHeadsAhead(): void {
+  gate.open();
+  startPump();
+}
+
+/** A real match is starting: stops building ahead for good, so it has the time to itself. */
+export function latchHeadsAheadShut(): void {
+  gate.latchShut();
+  queue = [];
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import type { FaceSculpt } from '../../src/core/faceTypes';
 import type { FighterVisual } from '../../src/core/types';
+import { buildBeard } from '../../src/render/faceHair';
 import { createFaceSurface } from '../../src/render/faceSurface';
 import { FINISH_ATTRIBUTE, SCATTER_ATTRIBUTE } from '../../src/render/figureMaterial';
 import { buildNextHeadStep } from '../../src/render/rigFace';
@@ -21,6 +22,14 @@ const MAX_HEAD_MESHES = 2;
 /** Nothing of a head, hair and beard included, should stand further out than this many radii. */
 const MAX_REACH_RADII = 2.2;
 const HUNDRED = 100;
+const MIN_HEAD_STEPS = 4;
+/** Where a capped head is looked at from, in radians, and how red the first thing seen must be. */
+const CAP_CHECK_YAW_STEP = 0.2;
+const CAP_CHECK_PITCHES: readonly number[] = [1.05, 1.2, 1.4];
+const CAP_CHECK_FROM = 4;
+const CAP_RED_OVER_GREEN = 3;
+/** Least a beard stands off the skin anywhere, in head radii. */
+const LEAST_BEARD_CLEARANCE = 0.01;
 /** The radius of a head at 100 percent, in scene units. */
 const HEAD_BASE_RADIUS = 0.46;
 
@@ -145,7 +154,7 @@ describe('built to the studied proportions', () => {
     expect(height / width).toBeLessThanOrEqual(1.4);
   });
 
-  it('draws Kejri lean, not frail: longer and narrower than Mody, within the same band', () => {
+  it('draws Kejri narrower than Mody and not frail, with a face long enough to read as lean', () => {
     const kejri = measure(faceOf('kejri'));
     expect(kejri.height / kejri.width).toBeGreaterThanOrEqual(1.2);
     expect(kejri.width).toBeLessThan(measure(faceOf('mody')).width);
@@ -163,14 +172,59 @@ describe('built to the studied proportions', () => {
     expect(face.eye.open / face.eye.width).toBeLessThanOrEqual(0.5);
   });
 
-  it('builds a head the same in steps as all at once', () => {
-    const face = faceOf('anna');
-    const { palette } = visualOf('anna');
+  it('builds a head the same in short steps as all at once', () => {
+    const { face, palette } = visualOf('anna');
+    if (face === undefined) throw new Error('anna has no face data');
+    const stepped = { ...face };
     let steps = 0;
-    while (buildNextHeadStep(face, palette)) steps += 1;
-    expect(steps === 0 || steps > 3).toBe(true);
-    expect(meshesOf(visualOf('anna')).length).toBeLessThanOrEqual(MAX_HEAD_MESHES);
+    while (buildNextHeadStep(stepped, palette)) steps += 1;
+    expect(steps).toBeGreaterThanOrEqual(MIN_HEAD_STEPS);
+    const positionsOf = (one: FaceSculpt) =>
+      meshesOf({ ...visualOf('anna'), face: one } as FighterVisual).map((mesh) =>
+        Array.from(mesh.geometry.getAttribute('position').array),
+      );
+    expect(positionsOf(stepped)).toEqual(positionsOf({ ...face }));
   });
+
+  it('shows only cap, and no hair through it, all round the top of a capped head', () => {
+    const [lit] = meshesOf(visualOf('akhil'), 1);
+    if (lit === undefined) throw new Error('no lit mesh');
+    const colors = lit.geometry.getAttribute('color');
+    const ray = new THREE.Raycaster();
+    const seenFrom = new THREE.Vector3();
+    for (let yaw = -Math.PI; yaw < Math.PI; yaw += CAP_CHECK_YAW_STEP) {
+      for (const pitch of CAP_CHECK_PITCHES) {
+        seenFrom.set(
+          Math.sin(yaw) * Math.cos(pitch),
+          Math.sin(pitch),
+          Math.cos(yaw) * Math.cos(pitch),
+        );
+        ray.set(seenFrom.clone().multiplyScalar(CAP_CHECK_FROM), seenFrom.clone().negate());
+        const [hit] = ray.intersectObject(lit);
+        const vertex = hit?.face?.a ?? 0;
+        const red = colors.getX(vertex);
+        const green = colors.getY(vertex);
+        expect(red, `yaw ${yaw} pitch ${pitch}`).toBeGreaterThan(green * CAP_RED_OVER_GREEN);
+      }
+    }
+  });
+
+  it.each(['mody', 'shaw', 'ribbon', 'tez'])(
+    'stands the beard of %s clear of the skin everywhere, so no facet saws through its edge',
+    (id) => {
+      const face = faceOf(id);
+      const surface = createFaceSurface(face);
+      const beard = buildBeard(surface, face, visualOf(id).palette);
+      const positions = beard?.getAttribute('position');
+      if (positions === undefined) throw new Error(`${id} has no beard`);
+      const point = new THREE.Vector3();
+      for (let i = 0; i < positions.count; i++) {
+        point.fromBufferAttribute(positions, i);
+        const skin = surface.skinRadius(point.x, point.y, point.z);
+        expect(point.length() - skin).toBeGreaterThanOrEqual(LEAST_BEARD_CLEARANCE);
+      }
+    },
+  );
 
   it('frames Kejri in thin glasses and keeps his hair short', () => {
     const face = faceOf('kejri');

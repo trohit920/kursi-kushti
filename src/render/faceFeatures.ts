@@ -67,9 +67,8 @@ const LENS_UP: readonly number[] = [-1, -0.5, 0, 0.5, 1];
 const FRAME_STANDOFF = 0.025;
 /** How far a frame rides above whatever it would otherwise sink into, such as the nose. */
 const FRAME_RIDE = 0.016;
-const TEMPLE_BACK = 0.72;
-const TEMPLE_START = 0.05;
-const TEMPLE_SPREAD = 0.1;
+/** How far out a temple ends, as a share of the head's half width at its height, by the ear. */
+const TEMPLE_ON_HEAD = 1.02;
 const TEMPLE_STEPS = 3;
 const HINGE_HEIGHT_SHARE = 0.5;
 const BRIDGE_HEIGHT_SHARE = 0.32;
@@ -156,6 +155,7 @@ function addNostril(mesh: MeshArrays, surface: FaceSurface, face: FaceSculpt, si
 /** Adds one lens frame and its temple to the mesh, along a curved front. */
 function addLensFrame(
   mesh: MeshArrays,
+  surface: FaceSurface,
   face: FaceSculpt,
   depthAt: (x: number, y: number) => number,
   side: 1 | -1,
@@ -182,11 +182,13 @@ function addLensFrame(
   }
   const hingeX = side * (glasses.x + glasses.width) * h;
   const hingeY = (glasses.y + glasses.height * HINGE_HEIGHT_SHARE) * h;
+  const hingeZ = depthAt(hingeX, hingeY);
+  const radius = surface.skinRadius(1, hingeY, 0);
+  const sideX = side * Math.sqrt(Math.max(0, radius * radius - hingeY * hingeY)) * TEMPLE_ON_HEAD;
   const temple: Point3[] = [];
   for (let i = 0; i <= TEMPLE_STEPS; i++) {
     const share = i / TEMPLE_STEPS;
-    const z = depthAt(hingeX, hingeY) - share * TEMPLE_BACK - TEMPLE_START;
-    temple.push([hingeX + side * share * TEMPLE_SPREAD, hingeY, z]);
+    temple.push([hingeX + (sideX - hingeX) * share, hingeY, hingeZ * (1 - share)]);
   }
   addWire(mesh, temple, frame, color, 'metal', false);
 }
@@ -219,7 +221,7 @@ function addGlasses(mesh: MeshArrays, surface: FaceSurface, face: FaceSculpt): v
       baseZ - FRAME_CURVE * x * x + FRAME_CURVE * (eye.x * h) ** 2,
       surface.outerFrontZ(x, y) + FRAME_RIDE,
     );
-  for (const side of SIDES) addLensFrame(mesh, face, depthAt, side);
+  for (const side of SIDES) addLensFrame(mesh, surface, face, depthAt, side);
   const inner = (glasses.x - glasses.width) * h;
   const bridge: Point3[] = [];
   for (let i = 0; i <= TEMPLE_STEPS; i++) {

@@ -25,11 +25,14 @@ const BODY_CEILING = 170;
 const STOCKY_TORSO = 70;
 const SLIM_MEDIUM_CEILING = 60;
 /** One modest range of body: stocky is not a balloon, and lean is not frail. */
-const NARROWEST_TORSO = 50;
+const NARROWEST_TORSO = 52;
 const WIDEST_TORSO = 74;
 const THINNEST_LIMB = 8;
 const THICKEST_LIMB = 11;
 const NARROWEST_SKULL = 74;
+const WIDEST_SKULL = 90;
+const NARROWEST_JAW = 64;
+const WIDEST_JAW = 86;
 const MIN_TRAIT_DIFFERENCES = 2;
 /** Least and most of a measure any leader may have, so no one person is drawn apart from the rest. */
 const BAND = {
@@ -42,6 +45,10 @@ const BAND = {
 } as const;
 /** The BJP and leaders allied with it at the time of writing, for comparing how each side is drawn. */
 const ALLIED: readonly string[] = ['mody', 'shaw', 'palti', 'cyber', 'ribbon'];
+/** Least and most nose width against jaw width, and a nose's shortest length and roundest tip. */
+const WING_TO_JAW = [0.2, 0.27] as const;
+const SHORTEST_NOSE = 15;
+const ROUNDEST_TIP = 15;
 const SMILE_GAP = 0.5;
 const GRIN_SHARE_GAP = 0.1;
 /** No face measure, in hundredths of a head radius or of a radian, should leave this range. */
@@ -174,7 +181,11 @@ describe('caricature face data', () => {
       expect(torsoWidth, id).toBeLessThanOrEqual(WIDEST_TORSO);
       expect(limbRadius, id).toBeGreaterThanOrEqual(THINNEST_LIMB);
       expect(limbRadius, id).toBeLessThanOrEqual(THICKEST_LIMB);
-      expect(faceOf(id).skull.width, id).toBeGreaterThanOrEqual(NARROWEST_SKULL);
+      const { skull, jaw } = faceOf(id);
+      expect(skull.width, id).toBeGreaterThanOrEqual(NARROWEST_SKULL);
+      expect(skull.width, id).toBeLessThanOrEqual(WIDEST_SKULL);
+      expect(jaw.width, id).toBeGreaterThanOrEqual(NARROWEST_JAW);
+      expect(jaw.width, id).toBeLessThanOrEqual(WIDEST_JAW);
     }
   });
 
@@ -192,6 +203,20 @@ describe('caricature face data', () => {
     expect(crease.smile).toBeLessThanOrEqual(BAND.fold[1]);
   });
 
+  it.each(LEADERS)('keeps the nose of %s in proportion to its jaw', (id) => {
+    const { nose, jaw } = faceOf(id);
+    expect(nose.wing / jaw.width).toBeGreaterThanOrEqual(WING_TO_JAW[0]);
+    expect(nose.wing / jaw.width).toBeLessThanOrEqual(WING_TO_JAW[1]);
+  });
+
+  it('keeps no nose much shorter or more bulbous than the rest', () => {
+    for (const id of LEADERS) {
+      const { nose } = faceOf(id);
+      expect(nose.length, id).toBeGreaterThanOrEqual(SHORTEST_NOSE);
+      expect(nose.tip, id).toBeLessThanOrEqual(ROUNDEST_TIP);
+    }
+  });
+
   it('gives all 13 leaders one skin value, so tone follows no caste, region or party', () => {
     const skins = new Set(LEADERS.map((id) => getFighterDef(id).visual.palette.skin));
     expect(skins.size).toBe(1);
@@ -207,8 +232,11 @@ describe('caricature face data', () => {
     expect(Math.abs(mean(ALLIED, grin) - mean(others, grin))).toBeLessThanOrEqual(GRIN_SHARE_GAP);
   });
 
-  it('calls the passive of Gavel Veteran', () => {
-    expect(getFighterDef('gavel').passiveName).toBe('Veteran');
+  it.each([
+    ['gavel', 'Veteran'],
+    ['ribbon', 'Steady Hand'],
+  ])('calls the passive of %s %s', (id, name) => {
+    expect(getFighterDef(id).passiveName).toBe(name);
   });
 
   it('cuts the jacket of the fighter known for one, and only for that fighter', () => {

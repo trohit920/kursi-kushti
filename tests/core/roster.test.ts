@@ -327,7 +327,13 @@ describe('roster', () => {
       const head =
         visual.face === undefined
           ? [visual.hair, visual.moustache, visual.brows, visual.mouth].join()
-          : JSON.stringify(visual.face);
+          : [
+              visual.face.hair.crown,
+              visual.face.hair.thick,
+              visual.face.beard?.thick,
+              visual.face.moustache?.width,
+              visual.face.glasses?.topBar,
+            ].join();
       return [head, visual.sleeves, visual.worn.join()].join(':');
     });
     expect(new Set(outfits).size).toBe(ROSTER_SIZE);

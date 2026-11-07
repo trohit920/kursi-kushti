@@ -50,6 +50,8 @@ const BEARD_BOTTOM_PITCH = -1.5;
 const BEARD_TOP_PITCH = 0.5;
 const BEARD_RAMP = 0.16;
 const BEARD_END_RAMP = 0.42;
+/** A beard always stands this far off the skin, so the skin's coarser facets cannot saw through its edge. */
+const BEARD_LEAST_LIFT = 0.014;
 const BEARD_SCALLOP = 0.007;
 const BEARD_SCALLOP_RATE = 17;
 const BEARD_SHADE = 0.86;
@@ -257,7 +259,8 @@ export function buildBeard(
       near = skin;
       const x = dx * skin;
       const y = dy * skin;
-      const lift = surface.beardLift(x, y) * smoothStep(0, BEARD_RAMP, share) * endRamp;
+      const grown = surface.beardLift(x, y) * smoothStep(0, BEARD_RAMP, share) * endRamp;
+      const lift = Math.max(grown, BEARD_LEAST_LIFT);
       const out = skin + lift;
       const p: Point3 = [dx * out, dy * out, dz * out];
       pushVertex(

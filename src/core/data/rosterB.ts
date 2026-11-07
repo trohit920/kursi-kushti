@@ -189,7 +189,7 @@ const RIBBON: FighterDef = {
   tileLabel: 'Ribbon',
   archetype: 'Ribbon Cutter',
   passive: 'thickSkin',
-  passiveName: 'Thick Skin',
+  passiveName: 'Steady Hand',
   passiveLine: 'Takes less damage and sometimes will not flinch, at a steady pace.',
   ...THICK_SKIN_TUNING,
   combos: [

@@ -1,7 +1,7 @@
 /**
- * Face data of the other seven sculpted caricature heads, in the same measurements as caricaturesA.ts.
- * Each is built to proportions studied by eye and pushed on two or three traits. Skin is left even
- * everywhere, and nothing here marks faith, caste, party or health.
+ * Face data of the other seven sculpted caricature heads, in the same measurements as caricaturesA.ts
+ * and from the same method, told there. Skin is one value, and nothing here marks faith, caste, party
+ * or health.
  */
 
 import type { FaceSculpt } from '../faceTypes';
@@ -66,7 +66,7 @@ export const TEZ_FACE: FaceSculpt = {
   glasses: null,
 };
 
-/** Pushed: the white side-swept hair, the huge grin with its deep cheek folds, and the big ears. */
+/** Pushed: the white side-swept hair, the open grin, and the ears. */
 export const PALTI_FACE: FaceSculpt = {
   skull: { width: 80, height: 92, depth: 94, rise: 34, back: 6 },
   jaw: { width: 78, height: 74, depth: 72, drop: 42 },
@@ -156,7 +156,7 @@ export const MAYA_FACE: FaceSculpt = {
   glasses: null,
 };
 
-/** Pushed: the grey hair going white at the temples, the wide smile, and the short white jaw beard. */
+/** Pushed: the grey hair going white at the temples, the smile, and the short white jaw beard. */
 export const CYBER_FACE: FaceSculpt = {
   skull: { width: 84, height: 90, depth: 96, rise: 30, back: 6 },
   jaw: { width: 76, height: 72, depth: 72, drop: 42 },
@@ -215,7 +215,7 @@ export const CYBER_FACE: FaceSculpt = {
   glasses: null,
 };
 
-/** Pushed: the big black beard, the black swept hair, and the broad open smile in thin frames. */
+/** Pushed: the trimmed black beard, the black swept hair, and the thin frames. */
 export const RIBBON_FACE: FaceSculpt = {
   skull: { width: 82, height: 90, depth: 96, rise: 30, back: 6 },
   jaw: { width: 82, height: 74, depth: 76, drop: 42 },

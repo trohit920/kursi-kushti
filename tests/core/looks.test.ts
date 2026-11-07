@@ -34,7 +34,7 @@ const CREAM_SATURATION_CEILING = 0.25;
 const CREAM_FLOOR = 0xb8;
 const TILE_GAP_FLOOR = 60;
 const OUTLINE_HEIGHT_GAP = 10;
-const STOCKY_LIMB_CEILING = 14;
+const STOCKY_LIMB_CEILING = 11;
 const HAIR_LIFT_FLOOR = 0x2a;
 
 /** Colour families a fighter's clothes can dominate in, by hue in degrees with a minimum saturation. */
@@ -346,7 +346,7 @@ describe('caricature looks', () => {
     const { visual } = getFighterDef('palti');
     expect(faceOf('palti').eye.open).toBeGreaterThanOrEqual(4);
     expect(visual.limbRadius).toBe(8);
-    expect(visual.torsoWidth).toBeGreaterThanOrEqual(50);
+    expect(visual.torsoWidth).toBeGreaterThanOrEqual(52);
     expect(visual.torsoWidth).toBeLessThanOrEqual(SLIM_TORSO);
   });
 
