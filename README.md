@@ -1,0 +1,69 @@
+# Neta Brawls
+
+A 2.5D brawler in the browser: Three.js for the view, a deterministic simulation core underneath, no server and no account. Progress is saved in the browser only.
+
+Parody for fun. Caricatures of public figures. Events are fictional, and no person or party has endorsed this game.
+
+This is a parody game with caricatures of public figures. A legal read is advised before any wide public release.
+
+## Run it
+
+Needs Node 20.19 or later (or 22.12 or later) and a browser with WebGL 2.
+
+```
+npm ci
+npm run dev        # development server at http://localhost:5173
+npm run build      # production build into dist/, then checks the chunks parse on the oldest browsers promised
+npm run preview    # serves dist/ so you can try the production build and the offline cache
+npm run check      # typecheck (app and core), Biome, Vitest
+```
+
+Open the page with `?diag=1` to show the on-screen diagnostic panel (graphics, sizes, boot stage, offline cache status). It also opens by itself if the game fails to start.
+
+### Offline and install
+
+The production build registers a service worker. After one visit the game starts without a network, and it can be added to a home screen (standalone, either orientation). The page itself is always fetched from the network first, so a new build shows up on the next load; the cache is only the fallback. Old caches are deleted when a new build takes over. The worker is off in `npm run dev`.
+
+## Controls
+
+Menus: arrow keys or W and S to move, Enter to confirm, Esc to go back.
+
+| Action | Player 1 keyboard | Player 2 keyboard | Gamepad (standard mapping) |
+| --- | --- | --- | --- |
+| Walk (the whole floor, any direction) | W A S D | Arrow keys | Left stick or D-pad |
+| Jump | Space | Enter | A |
+| Punch | J | Comma | X |
+| Kick | K | Period | Y |
+| Special | L | Slash | B |
+| Super | I | Semicolon | Right trigger |
+| Parry | Left Shift | Right Shift | Left trigger or right bumper |
+| Pause | Esc | Esc | Start |
+
+Touch: on a touch screen the game shows a thumb joystick on the left and buttons on the right (jump, punch, kick, special, super, parry). In 2 Players each player gets a full set of on-screen controls. The game plays upright and sideways; sideways gives more room, and a one-time note says so on the title. Mouse users get an on-screen D-pad and the same buttons.
+
+Against the AI a lone pad is player 1. In 2 Players the first pad is player 1 and the second is player 2.
+
+## Match types
+
+| Type | Rule |
+| --- | --- |
+| Classic | Best of three rounds. |
+| Rally Rumble | Five rivals in a row; damage carries over. One player. |
+| Last Man Standing | No clock; stay down for ten seconds and lose. |
+| No Man Standing | One fall; the arena floor shrinks. |
+| TLC | Tables, ladders and chairs can be picked up and used. |
+| Tournament | Eight fighters, three rounds. One player. |
+
+Versus AI offers a difficulty ladder. 2 Players (same screen) offers every type except Rally Rumble and Tournament.
+
+## Architecture
+
+- `src/core` is the game rules: a pure, deterministic simulation. `stepMatch` takes a state and one input per player and returns a new state, never mutating the old one. It imports nothing outside `src/core`, uses no DOM, no `Math.random`, no `Date`, no trigonometry and no floats in state, so a seed and a list of inputs always replay to the same match. Time is 60 ticks per second. Fighters, moves, match modes, rounds, progression and the AI live here. It compiles on its own under `tsconfig.core.json` with no DOM types.
+- `src/input` turns keyboards, gamepads and touch into the same per-player input frame, and keeps held buttons from leaking across screens.
+- `src/render` draws the state with Three.js: procedural fighters with sculpted caricature heads, arenas, effects and the camera. Map textures are painted in a Web Worker. Rendering only reads the state; it never changes it.
+- `src/ui` holds the DOM screens (title, menus, select, results, options) and the HUD; screens only report what the player did.
+- `src/audio` is the synthesised sound.
+- `src/app` wires it together: `flow.ts` owns the save, the screens and the single running match, `game.ts` runs the fixed-step loop, `registerSw.ts` registers the offline worker.
+- `public/sw.js` is the service worker; `vite.config.ts` fills in its cache name and file list at build time. `scripts/make-icons.mjs` draws the app icons, and `scripts/checkChunks.mjs` fails the build if a chunk uses syntax the oldest supported browsers cannot parse.
+- `index.html` carries the boot diagnostic as plain script, so a browser that cannot run the bundle can still say why.
+- Tests are in `tests/`, deterministic with fixed seeds and no I/O.

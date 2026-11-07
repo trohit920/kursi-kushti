@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Neta Brawls",
+  "short_name": "Neta Brawls",
+  "description": "A parody fighting game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#241338",
+  "theme_color": "#241338",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

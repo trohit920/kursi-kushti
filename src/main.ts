@@ -20,6 +20,7 @@ import './ui/duoKeys.css';
 import type { WebGLRenderer } from 'three';
 import { failureSentence } from './app/failure';
 import { AppFlow } from './app/flow';
+import { startWorker } from './app/registerSw';
 import type { AudioManager } from './audio/audioManager';
 import { provideFact, reportFailure, reportStage } from './bootReport';
 import type { ArenaId } from './core/matchTypes';
@@ -136,6 +137,7 @@ function boot(): void {
   try {
     startGame();
     reportStage('title up');
+    startWorker();
   } catch (error) {
     reportFailure('boot', error, failureSentence('boot', error));
   }
