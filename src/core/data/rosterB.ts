@@ -4,6 +4,15 @@
  */
 
 import type { FighterDef } from '../types';
+import {
+  ANNA_FACE,
+  CAMERA_FACE,
+  CYBER_FACE,
+  MAYA_FACE,
+  PALTI_FACE,
+  RIBBON_FACE,
+  TEZ_FACE,
+} from './caricaturesB';
 import { DEFAULT_TUNING, RETAKE_TUNING, THICK_SKIN_TUNING } from './fighterTuning';
 
 const TEZ: FighterDef = {
@@ -24,10 +33,10 @@ const TEZ: FighterDef = {
   visual: {
     torsoWidth: 66,
     torsoHeight: 76,
-    armLength: 66,
+    armLength: 68,
     legLength: 84,
     limbRadius: 11,
-    headScalePct: 96,
+    headScalePct: 85,
     palette: {
       skin: 0xac7b53,
       hair: 0x2c2624,
@@ -49,6 +58,7 @@ const TEZ: FighterDef = {
     worn: ['stole'],
     specialProp: 'cricketBat',
     superProp: 'cricketBat',
+    face: TEZ_FACE,
   },
 };
 
@@ -69,14 +79,14 @@ const PALTI: FighterDef = {
   superMoveId: 'palti_super',
   visual: {
     torsoWidth: 47,
-    torsoHeight: 66,
-    armLength: 54,
-    legLength: 64,
+    torsoHeight: 70,
+    armLength: 62,
+    legLength: 75,
     limbRadius: 8,
-    headScalePct: 98,
+    headScalePct: 85,
     palette: {
       skin: 0xa97952,
-      hair: 0x9c9ca2,
+      hair: 0xe6e6e4,
       shirt: 0xcfe8c2,
       vest: 0xcfe8c2,
       trousers: 0x3f7a4a,
@@ -95,6 +105,7 @@ const PALTI: FighterDef = {
     worn: [],
     specialProp: 'chair',
     superProp: 'chair',
+    face: PALTI_FACE,
   },
 };
 
@@ -115,11 +126,11 @@ const MAYA: FighterDef = {
   superMoveId: 'maya_super',
   visual: {
     torsoWidth: 60,
-    torsoHeight: 60,
-    armLength: 54,
-    legLength: 50,
-    limbRadius: 10,
-    headScalePct: 100,
+    torsoHeight: 72,
+    armLength: 62,
+    legLength: 75,
+    limbRadius: 9,
+    headScalePct: 85,
     palette: {
       skin: 0xa47450,
       hair: 0x2c2624,
@@ -138,9 +149,10 @@ const MAYA: FighterDef = {
     sleeves: 'fitted',
     hem: 'kameez',
     legCut: 'baggy',
-    worn: ['spectacles', 'dupatta'],
+    worn: ['dupatta'],
     specialProp: 'lectern',
     superProp: 'pressMic',
+    face: MAYA_FACE,
   },
 };
 
@@ -161,11 +173,11 @@ const CYBER: FighterDef = {
   superMoveId: 'cyber_super',
   visual: {
     torsoWidth: 56,
-    torsoHeight: 62,
-    armLength: 58,
-    legLength: 58,
+    torsoHeight: 70,
+    armLength: 64,
+    legLength: 76,
     limbRadius: 9,
-    headScalePct: 98,
+    headScalePct: 85,
     palette: {
       skin: 0xab7b54,
       hair: 0x37303d,
@@ -184,9 +196,10 @@ const CYBER: FighterDef = {
     sleeves: 'half',
     hem: 'none',
     legCut: 'straight',
-    worn: ['spectacles', 'headset', 'laptop'],
+    worn: ['laptop'],
     specialProp: 'floatingCharts',
     superProp: 'floatingCharts',
+    face: CYBER_FACE,
   },
 };
 
@@ -206,12 +219,12 @@ const RIBBON: FighterDef = {
   specialMoveId: 'ribbon_special',
   superMoveId: 'ribbon_super',
   visual: {
-    torsoWidth: 94,
-    torsoHeight: 74,
-    armLength: 62,
-    legLength: 50,
-    limbRadius: 13,
-    headScalePct: 98,
+    torsoWidth: 92,
+    torsoHeight: 82,
+    armLength: 66,
+    legLength: 70,
+    limbRadius: 12,
+    headScalePct: 85,
     palette: {
       skin: 0xa77751,
       hair: 0x2c282c,
@@ -230,9 +243,10 @@ const RIBBON: FighterDef = {
     sleeves: 'half',
     hem: 'none',
     legCut: 'straight',
-    worn: ['beltScissors'],
+    worn: ['thinGlasses', 'beltScissors'],
     specialProp: 'giantScissors',
     superProp: 'giantScissors',
+    face: RIBBON_FACE,
   },
 };
 
@@ -253,14 +267,14 @@ const CAMERA: FighterDef = {
   superMoveId: 'camera_super',
   visual: {
     torsoWidth: 50,
-    torsoHeight: 64,
-    armLength: 54,
-    legLength: 64,
+    torsoHeight: 72,
+    armLength: 62,
+    legLength: 76,
     limbRadius: 8,
-    headScalePct: 98,
+    headScalePct: 85,
     palette: {
       skin: 0xa8784f,
-      hair: 0xb4b4b8,
+      hair: 0x707076,
       shirt: 0xd9894a,
       vest: 0xb8480f,
       trousers: 0x3a3a46,
@@ -270,7 +284,7 @@ const CAMERA: FighterDef = {
     },
     hair: 'floppy',
     beard: 'none',
-    moustache: 'none',
+    moustache: 'trim',
     brows: 'bushy',
     mouth: 'smirk',
     sleeves: 'fitted',
@@ -279,6 +293,7 @@ const CAMERA: FighterDef = {
     worn: ['spectacles', 'neckCamera'],
     specialProp: 'bigCamera',
     superProp: 'photoBook',
+    face: CAMERA_FACE,
   },
 };
 
@@ -299,14 +314,14 @@ const ANNA: FighterDef = {
   superMoveId: 'anna_super',
   visual: {
     torsoWidth: 64,
-    torsoHeight: 60,
-    armLength: 56,
-    legLength: 54,
+    torsoHeight: 70,
+    armLength: 62,
+    legLength: 75,
     limbRadius: 10,
-    headScalePct: 102,
+    headScalePct: 85,
     palette: {
       skin: 0xa57652,
-      hair: 0x96969c,
+      hair: 0x2c2a2e,
       shirt: 0xf4f4f0,
       vest: 0xf4f4f0,
       trousers: 0x16161a,
@@ -322,9 +337,10 @@ const ANNA: FighterDef = {
     sleeves: 'fitted',
     hem: 'none',
     legCut: 'straight',
-    worn: ['spectacles', 'bandedScarf'],
+    worn: ['bandedScarf'],
     specialProp: 'longScarf',
     superProp: 'lectern',
+    face: ANNA_FACE,
   },
 };
 

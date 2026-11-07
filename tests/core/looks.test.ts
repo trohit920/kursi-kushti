@@ -185,11 +185,11 @@ describe('caricature looks', () => {
     expect(visual.palette.vest).not.toBe(visual.palette.shirt);
   });
 
-  it('draws Shaw stocky in a plain light kurta with glasses and no beard', () => {
+  it('draws Shaw stocky in a plain light kurta with glasses and grey stubble', () => {
     const { visual } = getFighterDef('shaw');
     expect(visual.torsoWidth).toBeGreaterThanOrEqual(STOCKY_TORSO);
     expect(worn('shaw')).toContain('spectacles');
-    expect(visual.beard).toBe('none');
+    expect(visual.beard).toBe('short');
     expect(visual.palette.vest).toBe(visual.palette.shirt);
     expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(0x50);
     expect(visual.hem).not.toBe('none');
@@ -203,10 +203,10 @@ describe('caricature looks', () => {
     expect(visual.palette.vest).toBe(visual.palette.shirt);
   });
 
-  it('draws Gavel slim-medium, neither a brute nor frail, with white hair, moustache and kurta', () => {
+  it('draws Gavel slim-medium, neither a brute nor frail, with white hair, a shawl and kurta', () => {
     const { visual } = getFighterDef('gavel');
     expect(floorOf(visual.palette.hair)).toBeGreaterThanOrEqual(WHITE_HAIR_FLOOR);
-    expect(visual.moustache).not.toBe('none');
+    expect(worn('gavel')).toContain('stole');
     expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(0xe0);
     expect(visual.torsoWidth).toBeGreaterThanOrEqual(48);
     expect(visual.torsoWidth).toBeLessThanOrEqual(60);
@@ -256,10 +256,9 @@ describe('caricature looks', () => {
     expect(visual.hem).not.toBe('none');
   });
 
-  it('draws Maya with bobbed hair, spectacles and salwar-kameez at an ordinary build', () => {
+  it('draws Maya with bobbed hair and salwar-kameez at an ordinary build', () => {
     const { visual } = getFighterDef('maya');
     expect(visual.hair).toBe('bob');
-    expect(worn('maya')).toContain('spectacles');
     expect(visual.hem).toBe('kameez');
     expect(visual.legCut).toBe('baggy');
     const others = Object.values(FIGHTERS).filter((def) => def.id !== 'maya');
@@ -270,9 +269,9 @@ describe('caricature looks', () => {
     }
   });
 
-  it('draws Cyber with glasses, a white shirt and a laptop', () => {
+  it('draws Cyber with a white shirt and a laptop', () => {
     const { visual } = getFighterDef('cyber');
-    expect(worn('cyber')).toEqual(expect.arrayContaining(['spectacles', 'laptop']));
+    expect(worn('cyber')).toContain('laptop');
     expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(0xe0);
   });
 
@@ -289,11 +288,10 @@ describe('caricature looks', () => {
     expect(worn('camera')).toEqual(expect.arrayContaining(['spectacles', 'neckCamera']));
   });
 
-  it('draws Anna with a grey moustache, glasses, white shirt and black-red scarf', () => {
+  it('draws Anna with black hair and moustache, a white shirt and a black-red scarf', () => {
     const { visual } = getFighterDef('anna');
-    expect(floorOf(visual.palette.hair)).toBeGreaterThanOrEqual(GREY_HAIR_FLOOR);
     expect(visual.moustache).not.toBe('none');
-    expect(worn('anna')).toEqual(expect.arrayContaining(['spectacles', 'bandedScarf']));
+    expect(worn('anna')).toContain('bandedScarf');
     expect(floorOf(visual.palette.shirt)).toBeGreaterThanOrEqual(0xe0);
     expect(inFamily(visual.palette.accent, 'red')).toBe(true);
     expect(Math.max(...channels(visual.palette.drape))).toBeLessThanOrEqual(DARK_HAIR_CEILING);

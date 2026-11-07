@@ -15,6 +15,7 @@ import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
 import { createRig, type FighterRig } from './rig';
+import { prepareSculptedHead } from './rigFace';
 import { liveViewport } from './viewportWatch';
 import { PROMPT_PACING, type WarmPacing } from './warmScene';
 
@@ -28,6 +29,11 @@ export interface MatchViewRequest {
   twoPlayerKeys: boolean;
   isTouch(): boolean;
   rules: RulesKind | null;
+}
+
+/** Builds a fighter's sculpted head in its own step, so the rig that follows it takes almost no time. */
+function prepareHeadOf(visual: FighterVisual): void {
+  if (visual.face !== undefined) prepareSculptedHead(visual.face, visual.palette);
 }
 
 /** Builds the second fighter and the view around them; a stop lets go of what was made so far. */
@@ -87,6 +93,10 @@ async function buildAndWarm(
   await pace();
   const arena = await takeArena(arenaId, builtAt, pace);
   await pace();
+  prepareHeadOf(visuals[0]);
+  await pacing.pace();
+  prepareHeadOf(visuals[1]);
+  await pacing.pace();
   const first = createRig(visuals[0]);
   const view = await buildView(request, pacing, first, arena, builtAt);
   try {

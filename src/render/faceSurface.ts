@@ -8,7 +8,7 @@ import type { CurvePoint, FaceSculpt, HairShape } from '../core/faceTypes';
 
 const HUNDREDTH = 0.01;
 /** Softness of the blend between the masses of the face, in head radii. */
-const BLEND = 0.1;
+const BLEND = 0.15;
 const SOCKET_BLEND = 0.09;
 const NOSE_BLEND = 0.08;
 /** Fixed depths of the face in head radii; the data moves the shapes across and up. */
@@ -41,6 +41,9 @@ const MIN_RADIUS = 0.05;
 const HAIR_EDGE = 0.045;
 const PART_WIDTH = 0.05;
 const PART_MIN_RISE = 0.4;
+const TOUSLE_RATE_X = 9;
+const TOUSLE_RATE_Y = 5;
+const TOUSLE_RATE_Z = 7;
 const BEARD_EDGE = 0.035;
 const BEARD_YAW_EDGE = 0.14;
 const CHIN_TOP_Y = -0.72;
@@ -223,6 +226,10 @@ function hairLift(hair: HairShape, dx: number, dy: number, dz: number): number {
     const forward = (dz - Math.cos(yaw) * Math.cos(pitch)) / (puff.spreadPitch * h);
     lift += puff.lift * h * Math.exp(-(across * across + upward * upward + forward * forward));
   }
+  if (hair.tousle > 0) {
+    const lump = Math.sin(dx * TOUSLE_RATE_X) * Math.sin(dz * TOUSLE_RATE_Z + dy * TOUSLE_RATE_Y);
+    lift += hair.tousle * h * lump;
+  }
   if (hair.partDepth > 0 && dy > PART_MIN_RISE && dz > 0) {
     const off = (dx - hair.partX * h) / PART_WIDTH;
     lift -= hair.partDepth * h * Math.exp(-off * off);
@@ -363,9 +370,12 @@ class CompiledFace implements FaceSurface {
   }
 
   hairShare(x: number, y: number, z: number): number {
-    const line = curveAt(this.face.hair.hairline, Math.atan2(x, z));
+    const { hair } = this.face;
+    const line = curveAt(hair.hairline, Math.atan2(x, z));
     const pitch = Math.atan2(y, Math.hypot(x, z));
-    return smoothStep(line - HAIR_EDGE, line + HAIR_EDGE, pitch);
+    const crown = hair.crown * HUNDREDTH;
+    const belowCrown = 1 - smoothStep(crown - HAIR_EDGE, crown + HAIR_EDGE, pitch);
+    return smoothStep(line - HAIR_EDGE, line + HAIR_EDGE, pitch) * belowCrown;
   }
 
   beardShare(x: number, y: number, z: number): number {

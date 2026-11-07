@@ -186,8 +186,8 @@ export function buildShell(
       const covered = [a, b, a + 1, b + 1].every((vertex) => hidden(surface, mesh, vertex));
       if (covered) continue;
       if (c < SHELL_COLUMNS / 2) {
-        if (r < SHELL_ROWS - 1) mesh.indices.push(a, b, b + 1);
-        if (r > 0) mesh.indices.push(a, b + 1, a + 1);
+        if (r > 0) mesh.indices.push(a, b, b + 1);
+        if (r < SHELL_ROWS - 1) mesh.indices.push(a, b + 1, a + 1);
       } else {
         if (r > 0) mesh.indices.push(a, b, a + 1);
         if (r < SHELL_ROWS - 1) mesh.indices.push(b, b + 1, a + 1);
@@ -253,7 +253,8 @@ export function buildEars(
   surface: FaceSurface,
   face: FaceSculpt,
   palette: FighterPalette,
-): THREE.BufferGeometry {
+): THREE.BufferGeometry | null {
+  if (face.ear.size === 0) return null;
   const mesh = emptyArrays();
   const base = toVertexColor(palette.skin);
   addEar(mesh, surface, face, base, 1);

@@ -22,7 +22,7 @@ import {
 /** Pitch of the camera below the horizontal, in degrees. */
 export const CAMERA_TILT_DEGREES = 27;
 /** Closest the camera comes, in scene units along its view line. */
-export const CAMERA_MIN_BACK = 13;
+export const CAMERA_MIN_BACK = 9.5;
 /** Farthest the camera needs to go, for the narrowest supported portrait screen, in scene units. */
 export const CAMERA_MAX_BACK = 90;
 /** Largest yaw, in radians: small enough that W is always up the screen and D always right. */

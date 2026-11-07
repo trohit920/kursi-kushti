@@ -215,3 +215,11 @@
 - Hair is now a grid from the hairline to the crown (no search along side poles). `hair.sparsePct` shows scalp through thin hair, `hair.greyPct` greys the sides. Lens frames clear the face (`lensClearance`), thin wire at any tier. Marches refine onto the surface, removing ripples in the shading.
 - Eyes are small with a lid band, and skin paint adds folds, temples and tighter sockets.
 
+## Task 33 Stage B checkpoint (all 13 leaders on the sculpted system)
+- Owner approved the clay-caricature finish and its limit. All 13 leaders have `face` data (`core/data/caricaturesA.ts`, `caricaturesB.ts`), one `headScalePct` of 85, and a body of 145 to 165 world units of torso plus leg. Cockroach Convenor and creations keep the sphere head; `render/naturalFigure.ts` brings them to the same figure at build time, and saved creations keep their values.
+- References contradicted the research notes on several looks, and the references won, so looks tests changed: Maya, Cyber and Anna without glasses, Anna with black hair and moustache, Gavel clean shaven with a shawl, Shaw with grey stubble. Cyber loses the headset. No forehead marks or other reference markers were carried over, and Cyber's skin stays even (avoid list).
+- New face fields: `hair.crown` (bald crown), `hair.saltPct`, `hair.tousle`, `lips.teethPct`, `beard.greyPct`, `glasses.topBar`, `ear.size` 0 hides ears. `matteHair` is a duller finish for sculpted hair.
+- Camera: `CAMERA_MIN_BACK` 13 to 9.5. The old 13 was what limited face size, not the framing maths; jump room and zones still pull back through the same limits.
+- Heads: `prepareSculptedHead` runs as its own paced step in `prepareMatchView`, and as idle steps in `prewarm.ts` for all 13.
+- Known limit: sculpted faces rely on hair, glasses, beard and clothing at match size. See the per-leader verdict in `.superpowers/sdd/2026-11-06-neta-brawls/task-33-report.md`.
+

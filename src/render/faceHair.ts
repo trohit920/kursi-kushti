@@ -22,12 +22,20 @@ import { curveAt, type FaceSurface, smoothStep } from './faceSurface';
 
 const HUNDREDTH = 0.01;
 const SEARCH_STEPS = 14;
+const GRAIN_A = 129.898;
+const GRAIN_B = 78.233;
+const GRAIN_SCALE = 437.585;
 
 const HAIR_COLUMNS = 52;
 const HAIR_ROWS = 11;
 /** Share of a straight line in the warp of the columns: lower packs more of them toward the face. */
 const YAW_PACK = 0.5;
 const HAIR_RAMP = 0.12;
+/** A pitch at or above this means hair all the way over the top, in hundredths of a radian. */
+const FULL_CROWN = 157;
+const CROWN_RAMP_SHARE = 0.3;
+/** Hair has no thickness where its band narrows to nothing, in radians of band. */
+const BAND_OPEN = 0.12;
 /** Times the strand pattern repeats across a whole hair or beard mesh. */
 const STRAND_TILES = 7;
 const HAIR_EDGE_SHADE = 0.86;
@@ -42,15 +50,19 @@ const BEARD_RAMP = 0.16;
 const BEARD_END_RAMP = 0.2;
 const BEARD_SCALLOP = 0.007;
 const BEARD_SCALLOP_RATE = 17;
-const BEARD_SHADE = 0.72;
-const BEARD_STRAND_RATE = 40;
+const BEARD_SHADE = 0.86;
+const BEARD_STRAND_RATE = 64;
 const BEARD_WAVE = 0.8;
 const BEARD_ROOT_SHADE = 0.84;
+const BEARD_GREY = 0xdcdbd8;
+const BEARD_GREY_FLOOR = 0.45;
+const BEARD_GREY_BAND = 0.55;
 /** How much skin shows through a beard at its top edge, and over what share of its rows. */
 const BEARD_THIN_TOP = 0.32;
 const BEARD_THIN_ROWS = 0.3;
 
 const GREY_COLOR = 0xa8a7a6;
+const SALT_COLOR = 0xc8c7c4;
 /** Hair is grey by its full share below the low height, in head radii, and not at all above the high. */
 const GREY_LOW = 0.15;
 const GREY_HIGH = 0.72;
@@ -68,6 +80,12 @@ const PART_END_YAW = 1.3;
 const PART_END_SHARE = 0.28;
 const PART_LINE_WIDTH = 0.022;
 const PART_SHOW = 0.2;
+
+/** Repeatable speckle from 0 to 1 at a place, so grey in hair falls strand by strand and never in bands. */
+function grain(a: number, b: number): number {
+  const wave = Math.sin(a * GRAIN_A + b * GRAIN_B) * GRAIN_SCALE;
+  return wave - Math.floor(wave);
+}
 
 /** Colour of a lock of hair at a column: bands of light and shade that run with the comb. */
 function lockTone(base: VertexColor, column: number, row: number, locks: number): VertexColor {
@@ -87,7 +105,9 @@ function hairTone(
   const { hair } = face;
   const h = HUNDREDTH;
   const grey = hair.greyPct * h * (1 - smoothStep(GREY_LOW, GREY_HIGH, place.y));
-  let color = mixColor(tones.lock, toVertexColor(GREY_COLOR), grey);
+  const salt = hair.saltPct * h * grain(place.yaw, place.share);
+  let color = mixColor(tones.lock, toVertexColor(SALT_COLOR), salt);
+  color = mixColor(color, toVertexColor(GREY_COLOR), grey);
   const crownward = 1 - smoothStep(SPARSE_FULL_YAW, SPARSE_END_YAW, Math.abs(place.yaw));
   const wisp = (1 + Math.sin(place.yaw * WISP_RATE)) / 2;
   const hairlineFade = 1 + SPARSE_EDGE * (1 - smoothStep(0, SPARSE_EDGE_SHARE, place.share));
@@ -119,6 +139,12 @@ function pushGrid(
   }
 }
 
+/** Thins hair to nothing as it nears a bald crown, so the band of hair has no rim on top. */
+function crownRamp(face: FaceSculpt, share: number): number {
+  if (face.hair.crown >= FULL_CROWN) return 1;
+  return smoothStep(1, 1 - CROWN_RAMP_SHARE, share);
+}
+
 /** Adds the hair: columns round the head, each from its place on the hairline up to the crown. */
 export function buildHair(
   surface: FaceSurface,
@@ -134,17 +160,24 @@ export function buildHair(
     const edge = curveAt(face.hair.hairline, yaw);
     for (let r = 0; r <= HAIR_ROWS; r++) {
       const share = r / HAIR_ROWS;
-      const pitch = edge + (Math.PI / 2 - edge) * share;
+      const top = face.hair.crown * HUNDREDTH;
+      const pitch = edge + (Math.max(edge, top) - edge) * share;
       const dx = Math.sin(yaw) * Math.cos(pitch);
       const dy = Math.sin(pitch);
       const dz = Math.cos(yaw) * Math.cos(pitch);
       const out =
         surface.skinRadius(dx, dy, dz) +
-        surface.hairLift(dx, dy, dz) * smoothStep(0, HAIR_RAMP, share);
+        surface.hairLift(dx, dy, dz) *
+          smoothStep(0, HAIR_RAMP, share) *
+          crownRamp(face, share) *
+          smoothStep(0, BAND_OPEN, top - edge);
       const p: Point3 = [dx * out, dy * out, dz * out];
       const lock = lockTone(base, c / HAIR_COLUMNS, share, face.hair.locks);
       const tone = hairTone(face, { lock, skin }, { x: p[0], y: p[1], yaw, share });
-      pushVertex(mesh, p, [dx, dy, dz], tone, 'hair', [(c / HAIR_COLUMNS) * STRAND_TILES, share]);
+      pushVertex(mesh, p, [dx, dy, dz], tone, 'matteHair', [
+        (c / HAIR_COLUMNS) * STRAND_TILES,
+        share,
+      ]);
     }
   }
   pushGrid(mesh, 0, HAIR_COLUMNS, HAIR_ROWS, false);
@@ -170,11 +203,22 @@ function beardEdgePitch(surface: FaceSurface, face: FaceSculpt, yaw: number): nu
 }
 
 /** Colour of a beard at a column and row: wavy strands, with skin showing through near its top edge. */
-function beardTone(base: VertexColor, skin: VertexColor, column: number, row: number): VertexColor {
+function beardTone(
+  base: VertexColor,
+  skin: VertexColor,
+  greyShare: number,
+  column: number,
+  row: number,
+): VertexColor {
   const wave = BEARD_WAVE * Math.sin(row * Math.PI * 2);
   const band = 0.5 + 0.5 * Math.sin(column * BEARD_STRAND_RATE + wave);
   const root = BEARD_ROOT_SHADE + (1 - BEARD_ROOT_SHADE) * smoothStep(0, 0.3, row);
-  const strand = shadeColor(base, (BEARD_SHADE + (1 - BEARD_SHADE) * band) * root);
+  const greyed = mixColor(
+    base,
+    toVertexColor(BEARD_GREY),
+    greyShare * (BEARD_GREY_FLOOR + grain(column, row) * BEARD_GREY_BAND),
+  );
+  const strand = shadeColor(greyed, (BEARD_SHADE + (1 - BEARD_SHADE) * band) * root);
   const thin = BEARD_THIN_TOP * (1 - smoothStep(0, BEARD_THIN_ROWS, row));
   return mixColor(strand, skin, thin);
 }
@@ -210,10 +254,14 @@ export function buildBeard(
       const lift = surface.beardLift(x, y) * smoothStep(0, BEARD_RAMP, share) * endRamp;
       const out = skin + lift;
       const p: Point3 = [dx * out, dy * out, dz * out];
-      pushVertex(mesh, p, [dx, dy, dz], beardTone(base, skinColor, column, share), 'hair', [
-        column * STRAND_TILES,
-        share,
-      ]);
+      pushVertex(
+        mesh,
+        p,
+        [dx, dy, dz],
+        beardTone(base, skinColor, beard.greyPct * HUNDREDTH, column, share),
+        'matteHair',
+        [column * STRAND_TILES, share],
+      );
     }
   }
   pushGrid(mesh, 0, BEARD_COLUMNS, BEARD_ROWS, true);

@@ -98,7 +98,7 @@ describe('sculpted head geometry', () => {
   });
 
   it('leaves a fighter without face data on the old sphere head', () => {
-    const { visual } = getFighterDef('rahool');
+    const { visual } = getFighterDef('cockroach');
     expect(visual.face).toBeUndefined();
     const lit = meshesOf(visual)[0];
     expect(lit).toBeDefined();

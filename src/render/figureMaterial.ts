@@ -13,7 +13,15 @@ import { mapTextures } from './surfaceTextures';
 export const WEAVE_AS_STRANDS = -0.5;
 
 /** What a figure's surface is made of. */
-export type Finish = 'cloth' | 'skin' | 'hair' | 'leather' | 'hard' | 'metal' | 'gloss';
+export type Finish =
+  | 'cloth'
+  | 'skin'
+  | 'hair'
+  | 'matteHair'
+  | 'leather'
+  | 'hard'
+  | 'metal'
+  | 'gloss';
 
 /** The values one finish stores on its vertices. */
 export interface FinishValues {
@@ -32,6 +40,7 @@ export const FINISHES: Readonly<Record<Finish, FinishValues>> = {
   cloth: { roughness: 0.88, metalness: 0, weave: 0.5, sheen: 0.42, scatter: 0 },
   skin: { roughness: 0.56, metalness: 0, weave: 0, sheen: 0, scatter: 1 },
   hair: { roughness: 0.46, metalness: 0, weave: WEAVE_AS_STRANDS, sheen: 0.1, scatter: 0 },
+  matteHair: { roughness: 0.74, metalness: 0, weave: WEAVE_AS_STRANDS, sheen: 0.06, scatter: 0 },
   leather: { roughness: 0.38, metalness: 0, weave: 0, sheen: 0, scatter: 0 },
   hard: { roughness: 0.46, metalness: 0, weave: 0, sheen: 0, scatter: 0 },
   metal: { roughness: 0.34, metalness: 0.9, weave: 0, sheen: 0, scatter: 0 },

@@ -111,8 +111,10 @@ export interface LipShape {
   lower: number;
   /** How far the corners rise. */
   smile: number;
-  /** How far the teeth show, or 0 for closed lips. */
+  /** How far the mouth stands open, or 0 for closed lips. */
   open: number;
+  /** How much of an open mouth the teeth fill, in percent. */
+  teethPct: number;
 }
 
 /** Strength of the drawn creases; 0 leaves one out. */
@@ -149,6 +151,12 @@ export interface HairShape {
   sparsePct: number;
   /** How grey the hair goes low on the sides, in percent. */
   greyPct: number;
+  /** How much of the hair is grey strand by strand, all over, in percent. */
+  saltPct: number;
+  /** How lumpy the hair's outline is, as a thickness. */
+  tousle: number;
+  /** Pitch at which the hair stops on the way up; a quarter turn for a full head, less for a bald crown. */
+  crown: number;
 }
 
 /** A beard grown on the skin. */
@@ -161,6 +169,8 @@ export interface BeardShape {
   chinWidth: number;
   /** How far back round the jaw the beard goes, as yaw. */
   backYaw: number;
+  /** How grey the beard is, strand by strand, in percent. */
+  greyPct: number;
 }
 
 /** A moustache lying over the top lip. */
@@ -184,6 +194,8 @@ export interface GlassesShape {
   height: number;
   /** Thickness of the frame. */
   frame: number;
+  /** Extra thickness of the top bar, for a browline frame, or 0 for an even one. */
+  topBar: number;
   color: number;
 }
 

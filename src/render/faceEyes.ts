@@ -213,7 +213,7 @@ function addBrow(site: EyeSite, hair: VertexColor): void {
       return [x, y, surface.outerFrontZ(x, y) + BROW_PROUD + dome];
     },
     color: () => color,
-    finish: 'hair',
+    finish: 'matteHair',
     flip: side < 0,
   });
 }

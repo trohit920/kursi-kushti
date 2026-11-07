@@ -3,13 +3,45 @@ import { defaultChoices, visualFromChoices } from '../../src/core/customFighter'
 import { FIGHTERS, getFighterDef } from '../../src/core/data/fighters';
 import type { FaceSculpt } from '../../src/core/faceTypes';
 
-const PILOTS: readonly string[] = ['mody', 'kejri'];
+const PILOTS: readonly string[] = [
+  'mody',
+  'shaw',
+  'rahool',
+  'gavel',
+  'akhil',
+  'kejri',
+  'tez',
+  'palti',
+  'maya',
+  'cyber',
+  'ribbon',
+  'camera',
+  'anna',
+];
+/** The natural body: legs plus torso, in world units, and how many of them a head may take. */
+const BODY_FLOOR = 145;
+const BODY_CEILING = 170;
+/** What a viewer sees at match size, as traits that change the outline or the face's marks. */
+const STOCKY_TORSO = 90;
+const SLIM_MEDIUM_CEILING = 60;
+const MIN_TRAIT_DIFFERENCES = 2;
 /** No face measure, in hundredths of a head radius or of a radian, should leave this range. */
 const MEASURE_LIMIT = 400;
 /** The largest colour a measure may hold; colours are the one kind of number above the limit. */
 const COLOR_KEYS: readonly string[] = ['color'];
 /** A hairline runs at most one full turn of yaw, in hundredths of a radian either way. */
 const HALF_TURN = 320;
+
+/** Hair measures that a viewer reads as a different head. */
+const FULL_CROWN = 157;
+const THICK_HAIR = 12;
+const PALE_HAIR = 0xc0;
+const FULL_BEARD = 6;
+
+/** The lowest of a colour's red, green and blue. */
+function channelFloor(color: number): number {
+  return Math.min(color >> 16, (color >> 8) & 0xff, color & 0xff);
+}
 
 /** Every measure in a face, however deep, leaving out colours. */
 function measuresIn(value: unknown): number[] {
@@ -68,6 +100,52 @@ describe('caricature face data', () => {
     expect(yaws).toEqual([...yaws].sort((a, b) => a - b));
     expect(Math.abs(yaws[0] ?? 0)).toBeLessThanOrEqual(HALF_TURN);
     expect(Math.abs(yaws[yaws.length - 1] ?? 0)).toBeLessThanOrEqual(HALF_TURN);
+  });
+
+  it('sets all leaders on one head scale, and one natural body system', () => {
+    const scales = new Set(PILOTS.map((id) => getFighterDef(id).visual.headScalePct));
+    expect(scales.size).toBe(1);
+    for (const id of PILOTS) {
+      const { torsoHeight, legLength } = getFighterDef(id).visual;
+      expect(torsoHeight + legLength).toBeGreaterThanOrEqual(BODY_FLOOR);
+      expect(torsoHeight + legLength).toBeLessThanOrEqual(BODY_CEILING);
+    }
+  });
+
+  it('keeps stocky leaders stocky without brute limbs, and Gavel slim-medium', () => {
+    for (const id of ['shaw', 'ribbon']) {
+      const { torsoWidth, limbRadius } = getFighterDef(id).visual;
+      expect(torsoWidth).toBeGreaterThanOrEqual(STOCKY_TORSO);
+      expect(limbRadius).toBeLessThanOrEqual(12);
+    }
+    expect(getFighterDef('gavel').visual.torsoWidth).toBeLessThanOrEqual(SLIM_MEDIUM_CEILING);
+  });
+
+  it('tells every pair of leaders apart on at least two match-size traits', () => {
+    const traits = (id: string): readonly unknown[] => {
+      const { visual } = getFighterDef(id);
+      const face = faceOf(id);
+      return [
+        face.hair.crown < FULL_CROWN,
+        face.hair.thick >= THICK_HAIR,
+        channelFloor(visual.palette.hair) >= PALE_HAIR,
+        face.beard === null ? 'none' : face.beard.thick >= FULL_BEARD ? 'full' : 'short',
+        face.moustache !== null,
+        face.glasses === null ? 'none' : face.glasses.topBar > 0 ? 'browline' : 'wire',
+        visual.worn.includes('plainCap'),
+        visual.palette.shirt,
+        visual.palette.vest,
+      ];
+    };
+    for (const first of PILOTS) {
+      for (const second of PILOTS) {
+        if (first === second) continue;
+        const a = traits(first);
+        const b = traits(second);
+        const apart = a.filter((trait, index) => trait !== b[index]).length;
+        expect(apart, `${first} and ${second}`).toBeGreaterThanOrEqual(MIN_TRAIT_DIFFERENCES);
+      }
+    }
   });
 
   it('cuts the jacket of the fighter known for one, and only for that fighter', () => {

@@ -11,6 +11,7 @@ import type { AnimationFrame } from './animations';
 import { buildCostume } from './costumes';
 import { CHIN_LIFT, leanTakenBack, turnToViewer } from './headAim';
 import { disposeTree } from './materials';
+import { naturalFigure } from './naturalFigure';
 import { type JointAngles, pelvisHeight } from './poses';
 import { createMaterials } from './rigParts';
 import { buildShield, showShield } from './rigShield';
@@ -91,7 +92,8 @@ function aimHead(head: THREE.Group, pose: JointAngles, bodyYaw: number): void {
 }
 
 /** Builds a fighter rig from its visual. */
-export function createRig(visual: FighterVisual): FighterRig {
+export function createRig(look: FighterVisual): FighterRig {
+  const visual = naturalFigure(look);
   const materials = createMaterials(visual.palette.skin);
   const skeleton = buildSkeleton(visual, materials);
   const { root, spine, rightArm } = skeleton;

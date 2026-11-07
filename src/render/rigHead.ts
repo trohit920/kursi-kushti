@@ -269,7 +269,7 @@ export function buildHead(
   materials: RigMaterials,
 ): THREE.Group {
   const { palette } = visual;
-  if (visual.face !== undefined) return buildSculptedHead(visual.face, palette, radius, materials);
+  if (visual.face !== undefined) return buildSculptedHead(visual.face, visual, radius, materials);
   const part = new PartBuilder();
   part.solid(sphereOf(radius), palette.skin);
   part.useFinish('hair');

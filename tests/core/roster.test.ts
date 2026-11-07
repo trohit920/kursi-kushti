@@ -288,7 +288,7 @@ describe('roster', () => {
   it('keeps Gavel Saheb slim-medium with a normal head', () => {
     const { visual } = getFighterDef('gavel');
     expect(visual.torsoWidth).toBeLessThanOrEqual(60);
-    expect(visual.headScalePct).toBeGreaterThanOrEqual(95);
+    expect(visual.headScalePct).toBe(getFighterDef('mody').visual.headScalePct);
   });
 
   describe('fighters sharing a passive engine', () => {

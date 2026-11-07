@@ -54,6 +54,8 @@ const NOSTRIL_DROP_SHARE = 0.72;
 const NOSTRIL_ARCH = 0.012;
 
 const FRAME_POINTS = 16;
+/** How high on a lens a browline's top bar starts, as a share of its half height. */
+const BAR_FROM_SHARE = 0.4;
 /** A frame's wire radius, as a share of the measure in the face data. */
 const FRAME_THIN = 0.65;
 const FRAME_CURVE = 0.42;
@@ -173,6 +175,11 @@ function addLensFrame(
     rim.push([x, y, depthAt(x, y)]);
   }
   addWire(mesh, rim, frame, color, 'metal', true);
+  if (glasses.topBar > 0) {
+    const top = rim.filter(([, y]) => y > (glasses.y + glasses.height * BAR_FROM_SHARE) * h);
+    const across = [...top].sort((a, b) => a[0] - b[0]);
+    addWire(mesh, across, (glasses.frame + glasses.topBar) * h * FRAME_THIN, color, 'hard', false);
+  }
   const hingeX = side * (glasses.x + glasses.width) * h;
   const hingeY = (glasses.y + glasses.height * HINGE_HEIGHT_SHARE) * h;
   const temple: Point3[] = [];

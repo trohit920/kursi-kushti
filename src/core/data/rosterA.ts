@@ -4,7 +4,14 @@
  */
 
 import type { FighterDef } from '../types';
-import { KEJRI_FACE, MODY_FACE } from './caricatures';
+import {
+  AKHIL_FACE,
+  GAVEL_FACE,
+  KEJRI_FACE,
+  MODY_FACE,
+  RAHOOL_FACE,
+  SHAW_FACE,
+} from './caricaturesA';
 import { DEFAULT_TUNING, HOSTEL_TUNING, THICK_SKIN_TUNING } from './fighterTuning';
 
 const MODY: FighterDef = {
@@ -24,11 +31,11 @@ const MODY: FighterDef = {
   superMoveId: 'mody_super',
   visual: {
     torsoWidth: 66,
-    torsoHeight: 70,
-    armLength: 62,
-    legLength: 68,
+    torsoHeight: 72,
+    armLength: 64,
+    legLength: 74,
     limbRadius: 9,
-    headScalePct: 78,
+    headScalePct: 85,
     palette: {
       skin: 0xa87850,
       hair: 0xf2f2ee,
@@ -71,32 +78,33 @@ const SHAW: FighterDef = {
   superMoveId: 'shaw_super',
   visual: {
     torsoWidth: 90,
-    torsoHeight: 58,
-    armLength: 52,
-    legLength: 50,
-    limbRadius: 13,
-    headScalePct: 98,
+    torsoHeight: 72,
+    armLength: 62,
+    legLength: 74,
+    limbRadius: 12,
+    headScalePct: 85,
     palette: {
       skin: 0xad7c54,
       hair: 0x38363a,
-      shirt: 0xf6b26b,
-      vest: 0xf6b26b,
+      shirt: 0xec9a50,
+      vest: 0xec9a50,
       trousers: 0x4a3a2e,
       shoes: 0x1c1410,
-      drape: 0xc97a2a,
+      drape: 0xf3e6cf,
       accent: 0xc97a2a,
     },
     hair: 'combed',
-    beard: 'none',
-    moustache: 'none',
+    beard: 'short',
+    moustache: 'trim',
     brows: 'bushy',
     mouth: 'flat',
     sleeves: 'fitted',
     hem: 'hip',
     legCut: 'straight',
-    worn: ['spectacles'],
+    worn: ['spectacles', 'stole'],
     specialProp: 'toyVan',
     superProp: 'whiteboard',
+    face: SHAW_FACE,
   },
 };
 
@@ -117,14 +125,14 @@ const RAHOOL: FighterDef = {
   superMoveId: 'rahool_super',
   visual: {
     torsoWidth: 52,
-    torsoHeight: 62,
-    armLength: 62,
-    legLength: 70,
+    torsoHeight: 70,
+    armLength: 66,
+    legLength: 78,
     limbRadius: 9,
-    headScalePct: 104,
+    headScalePct: 85,
     palette: {
       skin: 0xa57550,
-      hair: 0x5a5553,
+      hair: 0x3a3532,
       shirt: 0x5aa9e6,
       vest: 0x5aa9e6,
       trousers: 0x3e4356,
@@ -143,6 +151,7 @@ const RAHOOL: FighterDef = {
     worn: ['beltBottle', 'teeShirt'],
     specialProp: 'roadSign',
     superProp: 'walkingStick',
+    face: RAHOOL_FACE,
   },
 };
 
@@ -163,11 +172,11 @@ const GAVEL: FighterDef = {
   superMoveId: 'gavel_super',
   visual: {
     torsoWidth: 52,
-    torsoHeight: 66,
-    armLength: 58,
-    legLength: 62,
+    torsoHeight: 72,
+    armLength: 64,
+    legLength: 74,
     limbRadius: 9,
-    headScalePct: 100,
+    headScalePct: 85,
     palette: {
       skin: 0xa27250,
       hair: 0xf4f4f6,
@@ -175,20 +184,21 @@ const GAVEL: FighterDef = {
       vest: 0x6bb4e0,
       trousers: 0x2a3a5a,
       shoes: 0x15151a,
-      drape: 0x3a5a8a,
+      drape: 0xece6d8,
       accent: 0x3a5a8a,
     },
     hair: 'cotton',
     beard: 'none',
-    moustache: 'curved',
+    moustache: 'none',
     brows: 'bushy',
     mouth: 'flat',
     sleeves: 'fitted',
     hem: 'kurta',
     legCut: 'straight',
-    worn: ['thinGlasses', 'beltGavel'],
+    worn: ['thinGlasses', 'beltGavel', 'stole'],
     specialProp: 'gavel',
     superProp: 'gavel',
+    face: GAVEL_FACE,
   },
 };
 
@@ -209,11 +219,11 @@ const AKHIL: FighterDef = {
   superMoveId: 'akhil_super',
   visual: {
     torsoWidth: 58,
-    torsoHeight: 72,
-    armLength: 62,
+    torsoHeight: 74,
+    armLength: 66,
     legLength: 84,
     limbRadius: 9,
-    headScalePct: 100,
+    headScalePct: 85,
     palette: {
       skin: 0xaa7a52,
       hair: 0x2c2628,
@@ -235,6 +245,7 @@ const AKHIL: FighterDef = {
     worn: ['plainCap'],
     specialProp: 'bench',
     superProp: 'bench',
+    face: AKHIL_FACE,
   },
 };
 
@@ -255,11 +266,11 @@ const KEJRI: FighterDef = {
   superMoveId: 'kejri_super',
   visual: {
     torsoWidth: 46,
-    torsoHeight: 70,
-    armLength: 62,
-    legLength: 72,
+    torsoHeight: 72,
+    armLength: 64,
+    legLength: 76,
     limbRadius: 7,
-    headScalePct: 76,
+    headScalePct: 85,
     palette: {
       skin: 0xa67652,
       hair: 0x34313a,

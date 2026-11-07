@@ -61,6 +61,6 @@ describe('faceViewer', () => {
   });
 
   it('changes nothing on a fighter with the plain head', () => {
-    expect(aimedAfter('rahool', QUARTER_TURN)).toEqual(aimedAfter('rahool', 0));
+    expect(aimedAfter('cockroach', QUARTER_TURN)).toEqual(aimedAfter('cockroach', 0));
   });
 });
