@@ -174,7 +174,7 @@ describe('same depth equals the side view', () => {
     expect(
       play(placed(['gavel', 'cyber'], RIGHT_X, 800), pressOnce(SPECIAL)),
     ).toMatchInlineSnapshot(
-      `"0 zone 760-1040 155-161, 34 hit gavel_special 85 at 800 | health 3000 2915 | x 1100 664"`,
+      `"0 zone 760-1040 155-161, 34 hit gavel_special 78 at 800 | health 3000 2922 | x 1100 664"`,
     );
   });
 

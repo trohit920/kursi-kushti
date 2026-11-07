@@ -5,7 +5,10 @@ import { type AiMatchResult, median, playAiMatch } from './balanceHarness';
 import { PARTY_OF, ROSTER_IDS } from './helpers';
 
 const SEED = 42;
-const MATCHES_PER_PAIR = 6;
+/** Seed bases of the round robin, far apart so the roster cannot be tuned to one run of seeds. */
+const SEED_BASES = [SEED, 2000];
+const MATCHES_PER_BASE = 3;
+const MATCHES_PER_PAIR = SEED_BASES.length * MATCHES_PER_BASE;
 const MIN_WIN_PCT = 25;
 const MAX_WIN_PCT = 75;
 const PERCENT = 100;
@@ -13,12 +16,8 @@ const MIN_ROUND_SECONDS = 25;
 const MAX_ROUND_SECONDS = 50;
 const ROUND_SEEDS = [SEED, SEED + 1, SEED + 2, SEED + 3];
 const SUITE_TIMEOUT_MS = 120000;
-/**
- * Win-rate points a party may sit above or below the median party before it counts as favoured or handicapped, not noise.
- * Raised from 10 in Task 32: the easier cm AI leaves more matches to time-outs and single hits, so the same roster
- * spreads about 13 points instead of under 10; every fighter still stays inside the 25 to 75 band above.
- */
-const PARTY_NOISE_PCT = 15;
+/** Win-rate points a party may sit above or below the median party before it counts as favoured or handicapped, not noise. */
+const PARTY_NOISE_PCT = 10;
 
 /** Ordered pairs of two different fighters, in roster order. */
 const ORDERED_PAIRS: Array<[string, string]> = ROSTER_IDS.flatMap((first) =>
@@ -44,15 +43,16 @@ describe('cm round robin', () => {
 
   beforeAll(() => {
     for (const ids of ORDERED_PAIRS) {
-      for (let match = 0; match < MATCHES_PER_PAIR; match++) {
-        const result = playAiMatch(ids, 'cm', SEED + match);
-        results.push(result);
-        for (const id of ids) played.set(id, (played.get(id) ?? 0) + 1);
-        if (result.winner !== null) {
-          const winnerId = ids[result.winner];
-          wins.set(winnerId, (wins.get(winnerId) ?? 0) + 1);
+      for (const base of SEED_BASES)
+        for (let match = 0; match < MATCHES_PER_BASE; match++) {
+          const result = playAiMatch(ids, 'cm', base + match);
+          results.push(result);
+          for (const id of ids) played.set(id, (played.get(id) ?? 0) + 1);
+          if (result.winner !== null) {
+            const winnerId = ids[result.winner];
+            wins.set(winnerId, (wins.get(winnerId) ?? 0) + 1);
+          }
         }
-      }
     }
   }, SUITE_TIMEOUT_MS);
 

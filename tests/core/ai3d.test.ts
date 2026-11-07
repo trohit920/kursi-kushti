@@ -259,17 +259,19 @@ function aiMatch(ids: [string, string], seed: number): string {
 }
 
 // Regression snapshots of whole matches played by the 3D AI. They were recorded when the AI learned
-// to move in depth (Task 24); re-record them only for an intended change to AI or combat rules. Re-recorded in Task 32 for the easier AI tiers.
+// to move in depth (Task 24); re-record them only for an intended change to AI or combat rules.
+// Re-recorded in Task 32 for the easier AI tiers, and again when the cm and pm tiers and the
+// per-fighter damage were retuned for roster fairness.
 describe('recorded 3D AI matches', () => {
   it('end with the recorded numbers', () => {
     expect(aiMatch(['mody', 'cyber'], SEED)).toMatchInlineSnapshot(
-      `"winner 0 tick 9421 wins 2 1 | health 610 0 | x 871 1240 | z 190 163"`,
+      `"winner 0 tick 9479 wins 2 1 | health 500 130 | x 1276 1259 | z 466 663"`,
     );
     expect(aiMatch(['anna', 'tez'], SEED + 1)).toMatchInlineSnapshot(
-      `"winner 1 tick 5851 wins 0 2 | health 0 442 | x 809 1158 | z 612 765"`,
+      `"winner 0 tick 7722 wins 2 0 | health 900 368 | x 1188 1043 | z 266 182"`,
     );
     expect(aiMatch(['rahool', 'palti'], SEED + 2)).toMatchInlineSnapshot(
-      `"winner 1 tick 5595 wins 0 2 | health 0 1160 | x 567 271 | z 341 372"`,
+      `"winner 0 tick 5343 wins 2 0 | health 1377 0 | x 391 245 | z 282 266"`,
     );
   });
 });

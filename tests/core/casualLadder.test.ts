@@ -33,11 +33,11 @@ const MAX_PANCHAYAT_BLOCK_PCT = 5;
 const MAX_PANCHAYAT_METER_PCT = 10;
 
 /** Wins of the casual player over the fixed seeds against the AI at one tier. */
-function casualWins(tier: DifficultyId): number {
+function casualWins(tier: DifficultyId, spamMeter = false): number {
   let wins = 0;
   for (const seed of SEEDS) {
     const ids = PAIRS[seed % PAIRS.length] as [string, string];
-    const player = createCasualHuman(seed);
+    const player = createCasualHuman(seed, { spamMeter });
     let state = createMatch({ fighterIds: ids, seed });
     let memory = createAiMemory(seed + AI_SEED_OFFSET);
     for (let i = 0; i < MATCH_TICK_BUDGET && state.phase !== 'matchEnd'; i++) {
@@ -89,6 +89,14 @@ function pressTicks(tier: DifficultyId, seed: number): number[] {
 describe('a casual player against each tier', () => {
   it.each(CASUAL_WIN_BANDS)('wins against %s between %i and %i of 30 seeds', (tier, low, high) => {
     const wins = casualWins(tier);
+    expect(wins).toBeGreaterThanOrEqual(low);
+    expect(wins).toBeLessThanOrEqual(high);
+  });
+});
+
+describe('a casual player who spams the meter moves', () => {
+  it.each(CASUAL_WIN_BANDS)('wins against %s between %i and %i of 30 seeds', (tier, low, high) => {
+    const wins = casualWins(tier, true);
     expect(wins).toBeGreaterThanOrEqual(low);
     expect(wins).toBeLessThanOrEqual(high);
   });
