@@ -25,6 +25,7 @@ export function nextIdleTurn(): Promise<void> {
 export function afterFirstPaint(): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, FIRST_PAINT_WAIT_MS);
+    if (typeof PerformanceObserver !== 'function') return;
     const observer = new PerformanceObserver((list) => {
       if (!list.getEntriesByName(FIRST_PAINT_ENTRY).length) return;
       observer.disconnect();

@@ -4,6 +4,7 @@
  * hook in development builds only.
  */
 
+import './app/polyfills';
 import './ui/styles.css';
 import './ui/hudCombat.css';
 import './ui/screens.css';
@@ -14,9 +15,12 @@ import './ui/matchTypes.css';
 import './ui/pause.css';
 import './ui/touch.css';
 import './ui/loading.css';
+import './ui/phone.css';
 import type { WebGLRenderer } from 'three';
+import { failureSentence } from './app/failure';
 import { AppFlow } from './app/flow';
 import type { AudioManager } from './audio/audioManager';
+import { provideFact, reportFailure, reportStage } from './bootReport';
 import type { ArenaId } from './core/matchTypes';
 import type { GameEvent, MatchState } from './core/types';
 import type { SeenPoint } from './render/cameraFraming';
@@ -27,12 +31,14 @@ import {
   setActiveQuality,
   startQualityFromDevice,
 } from './render/qualitySetting';
+import { startViewportWatch } from './render/viewportWatch';
+import { WebGlUnavailableError } from './render/webglError';
 import { DISCLAIMER } from './ui/copy';
 
 /** Set in the environment of a measuring build only, to reach the check hooks in a production bundle. */
 const HOOKS_ON = '1';
 const WEBGL_MESSAGE =
-  'Neta Brawls needs WebGL. Please enable hardware acceleration or try another browser.';
+  'Neta Brawls needs WebGL 2: Safari on iOS 15 or later, or Chrome, Firefox or Edge from 2021 or later, with hardware acceleration on.';
 
 declare global {
   interface Window {
@@ -81,12 +87,14 @@ function requireElement<T extends HTMLElement>(selector: string): T {
 
 /** Replaces the game with the WebGL help message; the footer stays visible. */
 function showWebGlMessage(): void {
+  if (document.body.classList.contains('no-webgl')) return;
   document.body.classList.add('no-webgl');
   const message = document.createElement('p');
   message.className = 'webgl-error';
   message.setAttribute('role', 'alert');
   message.textContent = WEBGL_MESSAGE;
   document.body.append(message);
+  reportFailure('webgl', new WebGlUnavailableError(), WEBGL_MESSAGE);
 }
 
 /** Exposes the hooks used by browser checks; a normal production build never calls this. */
@@ -106,10 +114,12 @@ function exposeDevHooks(flow: AppFlow): void {
   };
 }
 
-/** Starts the game at the title, or explains why it cannot run. */
-function boot(): void {
+/** Starts the game at the title. */
+function startGame(): void {
   requireElement<HTMLElement>('#disclaimer').textContent = DISCLAIMER;
+  startViewportWatch();
   startQualityFromDevice();
+  provideFact('Quality', activeQualityTier);
   const flow = new AppFlow({
     screens: requireElement<HTMLElement>('#screens'),
     hud: requireElement<HTMLElement>('#hud'),
@@ -117,6 +127,17 @@ function boot(): void {
   });
   if (import.meta.env.DEV || import.meta.env.VITE_NETA_HOOKS === HOOKS_ON) exposeDevHooks(flow);
   flow.boot();
+}
+
+/** Starts the game, or puts why it could not on the screen. */
+function boot(): void {
+  reportStage('game code running');
+  try {
+    startGame();
+    reportStage('title up');
+  } catch (error) {
+    reportFailure('boot', error, failureSentence('boot', error));
+  }
 }
 
 boot();

@@ -6,6 +6,7 @@
  */
 
 import type { AudioManager } from '../audio/audioManager';
+import { reportFailure, reportStage } from '../bootReport';
 import { ARENA_IDS } from '../core/matchTypes';
 import { afterFirstPaint, nextIdleTurn } from '../render/idleTurns';
 import { PREWARM_QUIET_MS, watchInput, whenQuiet } from '../render/inputQuiet';
@@ -13,6 +14,7 @@ import { paintArenaMaps } from '../render/mapCache';
 import { activeQuality } from '../render/qualitySetting';
 import { ContextNotice } from '../ui/contextNotice';
 import type { Router } from '../ui/router';
+import { plainCause } from './failure';
 import { loadRuntime } from './lazyRuntime';
 
 /** What this needs from the rest of the app. */
@@ -24,6 +26,11 @@ export interface PageBackgroundHost {
   pauseMatch(): void;
   /** The graphics cannot run at all. */
   failed(error: unknown): void;
+}
+
+/** Background work failed: the game may go on, but the failure must be seen, not left in a console. */
+function reportBackgroundFailure(error: unknown): void {
+  reportFailure('background', error, `Loading ahead failed: ${plainCause(error)}.`);
 }
 
 /** Runs the background work of one page. */
@@ -44,9 +51,7 @@ export class PageBackground {
 
   /** Starts it all, once the title has painted. */
   start(): void {
-    this.run().catch((error: unknown) => {
-      console.warn('Loading ahead failed; the first fight will try again.', error);
-    });
+    this.run().catch(reportBackgroundFailure);
   }
 
   /** A match is about to be prepared: nothing starts after this, and what is running stops. */
@@ -65,9 +70,7 @@ export class PageBackground {
 
   /** The player has left the title: the select stage is coming, so its preparation starts now. */
   playerLeftTitle(): void {
-    this.prepareStage().catch((error: unknown) => {
-      console.warn('The menu stage could not be prepared ahead.', error);
-    });
+    this.prepareStage().catch(reportBackgroundFailure);
   }
 
   /** Loads the 3D half, opens the graphics and warms the stage, once, a step per idle turn. */
@@ -81,7 +84,9 @@ export class PageBackground {
 
   /** The steps of preparing the stage; no WebGL means saying so now. */
   private async runStagePreparation(): Promise<void> {
+    reportStage('loading the 3D half');
     const runtime = await loadRuntime();
+    reportStage('opening the graphics');
     runtime.watchContext({
       lost: () => this.onContextLost(),
       restored: () => this.onContextRestored(),
@@ -94,7 +99,9 @@ export class PageBackground {
       return;
     }
     await nextIdleTurn();
+    reportStage('warming the menu stage');
     await runtime.warmStage();
+    reportStage('menu stage ready');
   }
 
   /** On a quiet page: the stage, then maps, then the rehearsal. */

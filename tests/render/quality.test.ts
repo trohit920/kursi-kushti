@@ -86,8 +86,8 @@ describe('quality tiers', () => {
     [{ deviceMemoryGb: 4, cores: 8, coarsePointer: false, pixelRatio: 1 }, 'medium'],
     [{ deviceMemoryGb: null, cores: 4, coarsePointer: false, pixelRatio: 1 }, 'medium'],
     [{ deviceMemoryGb: 2, cores: 8, coarsePointer: false, pixelRatio: 1 }, 'low'],
-    [{ deviceMemoryGb: 8, cores: 8, coarsePointer: true, pixelRatio: 3 }, 'medium'],
-    [{ deviceMemoryGb: null, cores: null, coarsePointer: true, pixelRatio: 3 }, 'medium'],
+    [{ deviceMemoryGb: 8, cores: 8, coarsePointer: true, pixelRatio: 3 }, 'low'],
+    [{ deviceMemoryGb: null, cores: null, coarsePointer: true, pixelRatio: 3 }, 'low'],
     [{ deviceMemoryGb: 3, cores: 8, coarsePointer: true, pixelRatio: 2 }, 'low'],
     [{ deviceMemoryGb: 8, cores: 4, coarsePointer: true, pixelRatio: 2 }, 'low'],
   ] as const)('starts %o on %s', (hints, expected) => {
@@ -101,6 +101,30 @@ describe('quality tiers', () => {
     expect(capped.shadowMapSize).toBe(1024);
     expect(capForDevice(QUALITY_TIERS.low, phone).shadowMapSize).toBe(0);
   });
+
+  it('draws a phone on low sharper than a desktop on low, up to a ratio of 1.5', () => {
+    const phone = { deviceMemoryGb: null, cores: 4, coarsePointer: true, pixelRatio: 3 };
+    const low = capForDevice(QUALITY_TIERS.low, phone);
+    expect(low.maxPixelRatio).toBe(1.5);
+    expect(pixelRatioFor(low, 3)).toBeGreaterThan(pixelRatioFor(QUALITY_TIERS.low, 3));
+    expect(pixelRatioFor(low, 3)).toBeLessThanOrEqual(1.5);
+  });
+
+  it('keeps the maps of a phone small on any tier', () => {
+    const phone = { deviceMemoryGb: 8, cores: 8, coarsePointer: true, pixelRatio: 3 };
+    expect(capForDevice(QUALITY_TIERS.high, phone).textureSize).toBe(512);
+    expect(capForDevice(QUALITY_TIERS.low, phone).textureSize).toBe(QUALITY_TIERS.low.textureSize);
+  });
+
+  it.each([true, false])(
+    'thins the crowd first on low memory, coarse pointer %s',
+    (coarsePointer) => {
+      const hints = { deviceMemoryGb: 2, cores: 8, coarsePointer, pixelRatio: 2 };
+      const tight = capForDevice(QUALITY_TIERS.low, hints);
+      expect(tight.crowdDensity).toBeLessThan(QUALITY_TIERS.low.crowdDensity);
+      expect(tight.crowdDensity).toBeGreaterThan(0);
+    },
+  );
 
   it('leaves a desktop alone', () => {
     const desktop = { deviceMemoryGb: 16, cores: 12, coarsePointer: false, pixelRatio: 2 };

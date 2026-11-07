@@ -55,6 +55,7 @@ import {
   worldToSceneY,
   worldToSceneZ,
 } from './viewMath';
+import { liveViewport, onViewportChange, safeAreaInsets } from './viewportWatch';
 import { PROMPT_PACING, type WarmPacing, warmScene } from './warmScene';
 import { XraySilhouette } from './xray';
 
@@ -104,6 +105,7 @@ export class MatchView {
   private readonly arena: Arena;
   private readonly slots: [FighterSlot, FighterSlot];
   private readonly onResize = (): void => this.resize();
+  private readonly stopWatchingViewport: () => void;
   private previous: MatchState | null = null;
   private current: MatchState | null = null;
   private renderTime = 0;
@@ -174,7 +176,7 @@ export class MatchView {
       this.pendingQuality = next;
     });
     this.stopWatchingContext = host.onContextRestored(() => void this.recover());
-    window.addEventListener('resize', this.onResize);
+    this.stopWatchingViewport = onViewportChange(this.onResize);
   }
 
   /** How bright this arena is exposed; the host sets it when the canvas comes to this view. */
@@ -257,7 +259,7 @@ export class MatchView {
 
   /** Releases what is this match's alone; the arena waits on the shelf for the next match. */
   dispose(): void {
-    window.removeEventListener('resize', this.onResize);
+    this.stopWatchingViewport();
     this.stopListening();
     this.stopWatchingContext();
     this.modeView.dispose();
@@ -455,12 +457,11 @@ export class MatchView {
 
   /** Matches the canvas and camera to the window size and a tier; no redraw, so a switch costs little. */
   private layout(quality: QualityConfig): void {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const { width, height } = liveViewport();
     this.host.fit(width, height, pixelRatioFor(quality, window.devicePixelRatio));
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.safe = safeFrameFor(width, height, this.hasScreenKeys, this.isTouch());
+    this.safe = safeFrameFor(width, height, this.hasScreenKeys, this.isTouch(), safeAreaInsets());
   }
 
   /** Follows the window; redraws, as resizing blanks a paused canvas. */

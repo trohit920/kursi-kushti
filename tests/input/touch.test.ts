@@ -3,7 +3,7 @@ import {
   hotseatNeedsDevices,
   NO_STICK,
   type StickDirs,
-  shouldShowRotatePrompt,
+  shouldOfferLandscapeHint,
   stickDirections,
   TouchState,
 } from '../../src/input/touch';
@@ -11,15 +11,18 @@ import {
 const RADIUS = 100;
 const only = (patch: Partial<StickDirs>): StickDirs => ({ ...NO_STICK, ...patch });
 
-describe('shouldShowRotatePrompt', () => {
+describe('shouldOfferLandscapeHint', () => {
+  const upright = { width: 390, height: 844 };
+
   it.each([
-    [390, 844, true, true],
-    [844, 390, true, false],
-    [390, 844, false, false],
-    [800, 800, true, false],
-    [667, 375, true, false],
-  ])('%ix%i touch=%s gives %s', (width, height, isTouch, expected) => {
-    expect(shouldShowRotatePrompt(width, height, isTouch)).toBe(expected);
+    ['a phone held upright in the menus', upright, true, false, false, true],
+    ['a phone held sideways', { width: 844, height: 390 }, true, false, false, false],
+    ['a desktop in a tall window', upright, false, false, false, false],
+    ['a square screen', { width: 800, height: 800 }, true, false, false, false],
+    ['a phone that has seen it once', upright, true, true, false, false],
+    ['a running match, which it must never touch', upright, true, false, true, false],
+  ])('for %s', (_name, size, coarse, seen, matchRunning, expected) => {
+    expect(shouldOfferLandscapeHint(size, coarse, seen, matchRunning)).toBe(expected);
   });
 });
 

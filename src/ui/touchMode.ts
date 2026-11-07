@@ -30,7 +30,7 @@ export class TouchMode {
     return this.state.isTouch();
   }
 
-  /** True when the device's main pointer is a finger, which is what the rotate prompt needs. */
+  /** True when the device's main pointer is a finger, which is what the landscape hint needs. */
   isCoarsePrimary(): boolean {
     return this.state.isCoarsePrimary();
   }

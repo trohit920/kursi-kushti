@@ -188,6 +188,13 @@ export const OPTIONS_HEADING = 'Options';
 export const OPTIONS_VOLUME_HEADING = 'Volume';
 export const OPTIONS_CONTROLS_HEADING = 'Controls';
 
+/** The note a phone held upright gets once. */
+export const LANDSCAPE_HINT_LINE = 'Turn sideways for a bigger view';
+
+/** What the title asks for, by what the player has to press with. */
+export const PROMPT_KEYS = 'Press any key';
+export const PROMPT_TAP = 'Tap to start';
+
 /** Recovery screen words, for a match that could not start or stopped part-way. */
 export const RECOVERY_HEADING = 'Something went wrong';
 export const RECOVERY_BACK_LABEL = 'Back to menu';

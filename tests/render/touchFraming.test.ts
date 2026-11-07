@@ -25,6 +25,49 @@ describe('the joystick size', () => {
   });
 });
 
+describe('the dvh variants of the control sizes', () => {
+  it('sit in styles.css, so a toolbar cannot make them disagree with the camera', () => {
+    expect(STYLES).toContain(`--joystick-size: ${JOYSTICK_CSS.replace('vh', 'dvh')};`);
+    expect(STYLES).toContain('@supports (height: 1dvh)');
+  });
+});
+
+describe('safeFrameFor in portrait', () => {
+  const SIZES: ReadonlyArray<readonly [number, number]> = [
+    [320, 568],
+    [390, 664],
+    [412, 839],
+    [430, 932],
+  ];
+
+  it.each(SIZES)('keeps fighters above the whole stack of keys at %i by %i', (width, height) => {
+    const key = Math.max(48, Math.min(64, Math.min(0.065 * width, 0.11 * height)));
+    const stack = 3 * key + Math.max(44, 0.8 * key);
+    expect(safeFrameFor(width, height, true, true).bottom * height).toBeGreaterThan(stack);
+  });
+
+  it('adds the home bar, which pushes the keys up', () => {
+    const plain = safeFrameFor(390, 664, true, true);
+    const inset = safeFrameFor(390, 664, true, true, { top: 0, right: 0, bottom: 34, left: 0 });
+    expect(inset.bottom * 664).toBeGreaterThan(plain.bottom * 664 + 10);
+  });
+
+  it('adds a notch on top, which pushes the HUD down', () => {
+    const plain = safeFrameFor(390, 664, true, true);
+    const inset = safeFrameFor(390, 664, true, true, { top: 47, right: 0, bottom: 0, left: 0 });
+    expect(inset.top * 664).toBeCloseTo(plain.top * 664 + 47, 5);
+  });
+});
+
+describe('safeFrameFor with a notch to the side', () => {
+  it('adds the insets to the cleared sides', () => {
+    const plain = safeFrameFor(...PHONE, true, true);
+    const inset = safeFrameFor(...PHONE, true, true, { top: 0, right: 47, bottom: 21, left: 47 });
+    expect(inset.left * PHONE[0]).toBeCloseTo(plain.left * PHONE[0] + 47, 5);
+    expect(inset.right * PHONE[0]).toBeCloseTo(plain.right * PHONE[0] + 47, 5);
+  });
+});
+
 describe('safeFrameFor on touch', () => {
   it.each([PHONE, SMALL_PHONE, DESK])(
     'keeps fighters clear of the joystick on the left at %i by %i',

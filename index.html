@@ -9,6 +9,329 @@
     <meta name="theme-color" content="#241338" />
     <title>Neta Brawls</title>
     <link rel="icon" href="data:," />
+    <script>
+      /*
+       * The on-screen diagnostic. It lives here, in old-style script that any browser can read, so that a
+       * phone with no developer tools can still say what went wrong when the game's own code cannot run.
+       * It stays out of sight unless the page has ?diag=1 or something fails. It sends nothing anywhere.
+       */
+      (function (win, doc, nav) {
+        'use strict';
+        var WATCHDOG_MS = 15000;
+        var REFRESH_MS = 1000;
+        var EVENTS_KEPT = 6;
+        var DETAIL_CHARS = 300;
+        var STAGE_KEY = 'neta-brawls-stage';
+        var TOO_OLD =
+          'This browser is too old to read the game code. It needs Safari on iOS 15 or later, or Chrome, Firefox or Edge from 2021 or later.';
+        var LOAD_FAILED = 'A game file did not arrive, which is usually the connection. Press Reload to try again: ';
+        var WATCHDOG = 'The title did not appear within 15 seconds.';
+        var UNEXPECTED = 'Something the game needs failed in this browser.';
+        var NOISE = /ResizeObserver loop|NotAllowedError|AbortError/;
+        var PANEL_CSS =
+          'position:fixed;z-index:9999;top:0;left:0;right:0;max-height:70%;overflow:auto;padding:8px;' +
+          'background:#17121f;color:#fff6e0;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;' +
+          '-webkit-user-select:text;user-select:text;touch-action:pan-y;pointer-events:auto;';
+        var TEXT_CSS = 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere;';
+        var BUTTON_CSS = 'min-height:44px;margin:0 8px 8px 0;padding:0 14px;font:inherit;font-weight:700;';
+
+        var startedAt = Date.now();
+        var stageName = 'page';
+        var stageAt = startedAt;
+        var titleUp = false;
+        var problem = null;
+        var events = [];
+        var facts = {};
+        var firstTapAt = null;
+        var lost = 0;
+        var graphics = null;
+        var lastRun = null;
+        var panel = null;
+        var textNode = null;
+        var hidden = false;
+
+        /* Addresses can name a private tunnel, so only the path after them stays. */
+        function plain(text) {
+          return String(text).replace(/[a-z]+:\/\/[^\/\s)]+/gi, '').slice(0, DETAIL_CHARS);
+        }
+
+        function seconds(since) {
+          return ((Date.now() - since) / 1000).toFixed(1) + ' s';
+        }
+
+        function detailOf(error) {
+          if (!error) return '';
+          var line = error.stack ? String(error.stack).split('\n')[1] : '';
+          return plain((error.name || 'Error') + ': ' + (error.message || String(error)) + (line ? ' |' + line : ''));
+        }
+
+        function iosLine() {
+          var match = /(?:iPhone|iPad|iPod).*? OS (\d+)[_.](\d+)/.exec(nav.userAgent);
+          if (match) return 'iOS ' + match[1] + '.' + match[2];
+          if (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1) {
+            return 'iOS on a desktop site, which hides its version';
+          }
+          return 'not iOS';
+        }
+
+        function probeGraphics() {
+          if (graphics) return graphics;
+          try {
+            var context = doc.createElement('canvas').getContext('webgl2');
+            if (!context) {
+              graphics = 'not available';
+              return graphics;
+            }
+            var info = context.getExtension('WEBGL_debug_renderer_info');
+            graphics =
+              context.getParameter(context.VERSION) +
+              ', ' +
+              (info ? context.getParameter(info.UNMASKED_RENDERER_WEBGL) : context.getParameter(context.RENDERER)) +
+              ', max texture ' +
+              context.getParameter(context.MAX_TEXTURE_SIZE) +
+              ', half float ' +
+              (context.getExtension('EXT_color_buffer_half_float') || context.getExtension('EXT_color_buffer_float') ? 'yes' : 'no') +
+              ', parallel compile ' +
+              (context.getExtension('KHR_parallel_shader_compile') ? 'yes' : 'no');
+            var loser = context.getExtension('WEBGL_lose_context');
+            if (loser) loser.loseContext();
+          } catch (error) {
+            graphics = 'not available (' + plain(error && error.name) + ')';
+          }
+          return graphics;
+        }
+
+        function sizeLine() {
+          var visual = win.visualViewport;
+          return (
+            'window ' + win.innerWidth + 'x' + win.innerHeight +
+            ', visual ' + (visual ? Math.round(visual.width) + 'x' + Math.round(visual.height) + ' scale ' + visual.scale : 'none') +
+            ', screen ' + win.screen.width + 'x' + win.screen.height +
+            ', pixel ratio ' + win.devicePixelRatio
+          );
+        }
+
+        function matches(query) {
+          return Boolean(win.matchMedia && win.matchMedia(query).matches);
+        }
+
+        function orientationLine() {
+          var type = win.screen.orientation ? win.screen.orientation.type : 'not reported';
+          return type + ', media ' + (matches('(orientation: portrait)') ? 'portrait' : 'landscape');
+        }
+
+        function canvasLine() {
+          var canvas = doc.querySelector('canvas');
+          return canvas ? canvas.width + 'x' + canvas.height + ' drawn, ' + lost + ' contexts lost' : 'none on the page, ' + lost + ' contexts lost';
+        }
+
+        function factLines() {
+          var lines = [];
+          for (var key in facts) {
+            if (Object.prototype.hasOwnProperty.call(facts, key)) {
+              var value;
+              try {
+                value = facts[key]();
+              } catch (error) {
+                value = 'not readable';
+              }
+              lines.push(key + ': ' + value);
+            }
+          }
+          return lines;
+        }
+
+        function text() {
+          var lines = ['Neta Brawls diagnostic. Nothing here leaves this phone.'];
+          if (problem) {
+            lines.push('Problem: ' + problem.sentence);
+            if (problem.detail) lines.push('Detail: ' + problem.detail);
+            lines.push('When: ' + problem.when);
+          }
+          lines.push(
+            'Stage: ' + stageName + ', for ' + seconds(stageAt),
+            'Browser: ' + nav.userAgent,
+            'System: ' + iosLine(),
+            'Size: ' + sizeLine(),
+            'Orientation: ' + orientationLine(),
+            'Pointer: ' + (matches('(pointer: coarse)') ? 'coarse' : 'fine') + ', touch points ' + nav.maxTouchPoints,
+            'Device: cores ' + (nav.hardwareConcurrency || 'not reported') + ', memory ' + (nav.deviceMemory ? nav.deviceMemory + ' GB' : 'not reported')
+          );
+          lines = lines.concat(factLines());
+          lines.push(
+            'WebGL: ' + probeGraphics(),
+            'Canvas: ' + canvasLine(),
+            'First tap: ' + (firstTapAt === null ? 'none yet' : ((firstTapAt - startedAt) / 1000).toFixed(1) + ' s after load'),
+            'Last events: ' + (events.join('; ') || 'none')
+          );
+          if (lastRun) lines.push('Last run: the page restarted during "' + lastRun + '"');
+          return lines.join('\n');
+        }
+
+        function refresh() {
+          if (!panel || hidden) return;
+          var selection = win.getSelection && win.getSelection();
+          if (selection && !selection.isCollapsed) return;
+          textNode.textContent = text();
+        }
+
+        function button(label, onClick) {
+          var node = doc.createElement('button');
+          node.type = 'button';
+          node.textContent = label;
+          node.style.cssText = BUTTON_CSS;
+          node.addEventListener('click', function (event) {
+            if (event.stopPropagation) event.stopPropagation();
+            onClick();
+          });
+          return node;
+        }
+
+        function copyText() {
+          if (nav.clipboard && nav.clipboard.writeText) nav.clipboard.writeText(text());
+        }
+
+        function show() {
+          if (panel || hidden) {
+            refresh();
+            return;
+          }
+          if (!doc.body) {
+            doc.addEventListener('DOMContentLoaded', show);
+            return;
+          }
+          panel = doc.createElement('div');
+          panel.setAttribute('id', 'neta-diag');
+          panel.setAttribute('role', 'alert');
+          panel.style.cssText = PANEL_CSS;
+          textNode = doc.createElement('p');
+          textNode.style.cssText = TEXT_CSS;
+          panel.appendChild(
+            button('Reload', function () {
+              win.location.reload();
+            })
+          );
+          panel.appendChild(button('Copy', copyText));
+          panel.appendChild(
+            button('Hide', function () {
+              hidden = true;
+              doc.body.removeChild(panel);
+            })
+          );
+          panel.appendChild(textNode);
+          doc.body.appendChild(panel);
+          refresh();
+          win.setInterval(refresh, REFRESH_MS);
+        }
+
+        function fail(kind, error, sentence) {
+          if (!problem) {
+            var isSyntax = error && (error.name === 'SyntaxError' || /SyntaxError/.test(String(error.message)));
+            problem = {
+              sentence: sentence || (isSyntax ? TOO_OLD : UNEXPECTED),
+              detail: detailOf(error),
+              when: kind + ', stage ' + stageName + ', ' + seconds(startedAt) + ' after load',
+            };
+          }
+          show();
+        }
+
+        function setStage(name) {
+          stageName = name;
+          stageAt = Date.now();
+          if (name === 'title up') titleUp = true;
+          try {
+            win.sessionStorage.setItem(STAGE_KEY, name);
+          } catch (error) {
+            lastRun = null;
+          }
+          refresh();
+        }
+
+        function logEvent(name) {
+          events.push(name + ' ' + win.innerWidth + 'x' + win.innerHeight);
+          if (events.length > EVENTS_KEPT) events.shift();
+          refresh();
+        }
+
+        function watchdog() {
+          if (titleUp) return;
+          if (doc.hidden) {
+            win.setTimeout(watchdog, WATCHDOG_MS);
+            return;
+          }
+          fail('watchdog', null, WATCHDOG);
+        }
+
+        win.addEventListener(
+          'error',
+          function (event) {
+            var target = event.target;
+            if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+              var address = String(target.src || target.href);
+              fail('file', null, LOAD_FAILED + address.slice(address.lastIndexOf('/') + 1));
+              return;
+            }
+            if (NOISE.test(String(event.message))) return;
+            fail('uncaught error', event.error || { name: 'Error', message: event.message });
+          },
+          true
+        );
+        win.addEventListener('unhandledrejection', function (event) {
+          var reason = event.reason;
+          if (reason && NOISE.test(String(reason.name) + ' ' + String(reason.message))) return;
+          fail('uncaught rejection', reason);
+        });
+        win.addEventListener('resize', function () {
+          logEvent('resize');
+        });
+        win.addEventListener('orientationchange', function () {
+          logEvent('orientationchange');
+        });
+        win.addEventListener(
+          'webglcontextlost',
+          function () {
+            lost += 1;
+            refresh();
+          },
+          true
+        );
+        win.addEventListener(
+          'pointerdown',
+          function () {
+            if (firstTapAt === null) firstTapAt = Date.now();
+          },
+          true
+        );
+        win.addEventListener('pagehide', function () {
+          try {
+            win.sessionStorage.removeItem(STAGE_KEY);
+          } catch (error) {
+            lastRun = null;
+          }
+        });
+
+        try {
+          lastRun = win.sessionStorage.getItem(STAGE_KEY);
+        } catch (error) {
+          lastRun = null;
+        }
+
+        var wanted = /[?&]diag=1(&|$)/.test(win.location.search);
+        win.__netaBoot = {
+          diagnosticsWanted: wanted,
+          stage: setStage,
+          fail: fail,
+          provide: function (key, read) {
+            facts[key] = read;
+            refresh();
+          },
+          text: text,
+        };
+        win.setTimeout(watchdog, WATCHDOG_MS);
+        if (wanted) show();
+      })(window, document, navigator);
+    </script>
   </head>
   <body>
     <h1 class="visually-hidden">Neta Brawls</h1>
@@ -17,6 +340,9 @@
     <footer>
       <p id="disclaimer"></p>
     </footer>
+    <script nomodule>
+      window.__netaBoot.fail('no modules', { name: 'SyntaxError', message: 'modules not supported' });
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

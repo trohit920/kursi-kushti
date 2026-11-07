@@ -1,5 +1,5 @@
 /**
- * Pure touch rules: when a device counts as touch, when the rotate prompt shows, and how a thumb
+ * Pure touch rules: when a device counts as touch, when the landscape hint is offered, and how a thumb
  * position on the joystick becomes the four direction keys, diagonals included.
  */
 
@@ -31,7 +31,7 @@ const HOTSEAT_PADS = 2;
 /**
  * What the page knows about how it is being used. The touch controls follow the last pointer kind
  * used, so a touchscreen laptop goes back to the D-pad when the mouse is picked up; the primary
- * pointer decides only until one has been used, and alone for the rotate prompt. Each change method
+ * pointer decides only until one has been used, and alone for the landscape hint. Each change method
  * returns true when something a listener could read has changed.
  */
 export class TouchState {
@@ -90,9 +90,14 @@ export function hotseatNeedsDevices(
   return isTouch && padCount < HOTSEAT_PADS && !keyboardUsed;
 }
 
-/** True when a touch device is held upright, where the arena would be a thin strip. */
-export function shouldShowRotatePrompt(width: number, height: number, isTouch: boolean): boolean {
-  return isTouch && height > width;
+/** True when a phone held upright may hear once that sideways is bigger; never during a match. */
+export function shouldOfferLandscapeHint(
+  size: { width: number; height: number },
+  coarsePrimary: boolean,
+  seen: boolean,
+  matchRunning: boolean,
+): boolean {
+  return coarsePrimary && !seen && !matchRunning && size.height > size.width;
 }
 
 /**

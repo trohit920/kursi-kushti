@@ -15,6 +15,14 @@ export class RuntimeLoadError extends Error {
   }
 }
 
+/** Raised when the game's 3D files arrived and the browser could not read them; a reload cannot help. */
+export class RuntimeUnsupportedError extends Error {
+  constructor() {
+    super('This browser could not read the game files.');
+    this.name = 'RuntimeUnsupportedError';
+  }
+}
+
 let loading: Promise<GameRuntime> | null = null;
 let loaded: GameRuntime | null = null;
 
@@ -25,8 +33,9 @@ export function loadRuntime(): Promise<GameRuntime> {
       loaded = runtime;
       return runtime;
     },
-    () => {
+    (cause: unknown) => {
       loading = null;
+      if (cause instanceof SyntaxError) throw new RuntimeUnsupportedError();
       throw new RuntimeLoadError();
     },
   );

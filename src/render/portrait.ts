@@ -20,15 +20,13 @@ import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality, onQualityChange } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
 import { createRig, type FighterRig } from './rig';
+import { stageFraming } from './stageFraming';
+import { liveViewport, onViewportChange } from './viewportWatch';
 import { PROMPT_PACING, type WarmPacing, warmScene } from './warmScene';
 
 const CAMERA_FOV_DEGREES = 24;
 const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 60;
-/** Scene units from the bottom to the top of the canvas; room for the tallest prop on a podium. */
-const VISIBLE_HEIGHT = 4.4;
-/** Share of the canvas height below the floor line, left clear for the roster strip. */
-const GROUND_SCREEN_FRACTION = 0.3;
 const CAMERA_TILT_HEIGHT = 0.5;
 const HALF = 0.5;
 const HALF_TURN_DEGREES = 180;
@@ -153,6 +151,7 @@ export class PortraitStage {
   private readonly stopListening: () => void;
   private readonly stopWatchingContext: () => void;
   private readonly stopWatchingDraws: () => void;
+  private readonly stopWatchingViewport: () => void;
   private readonly podiums: [THREE.Mesh, THREE.Mesh];
   private readonly fighters: [StageFighter | null, StageFighter | null] = [null, null];
   private readonly reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
@@ -174,7 +173,7 @@ export class PortraitStage {
     this.scene.add(this.lightRig.group, ...this.podiums);
     this.applyQuality(activeQuality());
     this.stopListening = onQualityChange((next) => this.applyQuality(next));
-    window.addEventListener('resize', this.onResize);
+    this.stopWatchingViewport = onViewportChange(this.onResize);
   }
 
   /** Moves the canvas into a screen, behind its type. */
@@ -199,8 +198,7 @@ export class PortraitStage {
   /** Sets where the two slots stand. */
   setAnchors(anchors: StageAnchors): void {
     this.anchors = anchors;
-    this.placeSlots();
-    this.scheduleFrame();
+    this.resize();
   }
 
   /** Puts a fighter on a slot's podium in a mood, or clears the slot with null. */
@@ -226,7 +224,7 @@ export class PortraitStage {
   dispose(): void {
     if (this.frameHandle !== null) cancelAnimationFrame(this.frameHandle);
     this.frameHandle = null;
-    window.removeEventListener('resize', this.onResize);
+    this.stopWatchingViewport();
     this.stopListening();
     this.stopWatchingContext();
     this.stopWatchingDraws();
@@ -268,9 +266,10 @@ export class PortraitStage {
 
   /** Stands each fighter and podium at its anchor, turned toward the middle of the pair. */
   private placeSlots(): void {
-    const halfWidth = VISIBLE_HEIGHT * HALF * this.camera.aspect;
+    const { visibleHeight, anchors } = stageFraming(this.camera.aspect, this.anchors);
+    const halfWidth = visibleHeight * HALF * this.camera.aspect;
     for (const side of SIDES) {
-      const x = this.anchors[side] * halfWidth;
+      const x = anchors[side] * halfWidth;
       this.podiums[side].position.x = x;
       const fighter = this.fighters[side];
       if (fighter === null) continue;
@@ -283,15 +282,15 @@ export class PortraitStage {
 
   /** Matches the renderer to the window and frames the floor line above the roster strip. */
   private resize(): void {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const { width, height } = liveViewport();
     if (this.attached) {
       this.host.fit(width, height, pixelRatioFor(activeQuality(), window.devicePixelRatio));
     }
     this.camera.aspect = width / height;
+    const { visibleHeight, groundFraction } = stageFraming(this.camera.aspect, this.anchors);
     const halfAngle = (CAMERA_FOV_DEGREES * Math.PI) / (2 * HALF_TURN_DEGREES);
-    const distance = VISIBLE_HEIGHT / (2 * Math.tan(halfAngle));
-    const lookY = VISIBLE_HEIGHT * (HALF - GROUND_SCREEN_FRACTION);
+    const distance = visibleHeight / (2 * Math.tan(halfAngle));
+    const lookY = visibleHeight * (HALF - groundFraction);
     this.camera.position.set(0, lookY + CAMERA_TILT_HEIGHT, distance);
     this.camera.lookAt(0, lookY, 0);
     this.camera.updateProjectionMatrix();

@@ -13,6 +13,17 @@
   --joystick-size: clamp(112px, min(22vw, 40vh), 168px);
   --display-font: Impact, Haettenschweiler, "Franklin Gothic Bold", "Arial Black", sans-serif;
   --body-font: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --app-width: 100vw;
+  --app-height: 100vh;
+}
+
+/* The current height with toolbars, which is what the camera frames for. The script overrides the page size. */
+@supports (height: 1dvh) {
+  :root {
+    --screen-key-size: clamp(48px, min(6.5vw, 11dvh), 64px);
+    --joystick-size: clamp(112px, min(22vw, 40dvh), 168px);
+    --app-height: 100dvh;
+  }
 }
 
 * {
@@ -226,11 +237,15 @@ body.no-webgl footer {
 
 .webgl-error {
   position: fixed;
-  top: 40%;
-  right: 16px;
-  left: 16px;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   margin: 0;
-  font-size: 22px;
+  padding: 16px;
+  background: #241338;
+  font-size: clamp(16px, 2.6vw, 22px);
   font-weight: 700;
   text-align: center;
 }

@@ -15,6 +15,7 @@ import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
 import { createRig, type FighterRig } from './rig';
+import { liveViewport } from './viewportWatch';
 import { PROMPT_PACING, type WarmPacing } from './warmScene';
 
 /** What a match needs from the renderer's point of view. */
@@ -62,7 +63,8 @@ export async function prepareMatchView(
   const builtAt = activeQuality();
   await paintArenaMaps(arenaId, builtAt.textureSize);
   await pace();
-  host.fit(window.innerWidth, window.innerHeight, pixelRatioFor(builtAt, window.devicePixelRatio));
+  const { width, height } = liveViewport();
+  host.fit(width, height, pixelRatioFor(builtAt, window.devicePixelRatio));
   await pace();
   await host.prepareEnvironment(arenaLights(arenaId).studio);
   await pace();

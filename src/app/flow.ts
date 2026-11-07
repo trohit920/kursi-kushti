@@ -8,6 +8,7 @@
 import { AudioManager } from '../audio/audioManager';
 import type { TrackId } from '../audio/music';
 import { sfxForEvent } from '../audio/sfxMap';
+import { reportFailure } from '../bootReport';
 import type { DifficultyId } from '../core/ai/difficulty';
 import { type CustomFighterSpec, newCustomId, resolveFighterDef } from '../core/customFighter';
 import { type ArenaId, MATCH_TYPES, type MatchTypeId, rulesOfMatchType } from '../core/matchTypes';
@@ -154,7 +155,7 @@ export class AppFlow {
       hideOverlay: () => this.router.clear(),
     });
     document.addEventListener('visibilitychange', () => this.pause.onVisibility(document.hidden));
-    wireDevices({ game: this.game, pause: this.pause });
+    wireDevices({ game: this.game });
   }
 
   /** The save as it is now. */
@@ -465,13 +466,13 @@ export class AppFlow {
       this.elements.onWebGlLost();
       return;
     }
-    console.error(error);
+    reportFailure('start', error, failureSentence('start', error));
     this.showRecovery(failureSentence('start', error));
   }
 
   /** A frame threw and the match was stopped: say which part failed rather than freezing. */
   private matchCrashed(part: LoopPart, cause: unknown): void {
-    console.error(cause);
+    reportFailure(part, cause, failureSentence(part, cause));
     this.pause.reset();
     this.showRecovery(failureSentence(part, cause));
   }

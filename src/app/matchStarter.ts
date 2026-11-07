@@ -5,6 +5,7 @@
  * player has gone by then, or a newer start has begun, what was prepared is let go.
  */
 
+import { reportStage } from '../bootReport';
 import type { Screen } from '../ui/router';
 import { loadingScreen } from '../ui/screens/loading';
 import type { MatchSetup } from './game';
@@ -97,9 +98,12 @@ export class MatchStarter {
   /** Does the slow part, then begins if this start is still the current one. */
   private async prepare(setup: MatchSetup, ticket: number): Promise<void> {
     const { host } = this;
+    reportStage('match: stopping idle work');
     await host.beforePrepare();
+    reportStage('match: loading the 3D half');
     const runtime = await loadRuntime();
     if (ticket !== this.latest) return;
+    reportStage('match: preparing');
     const prepared = await runtime.prepareMatch(setup, host.hudRoot, host.onPause);
     if (ticket !== this.latest) {
       prepared.dispose();
@@ -112,6 +116,7 @@ export class MatchStarter {
     }
     this.starting = false;
     this.prepared = prepared;
+    reportStage('match running');
     host.begin(setup);
   }
 

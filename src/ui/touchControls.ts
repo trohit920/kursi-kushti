@@ -6,6 +6,7 @@
  */
 
 import type { KeyboardInput, KeyLayout } from '../input/keyboard';
+import { capturePointer } from '../input/pointerCapture';
 import { NO_STICK, type StickDirs, stickDirections } from '../input/touch';
 
 const DIRECTIONS = ['left', 'right', 'up', 'down'] as const;
@@ -13,15 +14,6 @@ const ACTIVE_CLASS = 'active';
 /** Share of the base's half-width the knob may travel, so it stays inside the ring. */
 const KNOB_TRAVEL = 0.62;
 const PRIMARY_MOUSE_BUTTON = 0;
-
-/** Captures a pointer; one the browser no longer knows is ignored, not thrown. */
-function capture(element: HTMLElement, pointerId: number): void {
-  try {
-    element.setPointerCapture(pointerId);
-  } catch (error) {
-    if (!(error instanceof DOMException)) throw error;
-  }
-}
 
 /** A joystick that feeds direction keys into a KeyboardInput. */
 export class Joystick {
@@ -75,7 +67,7 @@ export class Joystick {
     this.centerY = box.top + box.height / 2;
     this.radius = box.width / 2;
     this.pointerId = event.pointerId;
-    capture(this.root, event.pointerId);
+    capturePointer(this.root, event.pointerId);
     this.root.classList.add(ACTIVE_CLASS);
     this.move(event);
   };

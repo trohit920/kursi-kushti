@@ -30,7 +30,7 @@ type PadList = ArrayLike<RawPad | null>;
 const padCache = new FrameCache<PadList>(
   () => navigator.getGamepads(),
   () => {
-    const time = document.timeline.currentTime;
+    const time = (document.timeline as DocumentTimeline | undefined)?.currentTime;
     return typeof time === 'number' ? time : null;
   },
 );

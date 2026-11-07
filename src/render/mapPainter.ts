@@ -9,6 +9,9 @@ import { generateMaps, type MapKind, type SurfaceMaps } from './proceduralMaps';
 /** With work waiting, this long with no answer means the worker is stuck, in ms. */
 const WORKER_SILENCE_MS = 8000;
 
+/** Nothing runs here: it only gives the check for module workers something to start. */
+const BLANK_WORKER_URL = 'data:text/javascript,';
+
 /** What the worker answers. */
 interface PaintReply {
   id: number;
@@ -42,9 +45,30 @@ function watchWorker(): void {
   if (waiting.size > 0) watchdog = setTimeout(failOver, WORKER_SILENCE_MS);
 }
 
+/** Whether this browser can start a module worker: one that reads the option asks for it. */
+function moduleWorkersWork(): boolean {
+  let asked = false;
+  const probe: WorkerOptions = {
+    get type(): WorkerType {
+      asked = true;
+      return 'module';
+    },
+  };
+  try {
+    new Worker(BLANK_WORKER_URL, probe).terminate();
+  } catch {
+    return asked;
+  }
+  return asked;
+}
+
 /** Starts the worker the first time; null when this browser cannot. */
 function painter(): Worker | null {
   if (worker !== undefined) return worker;
+  if (typeof Worker !== 'function' || !moduleWorkersWork()) {
+    worker = null;
+    return worker;
+  }
   try {
     worker = new Worker(new URL('./mapPainter.worker.ts', import.meta.url), { type: 'module' });
   } catch {

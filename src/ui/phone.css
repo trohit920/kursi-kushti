@@ -1,0 +1,392 @@
+/* Every screen on every shape: the page's true size, safe areas, the landscape hint, and tall or short layouts. */
+
+html,
+body {
+  height: var(--app-height);
+}
+
+#hud,
+#screens {
+  right: auto;
+  bottom: auto;
+  width: var(--app-width);
+  height: var(--app-height);
+}
+
+footer {
+  top: var(--app-height);
+  bottom: auto;
+  transform: translateY(-100%);
+}
+
+.screen {
+  --gutter: max(clamp(16px, 3vw, 40px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --footer-room: calc(32px + env(safe-area-inset-bottom));
+}
+
+.hud-top {
+  padding-top: max(14px, env(safe-area-inset-top));
+}
+
+.screen-title {
+  cursor: pointer;
+}
+
+.prompt-tap,
+body.touch-ui .prompt-keys {
+  display: none;
+}
+
+body.touch-ui .prompt-tap {
+  display: inline;
+}
+
+/* The one note about turning sideways: on the first screens only, and never over play. */
+#landscape-hint {
+  position: fixed;
+  z-index: 3;
+  top: max(8px, env(safe-area-inset-top));
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  padding-left: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--purple);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#landscape-hint button {
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+body:not([data-screen="title"]):not([data-screen="menu"]) #landscape-hint {
+  display: none;
+}
+
+/* Rows a screen may not have room for can always be reached by a finger. */
+.creator-panel,
+.options-panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.options-panel {
+  flex: 1 1 auto;
+}
+
+.creator-panel {
+  max-height: 100%;
+}
+
+.creator-rows,
+.creator-actions {
+  flex: none;
+}
+
+/* A text field under 16px makes iOS zoom the page when it takes focus. */
+body.touch-ui .creator-input {
+  font-size: 16px;
+}
+
+/* A plain small screen scrolls as a whole if it has to; the fixed rays keep out of the scroll height. */
+@media (max-width: 480px), (max-height: 420px) {
+  .screen-menu,
+  .screen-matchtype,
+  .screen-difficulty,
+  .screen-leaderboard,
+  .screen-about,
+  .screen-bracket,
+  .screen-options,
+  .screen-pause,
+  .screen-pause-confirm,
+  .screen-recovery {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .screen::before {
+    position: fixed;
+  }
+
+  .screen-title {
+    --logo-size: clamp(48px, min(19vw, 30vh), 260px);
+  }
+
+  .menu-item-note {
+    font-size: max(11px, 0.26em);
+  }
+
+  .matchtype-list,
+  .ladder {
+    flex: 0 0 auto;
+    margin: auto 0;
+  }
+
+  .screen-pause,
+  .screen-pause-confirm,
+  .screen-recovery {
+    align-items: safe center;
+  }
+}
+
+/* A narrow screen: the footer takes up to three lines. */
+@media (max-width: 480px) {
+  .screen {
+    --footer-room: calc(52px + env(safe-area-inset-bottom));
+  }
+
+  footer {
+    padding: 3px 8px max(3px, env(safe-area-inset-bottom));
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  body[data-screen="title"] footer,
+  body[data-screen="about"] footer {
+    padding: 3px 12px max(8px, env(safe-area-inset-bottom));
+    font-size: 12px;
+  }
+
+  .back-button {
+    min-height: 40px;
+  }
+}
+
+/* A short screen, which is a phone on its side: the footer stays small and the lists shrink to fit. */
+@media (max-height: 420px) {
+  .screen {
+    --footer-room: calc(28px + env(safe-area-inset-bottom));
+  }
+
+  footer {
+    padding: 1px 12px max(2px, env(safe-area-inset-bottom));
+    font-size: 10px;
+    line-height: 1.15;
+  }
+
+  body[data-screen="title"] footer,
+  body[data-screen="about"] footer {
+    padding: 1px 12px max(4px, env(safe-area-inset-bottom));
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .screen-title {
+    gap: 6px;
+    padding-bottom: calc(26px + env(safe-area-inset-bottom));
+  }
+
+  .screen-about {
+    gap: 4px;
+    padding-bottom: calc(30px + env(safe-area-inset-bottom));
+  }
+
+  .about-line {
+    font-size: 15px;
+  }
+
+  .screen-menu {
+    --logo-size: clamp(36px, min(9vw, 14vh), 120px);
+    padding-top: 6px;
+  }
+
+  .screen-menu .menu-list {
+    --item-size: clamp(22px, 12.5vh, 88px);
+    gap: 0;
+  }
+
+  .ladder {
+    --item-size: clamp(22px, 11.5vh, 80px);
+    gap: 0;
+  }
+
+  .matchtype-list {
+    --item-size: clamp(24px, 8.6vh, 58px);
+    gap: 0;
+  }
+
+  .menu-item {
+    line-height: 1.04;
+  }
+
+  body.touch-ui .swatch {
+    width: 24px;
+    height: 24px;
+  }
+
+  body.touch-ui .step-button {
+    width: 28px;
+    height: 28px;
+  }
+
+  body.touch-ui .chip {
+    min-height: 24px;
+  }
+}
+
+/* The shortest screens: Parry moves into the empty corner of the buttons, clear of the health bars. */
+@media (max-height: 300px) and (min-aspect-ratio: 6 / 5) {
+  .screen-keys-fight {
+    position: relative;
+  }
+
+  .screen-key[data-slot="shoulder"] {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    width: var(--screen-key-size);
+    height: var(--screen-key-size);
+    border-radius: 12px;
+  }
+
+  body.touch-ui .screen-key[data-slot="shoulder"] .screen-key-caption {
+    font-size: calc(var(--screen-key-size) * 0.23);
+  }
+}
+
+/* A tall screen: everything stacks, and the fighters stand between the text and the controls. */
+@media (max-aspect-ratio: 6 / 5) {
+  .screen-menu {
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(10px, 4vh, 40px);
+  }
+
+  .menu-side {
+    order: -1;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .screen-select {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    column-gap: 10px;
+  }
+
+  .dossier.side-1 {
+    grid-column: 2;
+  }
+
+  .select-bar {
+    grid-row: 1;
+  }
+
+  .select-note {
+    grid-row: 4;
+  }
+
+  .roster,
+  .roster.two-rows {
+    grid-row: 5;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    margin-top: 16px;
+    row-gap: 7px;
+  }
+
+  .tile,
+  .roster.two-rows .tile,
+  body.touch-ui .roster.two-rows .tile {
+    height: clamp(40px, 7vh, 66px);
+  }
+
+  .tile-name {
+    font-size: clamp(9px, 1.4vh, 14px);
+  }
+
+  .random-mark {
+    bottom: 42%;
+    left: 75%;
+    font-size: clamp(90px, 17vh, 240px);
+  }
+
+  .screen-creator {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto clamp(96px, 24vh, 300px) minmax(0, 1fr);
+  }
+
+  .creator-panel {
+    grid-row: 3;
+    align-self: stretch;
+    margin-bottom: 4px;
+  }
+
+  .creator-rows {
+    column-count: 1;
+  }
+
+  .creator-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+    padding-block: 3px;
+  }
+
+  body.touch-ui .swatch {
+    width: 30px;
+    height: 30px;
+  }
+
+  body.touch-ui .step-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  body.touch-ui .chip {
+    min-height: 32px;
+    padding-inline: 9px;
+  }
+
+  .creator-chips,
+  .creator-swatches {
+    gap: 6px;
+  }
+
+  .screen-prematch {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    column-gap: 10px;
+  }
+
+  .prematch-side {
+    align-self: start;
+  }
+
+  .prematch-side.side-1 {
+    grid-column: 2;
+  }
+
+  .prematch-gate {
+    grid-row: 4;
+  }
+
+  .fight-list {
+    grid-row: 5;
+  }
+
+  .options-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bracket-columns {
+    gap: 6px;
+  }
+}

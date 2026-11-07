@@ -4,9 +4,11 @@
  * moment the stage can exist. Without WebGL the menus simply show no fighters.
  */
 
+import { reportFailure } from '../bootReport';
 import type { FighterDef } from '../core/types';
 import type { PortraitStage, StageAnchors, StageMood } from '../render/portrait';
 import { WebGlUnavailableError } from '../render/webglError';
+import { plainCause } from './failure';
 import { loadRuntime } from './lazyRuntime';
 
 const SIDES = [0, 1] as const;
@@ -106,7 +108,7 @@ export class StageSlot implements StageView {
     this.creating = true;
     this.create()
       .catch((error: unknown) => {
-        console.warn('The menu stage could not load; the menus carry on without fighters.', error);
+        reportFailure('stage', error, `The menu stage could not load: ${plainCause(error)}.`);
       })
       .finally(() => {
         this.creating = false;

@@ -1,26 +1,35 @@
 /**
- * Connects the page-wide input devices to the app: the touch-mode watcher, the rotate prompt that
- * pauses a match when a phone is held upright, and the gamepad reader that drives menus and Start.
- * It holds no rules of its own; each part lives in src/input or src/ui and is only joined here.
+ * Connects the page-wide input devices to the app: the touch-mode watcher, the once-only landscape hint
+ * for a phone held upright, and the gamepad reader that drives menus and Start. It holds no rules of its
+ * own; each part lives in src/input or src/ui and is only joined here.
  */
 
 import { browserPads } from '../input/padInput';
 import { PadMenuInput } from '../input/padMenuInput';
-import { RotatePrompt } from '../ui/rotatePrompt';
+import { liveViewport, onViewportChange } from '../render/viewportWatch';
+import { LandscapeHint } from '../ui/landscapeHint';
 import { touchMode } from '../ui/touchMode';
 import type { Game } from './game';
-import type { PauseFlow } from './pauseFlow';
+import { browserStore } from './storage';
 
 /** What the device wiring needs from the app. */
 export interface DeviceWiringDeps {
   game: Game;
-  pause: PauseFlow;
 }
 
-/** Starts touch detection, the rotate prompt and the gamepad menu reader. */
+/** Starts touch detection, the landscape hint and the gamepad menu reader. */
 export function wireDevices(deps: DeviceWiringDeps): void {
   const touch = touchMode();
-  new RotatePrompt(document.body, touch, () => deps.pause.request('hide'));
+  const hint = new LandscapeHint({
+    size: liveViewport,
+    isCoarsePrimary: () => touch.isCoarsePrimary(),
+    matchRunning: () => deps.game.isRunning(),
+    store: browserStore(),
+  });
+  const refreshHint = (): void => hint.update();
+  onViewportChange(refreshHint);
+  touch.onChange(refreshHint);
+  refreshHint();
   new PadMenuInput({
     source: browserPads,
     menuShown: () => document.body.dataset.screen !== undefined,

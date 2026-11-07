@@ -7,6 +7,7 @@
 
 import type { InputFrame } from '../core/types';
 import type { KeyboardInput, KeyLayout } from '../input/keyboard';
+import { capturePointer } from '../input/pointerCapture';
 import { Joystick } from './touchControls';
 
 /** Where a key sits: a D-pad diamond slot, a face-button diamond slot, jump, or the shoulder pill. */
@@ -140,15 +141,6 @@ function buildButton(def: ScreenKeyDef): HTMLButtonElement {
   caption.textContent = def.caption;
   button.append(letter, caption);
   return button;
-}
-
-/** Captures a pointer on a button; a pointer the browser no longer knows is ignored, not thrown. */
-function capturePointer(button: HTMLButtonElement, pointerId: number): void {
-  try {
-    button.setPointerCapture(pointerId);
-  } catch (error) {
-    if (!(error instanceof DOMException)) throw error;
-  }
 }
 
 /** The on-screen key clusters; presses feed KeyboardInput so the game reads one input path. */

@@ -1,4 +1,4 @@
-/* Touch behaviour, the joystick, the rotate prompt and safe-area insets. Loaded after the other sheets. */
+/* Touch behaviour, the joystick and safe-area insets. Loaded after the other sheets. */
 
 html,
 body {
@@ -73,66 +73,6 @@ body.touch-ui .joystick {
 
 body.touch-ui .screen-keys-cluster.dpad {
   display: none;
-}
-
-/* Cover for a touch device held upright. */
-#rotate-prompt {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 14px;
-  padding: 24px;
-  background: #241338;
-  color: var(--paper);
-  text-align: center;
-}
-
-#rotate-prompt[hidden] {
-  display: none;
-}
-
-.rotate-phone {
-  width: 54px;
-  height: 92px;
-  border: 5px solid var(--paper);
-  border-radius: 12px;
-  animation: rotate-hint 2.4s ease-in-out infinite;
-}
-
-.rotate-heading {
-  margin: 0;
-  font-family: var(--display-font);
-  font-size: 30px;
-  letter-spacing: 0.03em;
-}
-
-.rotate-line {
-  max-width: 28ch;
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.35;
-}
-
-@keyframes rotate-hint {
-  0%,
-  25% {
-    transform: rotate(0deg);
-  }
-  60%,
-  100% {
-    transform: rotate(-90deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rotate-phone {
-    animation: none;
-    transform: rotate(-90deg);
-  }
 }
 
 /* Keep controls and bars out of notches and home bars. */

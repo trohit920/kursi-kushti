@@ -109,43 +109,56 @@ export interface DeviceHints {
 
 /** A phone never draws above this ratio. */
 const PHONE_MAX_PIXEL_RATIO = 2;
+/** A phone's lowest ratio cap: its small screen looks soft below this, and low tier is cheap. */
+const PHONE_MIN_PIXEL_RATIO_CAP = 1.5;
+/** The least share of its ratio a phone draws, for the same reason. */
+const PHONE_MIN_RENDER_SCALE = 0.85;
 /** A phone's shadow map never goes above this side, in texels. */
 const PHONE_MAX_SHADOW_MAP = 1024;
+/** A phone's maps never go above this side, in texels. */
+const PHONE_MAX_TEXTURE = 512;
 /** Memory at or under which any device starts on low, in gigabytes. */
 const LOW_MEMORY_GB = 2;
-/** Memory at or under which a phone starts on low and a desktop on medium, in gigabytes. */
+/** Share of a crowd kept on a low-memory device, which is the first thing to go. */
+const LOW_MEMORY_CROWD_SHARE = 0.5;
+/** Memory at or under which a desktop starts on medium, in gigabytes. */
 const MODEST_MEMORY_GB = 4;
-/** Phones report at most this much memory at or under which they count as modest, in gigabytes. */
-const MODEST_PHONE_MEMORY_GB = 3;
-/** Cores at or under which a phone starts on low and a desktop on medium. */
+/** Cores at or under which a desktop starts on medium. */
 const FEW_CORES = 4;
 /** Cores at or under which a desktop with a very sharp screen starts on medium. */
 const LAPTOP_CORES = 8;
 /** A desktop pixel ratio above this has about three times the pixels to fill. */
 const SHARP_PIXEL_RATIO = 1.5;
 
-/** The tier to start on, cautious on phones; the governor moves it from there. */
+/** The tier to start on: every phone starts on low and earns more, as the governor moves it from there. */
 export function startingTier(hints: DeviceHints): QualityTier {
   const { deviceMemoryGb: memory, cores, coarsePointer, pixelRatio } = hints;
-  if (memory !== null && memory <= LOW_MEMORY_GB) return 'low';
-  if (coarsePointer) {
-    const modest =
-      (memory !== null && memory <= MODEST_PHONE_MEMORY_GB) ||
-      (cores !== null && cores <= FEW_CORES);
-    return modest ? 'low' : 'medium';
-  }
+  if (coarsePointer || (memory !== null && memory <= LOW_MEMORY_GB)) return 'low';
   const smallDesktop =
     (memory !== null && memory <= MODEST_MEMORY_GB) || (cores !== null && cores <= FEW_CORES);
   const sharpLaptop = pixelRatio > SHARP_PIXEL_RATIO && cores !== null && cores <= LAPTOP_CORES;
   return smallDesktop || sharpLaptop ? 'medium' : 'high';
 }
 
-/** A tier as a device may spend it: a phone keeps its ratio and shadow map within limits. */
+/** A tier with the crowd thinned first, on a device short of memory. */
+function capForMemory(config: QualityConfig, hints: DeviceHints): QualityConfig {
+  const { deviceMemoryGb: memory } = hints;
+  if (memory === null || memory > LOW_MEMORY_GB) return config;
+  return { ...config, crowdDensity: config.crowdDensity * LOW_MEMORY_CROWD_SHARE };
+}
+
+/** A tier as a device may spend it: a phone keeps its pixels, shadows and maps within limits. */
 export function capForDevice(config: QualityConfig, hints: DeviceHints): QualityConfig {
-  if (!hints.coarsePointer) return config;
+  const spared = capForMemory(config, hints);
+  if (!hints.coarsePointer) return spared;
   return {
-    ...config,
-    maxPixelRatio: Math.min(config.maxPixelRatio, PHONE_MAX_PIXEL_RATIO),
-    shadowMapSize: Math.min(config.shadowMapSize, PHONE_MAX_SHADOW_MAP),
+    ...spared,
+    maxPixelRatio: Math.min(
+      Math.max(spared.maxPixelRatio, PHONE_MIN_PIXEL_RATIO_CAP),
+      PHONE_MAX_PIXEL_RATIO,
+    ),
+    renderScale: Math.max(spared.renderScale, PHONE_MIN_RENDER_SCALE),
+    shadowMapSize: Math.min(spared.shadowMapSize, PHONE_MAX_SHADOW_MAP),
+    textureSize: Math.min(spared.textureSize, PHONE_MAX_TEXTURE),
   };
 }

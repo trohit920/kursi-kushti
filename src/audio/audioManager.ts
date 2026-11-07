@@ -67,9 +67,22 @@ function ignoreRefusal(): void {}
 /** Builds the audio context; replaced in tests and tools. Returns null when audio is unavailable. */
 export type ContextFactory = () => AudioContext | null;
 
-/** The default factory: the standard AudioContext, or null when the browser has none. */
+/** The audio classes a browser may offer. */
+export interface AudioScope {
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+}
+
+/** The context class of a browser: the standard one, the old Safari one, or null. */
+export function audioContextClass(scope: object): typeof AudioContext | null {
+  const { AudioContext: standard, webkitAudioContext: prefixed } = scope as AudioScope;
+  return standard ?? prefixed ?? null;
+}
+
+/** The default factory: the browser's context, or null when it has none. */
 export function browserContextFactory(): AudioContext | null {
-  return typeof AudioContext === 'undefined' ? null : new AudioContext();
+  const ContextClass = audioContextClass(globalThis);
+  return ContextClass === null ? null : new ContextClass();
 }
 
 /** Plays one silent sample, which is what makes iOS really start a context inside a gesture. */
@@ -182,10 +195,10 @@ export class AudioManager {
         const ctx = this.createContext();
         if (ctx === null) throw new AudioUnavailableError();
         this.ctx = ctx;
-        void ctx.resume();
+        ctx.resume()?.catch(ignoreRefusal);
         startSilently(ctx);
       } else if (this.ctx.state !== 'running') {
-        void this.ctx.resume();
+        this.ctx.resume()?.catch(ignoreRefusal);
       }
     } catch {
       this.failSilently(REASON_UNLOCK);

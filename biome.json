@@ -9,7 +9,8 @@
       "!.npm-cache",
       "!.superpowers",
       "!docs",
-      "!**/*.md"
+      "!**/*.md",
+      "!index.html"
     ]
   }
 }

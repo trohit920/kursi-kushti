@@ -75,9 +75,19 @@ export const SCREEN_KEY_CSS = {
 } as const;
 /** Below this aspect the keys sit under the fight instead of either side of it. */
 const LANDSCAPE_ASPECT = 1.2;
-/** Space under a portrait fight for the keys, which also leaves the pill of Parry above them. */
-const PORTRAIT_KEY_ROWS = 4;
 const SCREEN_EDGE_PAD_PX = 8;
+/** The key clusters' padding under them, as styles.css works it out. */
+const KEYS_BOTTOM_PAD_MIN_PX = 8;
+const KEYS_BOTTOM_PAD_MAX_PX = 20;
+const KEYS_BOTTOM_PAD_HEIGHT_PERCENT = 2;
+/** The pill of Parry above the keys: a share of a key's size, and never smaller than a finger. */
+const PILL_KEY_SHARE = 0.8;
+const PILL_MIN_PX = 44;
+/** The pressed look's shadow under a key, in pixels. */
+const KEY_SHADOW_PX = 5;
+const KEY_ROWS = 3;
+/** Gaps in the stack: two between the rows, and two widths between the pill and the rows. */
+const STACK_GAPS = 4;
 
 const TILT = (CAMERA_TILT_DEGREES * Math.PI) / HALF_TURN_DEGREES;
 const SIN_TILT = Math.sin(TILT);
@@ -100,6 +110,17 @@ export interface SafeFrame {
   left: number;
   right: number;
 }
+
+/** What notches and home bars take from each edge of the screen, in pixels. */
+export interface SafeInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** A screen with nothing in the way. */
+export const NO_INSETS: SafeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** A scene point as the camera sees it: x and y from -1 to 1 on screen, depth along the view. */
 export interface SeenPoint {
@@ -420,25 +441,47 @@ function keySizePx(width: number, height: number): number {
   );
 }
 
+/** Height in pixels of the keys' whole stack from the screen's bottom edge, as the page lays it out. */
+function keyStackPx(height: number, key: number, gap: number, insetBottom: number): number {
+  const pad = clamp(
+    (KEYS_BOTTOM_PAD_HEIGHT_PERCENT * height) / PERCENT,
+    KEYS_BOTTOM_PAD_MIN_PX,
+    KEYS_BOTTOM_PAD_MAX_PX,
+  );
+  const pill = Math.max(PILL_KEY_SHARE * key, PILL_MIN_PX);
+  return Math.max(pad, insetBottom) + KEY_ROWS * key + STACK_GAPS * gap + pill + KEY_SHADOW_PX;
+}
+
 /**
- * How much of a screen must stay clear of fighters: the HUD band, and the on-screen keys if any. On
- * touch the left side holds the joystick instead of a D-pad, so it is cleared by the joystick's size.
+ * How much of a screen must stay clear of fighters: the HUD band, the on-screen keys if any, and the
+ * safe-area insets. On touch the left side holds the joystick instead of a D-pad, so it is cleared by
+ * the joystick's size.
  */
 export function safeFrameFor(
   width: number,
   height: number,
   hasScreenKeys: boolean,
   touch = false,
+  insets: SafeInsets = NO_INSETS,
 ): SafeFrame {
-  const top = Math.min(HUD_BAND_MAX_SHARE, HUD_BAND_PX / height);
-  const safe: SafeFrame = { top, bottom: BOTTOM_MARGIN, left: SIDE_MARGIN, right: SIDE_MARGIN };
+  const top = Math.min(HUD_BAND_MAX_SHARE, HUD_BAND_PX / height) + insets.top / height;
+  const safe: SafeFrame = {
+    top,
+    bottom: BOTTOM_MARGIN + insets.bottom / height,
+    left: SIDE_MARGIN + insets.left / width,
+    right: SIDE_MARGIN + insets.right / width,
+  };
   if (!hasScreenKeys) return safe;
   const key = keySizePx(width, height);
   const gap = clamp((KEY_GAP_WIDTH_PERCENT * width) / PERCENT, KEY_GAP_MIN_PX, KEY_GAP_MAX_PX);
   if (width / height < LANDSCAPE_ASPECT) {
-    return { ...safe, bottom: (PORTRAIT_KEY_ROWS * (key + gap)) / height };
+    return { ...safe, bottom: keyStackPx(height, key, gap, insets.bottom) / height };
   }
-  const cluster = (KEYS_ACROSS * key + (KEYS_ACROSS - 1) * gap + SCREEN_EDGE_PAD_PX) / width;
-  const left = touch ? (joystickSizePx(width, height) + SCREEN_EDGE_PAD_PX) / width : cluster;
-  return { ...safe, left, right: cluster };
+  const cluster = KEYS_ACROSS * key + (KEYS_ACROSS - 1) * gap + SCREEN_EDGE_PAD_PX;
+  const stick = touch ? joystickSizePx(width, height) + SCREEN_EDGE_PAD_PX : cluster;
+  return {
+    ...safe,
+    left: (stick + insets.left) / width,
+    right: (cluster + insets.right) / width,
+  };
 }

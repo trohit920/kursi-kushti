@@ -5,10 +5,14 @@
 
 import type { ArenaId } from '../core/matchTypes';
 import { type MapRequest, mapsForArena, WEAVE_SIZE } from './arenaMaps';
+import { ByteBudgetCache } from './byteBudgetCache';
 import { paintMaps } from './mapPainter';
 import type { MapKind, SurfaceMaps } from './proceduralMaps';
 
-const painted = new Map<string, SurfaceMaps>();
+/** Most bytes of painted maps kept, which is every arena at a phone's tiers with room to spare. */
+const PAINTED_BYTES_LIMIT = 48 * 1024 * 1024;
+
+const painted = new ByteBudgetCache<SurfaceMaps>(PAINTED_BYTES_LIMIT);
 const painting = new Map<string, Promise<void>>();
 
 /** The key of a kind's bytes at a size. */
@@ -16,14 +20,19 @@ function paintKey(kind: MapKind, size: number): string {
   return `${kind}:${size}`;
 }
 
+/** The bytes one surface's maps hold. */
+function mapBytes(maps: SurfaceMaps): number {
+  return maps.albedo.byteLength + maps.normal.byteLength + maps.surface.byteLength;
+}
+
 /** Paints a map ahead of time, once; resolves when its bytes are ready. */
 function paintAhead({ kind, size }: MapRequest): Promise<void> {
   const key = paintKey(kind, size);
-  if (painted.has(key)) return Promise.resolve();
+  if (painted.get(key) !== undefined) return Promise.resolve();
   const running = painting.get(key);
   if (running !== undefined) return running;
   const started = paintMaps(kind, size).then((maps) => {
-    painted.set(key, maps);
+    painted.set(key, maps, mapBytes(maps));
     painting.delete(key);
   });
   painting.set(key, started);

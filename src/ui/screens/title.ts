@@ -3,6 +3,7 @@
  * is the page footer, which this screen shows large.
  */
 
+import { PROMPT_KEYS, PROMPT_TAP } from '../copy';
 import type { Screen } from '../router';
 import { element, screenRoot } from './dom';
 
@@ -19,7 +20,12 @@ export function buildLogo(): HTMLElement {
 /** Builds the title screen. */
 export function titleScreen(onContinue: () => void): Screen {
   const node = screenRoot('title');
-  node.append(buildLogo(), element('p', 'press-any-key', 'Press any key'));
+  const prompt = element('p', 'press-any-key');
+  prompt.append(
+    element('span', 'prompt-keys', PROMPT_KEYS),
+    element('span', 'prompt-tap', PROMPT_TAP),
+  );
+  node.append(buildLogo(), prompt);
   const onClick = (): void => onContinue();
   return {
     name: 'title',

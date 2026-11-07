@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { failureSentence, plainCause } from '../../src/app/failure';
 import { MissingDifficultyError } from '../../src/app/game';
+import { RuntimeLoadError, RuntimeUnsupportedError } from '../../src/app/lazyRuntime';
 import { MissingFighterError } from '../../src/ui/selectModel';
+
+describe('a failed load of the game files', () => {
+  it('points at the connection and Reload when a file did not arrive', () => {
+    const cause = plainCause(new RuntimeLoadError());
+    expect(cause).toMatch(/connection/);
+    expect(cause).toMatch(/Reload/);
+  });
+
+  it('does not offer a reload when the browser could not read the code', () => {
+    const cause = plainCause(new RuntimeUnsupportedError());
+    expect(cause).toMatch(/too old/);
+    expect(cause).toMatch(/iOS 15/);
+    expect(cause).not.toMatch(/reload/i);
+  });
+});
 
 describe('failureSentence', () => {
   it('names a known cause in words for a match that cannot start', () => {
