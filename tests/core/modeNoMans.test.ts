@@ -162,6 +162,9 @@ describe('outside the line', () => {
   });
 });
 
+/** Offset in world units past the warning line for the foe: beyond punch reach, so a retreat roll cannot pass for heeding. */
+const FOE_BEYOND_REACH = 330;
+
 describe('the AI and the floor', () => {
   /** Ticks an AI of a tier takes to get from outside the line to inside it, with its foe far inside. */
   function ticksBackInside(tier: keyof typeof DIFFICULTIES, seed: number): number {
@@ -198,7 +201,7 @@ describe('the AI and the floor', () => {
         state.rules = { ...rulesOf(state), step: 4, safe, warning, ticksToStep: 240 };
         state.fighters[1].x = warning.maxX + 30;
         state.fighters[1].z = MIDDLE_Z;
-        state.fighters[0].x = warning.maxX + 110;
+        state.fighters[0].x = warning.maxX + FOE_BEYOND_REACH;
         state.fighters[0].z = MIDDLE_Z;
         let memory = createAiMemory(seed);
         let tick = 0;

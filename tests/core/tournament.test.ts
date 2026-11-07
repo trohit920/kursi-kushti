@@ -133,7 +133,28 @@ describe('difficulty by round', () => {
     tiers.push(playerMatchTier(state));
     state = recordPlayerMatch(state, true);
     tiers.push(playerMatchTier(state));
-    expect(tiers).toEqual(['panchayat', 'mla', 'cm']);
+    expect(tiers).toEqual(['panchayat', 'mla', 'mla']);
+  });
+
+  it('keeps a Panchayat pick gentle: it never rises past MLA', () => {
+    let state = createTournament({ ...CONFIG, difficulty: 'panchayat' });
+    const tiers = [playerMatchTier(state)];
+    for (let round = 0; round < 2; round++) {
+      state = recordPlayerMatch(state, true);
+      tiers.push(playerMatchTier(state));
+    }
+    expect(tiers).not.toContain('cm');
+    expect(tiers).not.toContain('pm');
+  });
+
+  it('climbs one tier a round from MLA, capped at PM', () => {
+    let state = createTournament({ ...CONFIG, difficulty: 'mla' });
+    const tiers = [playerMatchTier(state)];
+    state = recordPlayerMatch(state, true);
+    tiers.push(playerMatchTier(state));
+    state = recordPlayerMatch(state, true);
+    tiers.push(playerMatchTier(state));
+    expect(tiers).toEqual(['mla', 'cm', 'pm']);
   });
 
   it('stops at PM', () => {

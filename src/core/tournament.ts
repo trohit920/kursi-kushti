@@ -79,10 +79,18 @@ function parentOf(index: number): number | null {
   return next + Math.trunc((index - (ROUND_STARTS[round] ?? 0)) / 2);
 }
 
-/** The difficulty of a round: the pick for the opening round, then a tier up each round, up to PM. */
+/** The highest tier a Panchayat pick may climb to, so a gentle run stays gentle through the final. */
+const GENTLE_TOP: DifficultyId = 'mla';
+
+/**
+ * The difficulty of a round: the pick for the opening round, then a tier up each round, up to PM.
+ * A Panchayat pick stops at MLA.
+ */
 function tierOfRound(picked: DifficultyId, round: number): DifficultyId {
   const rung = DIFFICULTY_LADDER.indexOf(picked) + round;
-  const top = DIFFICULTY_LADDER.length - 1;
+  const topId =
+    picked === 'panchayat' ? GENTLE_TOP : DIFFICULTY_LADDER[DIFFICULTY_LADDER.length - 1];
+  const top = DIFFICULTY_LADDER.indexOf(topId ?? picked);
   return DIFFICULTY_LADDER[Math.min(rung, top)] ?? picked;
 }
 

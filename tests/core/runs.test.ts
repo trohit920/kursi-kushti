@@ -27,6 +27,16 @@ describe('a rally run', () => {
     expect(second?.difficulty).toBe('mla');
   });
 
+  it('keeps every rumble fight at the picked tier', () => {
+    let run = startRun('rally', { ...BASE, difficulty: 'panchayat' });
+    const tiers: Array<string | undefined> = [];
+    for (let fight = 0; fight < 5; fight++) {
+      tiers.push(nextFight(run)?.difficulty);
+      run = recordFight(run, ended(0));
+    }
+    expect(tiers).toEqual(Array(5).fill('panchayat'));
+  });
+
   it('has no result until it ends, then one naming the beaten rivals at the picked tier', () => {
     let run = startRun('rally', BASE);
     expect(runResult(run, 50)).toBeNull();

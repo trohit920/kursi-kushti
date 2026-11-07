@@ -27,52 +27,60 @@ function fightWithGap(gap: number): MatchState {
 describe('difficulty table', () => {
   it('holds the specified values in field order', () => {
     expect(DIFFICULTIES.panchayat).toEqual({
-      decisionIntervalTicks: 30,
-      attackPct: 35,
-      blockPct: 10,
-      dodgePct: 5,
+      decisionIntervalTicks: 36,
+      attackPct: 25,
+      blockPct: 5,
+      dodgePct: 3,
       comboPct: 0,
-      meterPct: 20,
-      strafePct: 3,
+      meterPct: 10,
+      strafePct: 2,
       mashIntervalTicks: 20,
       safeHeedPct: 30,
       itemGreedPct: 25,
+      reactionTicks: 24,
+      pauseTicks: 40,
     });
     expect(DIFFICULTIES.mla).toEqual({
       decisionIntervalTicks: 18,
-      attackPct: 55,
-      blockPct: 30,
-      dodgePct: 25,
-      comboPct: 25,
-      meterPct: 50,
-      strafePct: 10,
+      attackPct: 48,
+      blockPct: 20,
+      dodgePct: 15,
+      comboPct: 28,
+      meterPct: 40,
+      strafePct: 6,
       mashIntervalTicks: 14,
       safeHeedPct: 55,
       itemGreedPct: 50,
+      reactionTicks: 10,
+      pauseTicks: 0,
     });
     expect(DIFFICULTIES.cm).toEqual({
-      decisionIntervalTicks: 10,
-      attackPct: 70,
-      blockPct: 50,
+      decisionIntervalTicks: 17,
+      attackPct: 58,
+      blockPct: 30,
       dodgePct: 55,
-      comboPct: 60,
-      meterPct: 80,
-      strafePct: 22,
+      comboPct: 40,
+      meterPct: 70,
+      strafePct: 12,
       mashIntervalTicks: 10,
       safeHeedPct: 80,
       itemGreedPct: 75,
+      reactionTicks: 6,
+      pauseTicks: 0,
     });
     expect(DIFFICULTIES.pm).toEqual({
-      decisionIntervalTicks: 5,
-      attackPct: 85,
-      blockPct: 70,
+      decisionIntervalTicks: 15,
+      attackPct: 63,
+      blockPct: 40,
       dodgePct: 80,
-      comboPct: 90,
-      meterPct: 100,
-      strafePct: 35,
+      comboPct: 50,
+      meterPct: 85,
+      strafePct: 28,
       mashIntervalTicks: 7,
       safeHeedPct: 100,
       itemGreedPct: 95,
+      reactionTicks: 5,
+      pauseTicks: 0,
     });
   });
 });
@@ -263,7 +271,7 @@ describe('AI uses the full kit', () => {
   });
 
   it('holds parry against an attack in range when blockPct is 100', () => {
-    const base = { ...DIFFICULTIES.cm, attackPct: 0 };
+    const base = { ...DIFFICULTIES.cm, attackPct: 0, reactionTicks: 0 };
     const attacking = stepMatch(fightWithGap(90), [NO_INPUT, { ...NO_INPUT, punch: true }]);
     const blocks = decideAi(attacking, 0, { ...base, blockPct: 100 }, createAiMemory(1));
     const idle = decideAi(attacking, 0, { ...base, blockPct: 0 }, createAiMemory(1));

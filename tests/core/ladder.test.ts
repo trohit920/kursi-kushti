@@ -10,7 +10,7 @@ import { human } from './scriptedHuman';
 const SEEDS = Array.from({ length: 20 }, (_, index) => index + 1);
 const FIGHTERS: [string, string] = ['mody', 'cyber'];
 const HALF_SEEDS = 10;
-const FIRST_ROUND_GRACE_SECONDS = 10;
+const FIRST_ROUND_GRACE_SECONDS = 25;
 const HUMAN_SEEDS = Array.from({ length: 10 }, (_, index) => index + 1);
 const AI_SEED_OFFSET = 100;
 const MIN_WINS: Array<[DifficultyId, DifficultyId, number]> = [
@@ -72,6 +72,8 @@ describe('difficulty ladder', () => {
       expect(strong.comboPct).toBeGreaterThanOrEqual(weak.comboPct);
       expect(strong.meterPct).toBeGreaterThan(weak.meterPct);
       expect(strong.strafePct).toBeGreaterThan(weak.strafePct);
+      expect(strong.reactionTicks).toBeLessThanOrEqual(weak.reactionTicks);
+      expect(strong.pauseTicks).toBeLessThanOrEqual(weak.pauseTicks);
     }
   });
 });

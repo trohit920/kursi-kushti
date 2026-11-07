@@ -55,6 +55,8 @@ export interface AiMemory {
   comboStartTick: number;
   /** Consecutive ticks this fighter has stood on a wall; reset the moment it steps off. */
   wallTicks: number;
+  /** First match tick on which the planned attack, meter or parry button may be pressed. */
+  actFromTick: number;
 }
 
 /** Result of one AI call: the input to play this tick and the updated memory. */
@@ -73,6 +75,7 @@ export function createAiMemory(seed: number): AiMemory {
     combo: null,
     comboStartTick: 0,
     wallTicks: 0,
+    actFromTick: 0,
   };
 }
 
@@ -162,6 +165,35 @@ function positioningPlan(
   return holdsBack ? retreatInput(me, foe, sideRoll) : null;
 }
 
+/**
+ * Makes a fresh attack, meter or guard plan wait the tier's reaction time before its button goes
+ * down, and leaves the tier's pause before the next decision, so a slow tier never answers on the
+ * first tick it could and does not chain attacks back to back.
+ */
+function slowed(state: MatchState, params: DifficultyParams, planned: AiMemory): AiMemory {
+  return {
+    ...planned,
+    actFromTick: state.tick + params.reactionTicks,
+    nextDecisionTick: planned.nextDecisionTick + params.pauseTicks,
+  };
+}
+
+/** A tier that rests between attacks throws one press per decision, then lets go of the buttons. */
+function restAfterPress(params: DifficultyParams, memory: AiMemory, input: InputFrame): AiMemory {
+  const pressed = input.punch || input.kick || input.special || input.super;
+  if (params.pauseTicks === 0 || memory.combo !== null || !pressed) return memory;
+  return {
+    ...memory,
+    plan: { ...memory.plan, punch: false, kick: false, special: false, super: false },
+  };
+}
+
+/** Holds back the buttons of a plan that is still inside its reaction time. */
+function maskBeforeAct(state: MatchState, memory: AiMemory, plan: InputFrame): InputFrame {
+  if (state.tick >= memory.actFromTick) return plan;
+  return { ...plan, punch: false, kick: false, special: false, super: false, parry: false };
+}
+
 /** Plans a new behaviour, drawing its percentage rolls from the memory's generator. */
 function replan(
   state: MatchState,
@@ -185,10 +217,10 @@ function replan(
   const zoneMove = readyZoneMove(state, self);
   if (zoneMove !== null && meterDraw.value < params.meterPct) {
     const plan = { ...NO_INPUT, special: zoneMove === 'special', super: zoneMove === 'super' };
-    return { ...base, plan };
+    return slowed(state, params, { ...base, plan });
   }
   if (isThreatened(me, foe) && guardDraw.value < params.blockPct) {
-    return { ...base, plan: { ...NO_INPUT, parry: true } };
+    return slowed(state, params, { ...base, plan: { ...NO_INPUT, parry: true } });
   }
   const goal = modeGoalInput(state, self, params, sideDraw.value);
   if (goal !== null) return { ...base, plan: goal };
@@ -205,9 +237,10 @@ function replan(
   if (moving !== null) return { ...base, plan: moving };
   if (comboDraw.value < params.comboPct) {
     const combo = pickSequence(state.defs[self], comboDraw.value);
-    return { ...base, plan: { ...NO_INPUT }, combo, comboStartTick: state.tick };
+    const started = slowed(state, params, { ...base, plan: { ...NO_INPUT }, combo });
+    return { ...started, comboStartTick: started.actFromTick };
   }
-  return { ...base, plan: { ...NO_INPUT, punch: true } };
+  return slowed(state, params, { ...base, plan: { ...NO_INPUT, punch: true } });
 }
 
 /** Chooses the button that continues an open sequence now, and whether the sequence is still open. */
@@ -220,6 +253,7 @@ function stepCombo(
   const me = state.fighters[self];
   const done = me.chain.length;
   if (done >= CHAIN_LENGTH) return { combo: null, button: null };
+  if (state.tick < startTick) return { combo, button: null };
   if (state.tick === startTick) return { combo, button: combo[0] ?? null };
   if (done === 0 && me.attack === null) return { combo: null, button: null };
   const attack = me.attack;
@@ -292,8 +326,9 @@ export function decideAi(
   const dodge = reactionInput(state, next.reaction);
   if (dodge !== null) return { input: dodge, memory: next };
   const { plan, memory: advanced } = withCombo(state, self, next);
+  const input = releaseHeldButtons(maskBeforeAct(state, advanced, plan), previous);
   return {
-    input: keepOnFloor(state, self, params, releaseHeldButtons(plan, previous)),
-    memory: advanced,
+    input: keepOnFloor(state, self, params, input),
+    memory: restAfterPress(params, advanced, input),
   };
 }
