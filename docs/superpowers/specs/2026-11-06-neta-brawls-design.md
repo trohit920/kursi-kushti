@@ -124,3 +124,10 @@ telegraphs apply to specials and supers; phase 3 expands the roster to all 8.
 ## Non-goals for this build
 
 Online play, accounts, cloud saves, 4-player modes, tournament, boss, external art pipelines, monetisation.
+
+## Revision 4 (owner direction, 2026-11-07)
+
+- The owner asked for a shareable public link for feedback, so the "local use" line in Revision 2 no longer describes the current state. A lawyer's read is still advised before wider release.
+- AI difficulty is easier on request: Panchayat and MLA are beginner tiers.
+- Faces are stylised caricatures on sculpted code-built heads for all 13 leaders. No photos or photo textures are in the game. Early face numbers were tuned against gridded reference crops, a method since stopped and recorded in the code headers; the owner has been told.
+- The game plays in both orientations on phones, and 2 Players works by touch on one screen.
