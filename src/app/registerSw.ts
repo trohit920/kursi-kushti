@@ -40,21 +40,44 @@ export async function registerWorker(
   }
 }
 
-/** Starts registration once the page has loaded, so it never competes with the game's own files. */
-export function startWorker(): void {
-  let status = import.meta.env.PROD ? PENDING : OFF_IN_DEVELOPMENT;
-  provideFact('Offline cache', () => {
-    const controlled = navigator.serviceWorker?.controller
+/** The parts of the page's global scope that starting the worker uses; a test hands in a plain one. */
+export interface WorkerScope {
+  navigator: WorkerHost & { serviceWorker?: { controller?: unknown } };
+  document: { readyState: string };
+  addEventListener(type: 'load', listener: () => void, options: { once: true }): void;
+}
+
+/** Where startWorker's facts and settings come from; the defaults are the real page and build. */
+export interface StartOptions {
+  scope?: WorkerScope;
+  production?: boolean;
+  base?: string;
+  provide?: (key: string, read: () => string) => void;
+}
+
+/**
+ * Starts registration once the page has loaded, so it never competes with the game's own files, and
+ * adds an "Offline cache" line to the diagnostic panel. In development it only says it is off.
+ */
+export function startWorker(options: StartOptions = {}): void {
+  const scope = options.scope ?? (globalThis as unknown as WorkerScope);
+  const production = options.production ?? import.meta.env.PROD;
+  const base = options.base ?? import.meta.env.BASE_URL;
+  const provide = options.provide ?? provideFact;
+  let status = production ? PENDING : OFF_IN_DEVELOPMENT;
+  provide('Offline cache', () => {
+    const controlled = scope.navigator.serviceWorker?.controller
       ? 'controlling this page'
       : 'not yet controlling';
     return `${status}, ${controlled}`;
   });
-  if (!import.meta.env.PROD) return;
+  if (!production) return;
+  /** Registers the worker and keeps its status for the panel. */
   const begin = (): void => {
-    void registerWorker(navigator, import.meta.env.BASE_URL, (next) => {
+    void registerWorker(scope.navigator, base, (next) => {
       status = next;
     });
   };
-  if (document.readyState === 'complete') begin();
-  else window.addEventListener('load', begin, { once: true });
+  if (scope.document.readyState === 'complete') begin();
+  else scope.addEventListener('load', begin, { once: true });
 }

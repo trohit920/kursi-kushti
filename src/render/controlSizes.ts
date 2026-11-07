@@ -10,6 +10,21 @@ const JOYSTICK_WIDTH_PERCENT = 22;
 const JOYSTICK_HEIGHT_PERCENT = 40;
 const PERCENT = 100;
 
+/** On-screen key sizes; a test ties these to SCREEN_KEY_CSS and so to styles.css. */
+export const KEY_MIN_PX = 48;
+export const KEY_MAX_PX = 64;
+export const KEY_WIDTH_PERCENT = 6.5;
+export const KEY_HEIGHT_PERCENT = 11;
+export const KEY_GAP_MIN_PX = 4;
+export const KEY_GAP_MAX_PX = 8;
+export const KEY_GAP_WIDTH_PERCENT = 0.7;
+export const KEYS_ACROSS = 3;
+/** The clamps styles.css must use for the keys, built from the numbers framing relies on. */
+export const SCREEN_KEY_CSS = {
+  size: `clamp(${KEY_MIN_PX}px, min(${KEY_WIDTH_PERCENT}vw, ${KEY_HEIGHT_PERCENT}vh), ${KEY_MAX_PX}px)`,
+  gap: `clamp(${KEY_GAP_MIN_PX}px, ${KEY_GAP_WIDTH_PERCENT}vw, ${KEY_GAP_MAX_PX}px)`,
+} as const;
+
 /** The clamp styles.css must use for the joystick's width and height. */
 export const JOYSTICK_CSS = `clamp(${JOYSTICK_MIN_PX}px, min(${JOYSTICK_WIDTH_PERCENT}vw, ${JOYSTICK_HEIGHT_PERCENT}vh), ${JOYSTICK_MAX_PX}px)`;
 

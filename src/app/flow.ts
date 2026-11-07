@@ -10,7 +10,7 @@ import type { TrackId } from '../audio/music';
 import { sfxForEvent } from '../audio/sfxMap';
 import { reportFailure } from '../bootReport';
 import type { DifficultyId } from '../core/ai/difficulty';
-import { type CustomFighterSpec, newCustomId, resolveFighterDef } from '../core/customFighter';
+import { resolveFighterDef } from '../core/customFighter';
 import { type ArenaId, MATCH_TYPES, type MatchTypeId, rulesOfMatchType } from '../core/matchTypes';
 import type { Options, SaveData } from '../core/progression';
 import type { FighterDef, GameEvent } from '../core/types';
@@ -20,7 +20,6 @@ import { DIFFICULTY_NAMES } from '../ui/copy';
 import { Router, type Screen } from '../ui/router';
 import { aboutScreen } from '../ui/screens/about';
 import { characterSelectScreen } from '../ui/screens/characterSelect';
-import { creatorScreen } from '../ui/screens/creator';
 import { difficultyScreen } from '../ui/screens/difficulty';
 import { leaderboardScreen } from '../ui/screens/leaderboard';
 import { mainMenuScreen } from '../ui/screens/mainMenu';
@@ -39,6 +38,7 @@ import {
   slotLayout,
 } from '../ui/selectModel';
 import { touchMode } from '../ui/touchMode';
+import { CreatorFlow } from './creatorFlow';
 import { wireDevices } from './deviceWiring';
 import { failureSentence } from './failure';
 import { Game, type LoopPart, type MatchSetup } from './game';
@@ -60,7 +60,6 @@ const PLAYER_TWO = 'Player 2';
 /** Stage slots of the select and pre-match screens, as shares of the half-width from the centre. */
 const DUEL_ANCHORS = [-0.25, 0.25] as const;
 /** Stage slots of the creator: the preview fighter stands right of the option rows, the other slot is empty. */
-const CREATOR_ANCHORS = [0.64, 0.64] as const;
 
 /** Page parts the flow needs. */
 export interface FlowElements {
@@ -87,6 +86,7 @@ export class AppFlow {
   private readonly runs: RunFlow;
   private readonly pause: PauseFlow;
   private readonly results: ResultsFlow;
+  private readonly creator: CreatorFlow;
 
   constructor(elements: FlowElements) {
     this.elements = elements;
@@ -96,14 +96,41 @@ export class AppFlow {
       (event) => this.pause.onMatchKey(event),
     );
     this.audio.setVolumes(this.keeper.save.options);
-    this.runs = new RunFlow({
+    this.runs = this.createRuns();
+    this.game = this.createGame();
+    this.results = this.createResults();
+    this.creator = new CreatorFlow({
+      keeper: this.keeper,
+      stage: this.stage,
+      showWithStage: (screen, anchors) => this.showWithStage(screen, anchors),
+      showSelect: (mode, focusId) => this.showSelect(mode, focusId),
+      forgetCursor: () => {
+        this.lastFirstCursor = null;
+      },
+    });
+    this.pause = this.createPause();
+    this.background = this.createBackground();
+    this.starter = this.createStarter(elements.hud);
+    document.addEventListener('visibilitychange', () => this.pause.onVisibility(document.hidden));
+    wireDevices({ game: this.game });
+  }
+
+  /** Builds the flow of Rally Rumble and Tournament runs. */
+  private createRuns(): RunFlow {
+    return new RunFlow({
       requireDef: (fighterId) => this.requireDef(fighterId),
       showPlain: (screen) => this.showPlain(screen),
       showFight: (setup, banner, onBack) => this.showPreMatch(setup, banner, onBack),
-      finishRun: (result, lastOpponentId) => this.results.finishRun(result, lastOpponentId),
+      awardRun: (result) => this.results.awardRun(result),
+      showRunResults: (result, award, lastOpponentId) =>
+        this.results.showRunResults(result, award, lastOpponentId),
       leave: () => this.showSelect('ai'),
     });
-    this.game = new Game({
+  }
+
+  /** Builds the one game loop. */
+  private createGame(): Game {
+    return new Game({
       frames: {
         request: (callback) => requestAnimationFrame(callback),
         cancel: (handle) => cancelAnimationFrame(handle),
@@ -119,14 +146,22 @@ export class AppFlow {
       },
       onCrash: (part, cause) => this.matchCrashed(part, cause),
     });
-    this.results = new ResultsFlow(this.keeper, this.runs, this.game, {
+  }
+
+  /** Builds the results flow. */
+  private createResults(): ResultsFlow {
+    return new ResultsFlow(this.keeper, this.runs, this.game, {
       requireDef: (fighterId) => this.requireDef(fighterId),
       showWithStage: (screen, anchors) => this.showWithStage(screen, anchors),
       startMatch: (setup) => this.startMatch(setup),
       showSelect: (mode) => this.showSelect(mode),
       showMenu: () => this.showMenu(),
     });
-    this.pause = new PauseFlow({
+  }
+
+  /** Builds the pause wiring. */
+  private createPause(): PauseFlow {
+    return new PauseFlow({
       game: this.game,
       audio: this.audio,
       router: this.router,
@@ -134,16 +169,25 @@ export class AppFlow {
       showOptions: (onBack) => this.showOptions(onBack, true),
       goToMenu: () => this.showMenu(),
     });
-    this.background = new PageBackground({
+  }
+
+  /** Builds the page background and its reactions to the tab and the graphics. */
+  private createBackground(): PageBackground {
+    return new PageBackground({
       audio: this.audio,
       router: this.router,
       matchRunning: () => this.game.isRunning(),
       pauseMatch: () => this.pause.request('hide'),
       failed: (error) => this.startFailed(error),
     });
-    this.starter = new MatchStarter({
-      hudRoot: elements.hud,
+  }
+
+  /** Builds the match starter. */
+  private createStarter(hudRoot: HTMLElement): MatchStarter {
+    return new MatchStarter({
+      hudRoot,
       onPause: () => this.pause.request('toggle'),
+      pauseOnStart: () => this.pause.request('hide'),
       beforePrepare: () => this.background.matchStarting(),
       begin: (setup) => this.beginMatch(setup),
       failed: (error) => this.startFailed(error),
@@ -153,8 +197,6 @@ export class AppFlow {
       },
       hideOverlay: () => this.router.clear(),
     });
-    document.addEventListener('visibilitychange', () => this.pause.onVisibility(document.hidden));
-    wireDevices({ game: this.game });
   }
 
   /** The save as it is now. */
@@ -310,8 +352,8 @@ export class AppFlow {
       firstCursor: this.startCursor(focusId),
       preview: (side, fighterId) => this.stage.show(side, this.defOf(fighterId)),
       buy: (fighterId) => this.buy(fighterId),
-      onCreate: () => this.showCreator(mode, null),
-      onEdit: (fighterId) => this.showCreator(mode, fighterId),
+      onCreate: () => this.creator.show(mode, null),
+      onEdit: (fighterId) => this.creator.show(mode, fighterId),
       onBack: () => (mode === 'ai' ? this.showDifficulty() : this.showMatchType(mode)),
       onComplete: (state) => this.completeSelect(state, difficulty),
     });
@@ -350,38 +392,6 @@ export class AppFlow {
     return def;
   }
 
-  /** Shows the creator for a new fighter, or for one the player made, with a live preview. */
-  private showCreator(mode: SelectMode, editingId: string | null): void {
-    const editing = this.save.customFighters.find((spec) => spec.id === editingId) ?? null;
-    const screen = creatorScreen({
-      editing,
-      newId: () =>
-        newCustomId(
-          this.save.customFighters.map((spec) => spec.id),
-          randomSeed(),
-        ),
-      preview: (def) => this.stage.show(0, def),
-      onSave: (spec) => this.saveCustom(mode, spec),
-      onDelete: (id) => this.deleteCustom(mode, id),
-      onBack: () => this.showSelect(mode, editing?.id),
-    });
-    this.showWithStage(screen, CREATOR_ANCHORS);
-    this.stage.show(1, null);
-  }
-
-  /** Stores a made or edited fighter and returns to select with it under the cursor. */
-  private saveCustom(mode: SelectMode, spec: CustomFighterSpec): void {
-    this.keeper.saveCustom(spec);
-    this.showSelect(mode, spec.id);
-  }
-
-  /** Deletes a made fighter. Its leaderboard entries stay and read as retired. */
-  private deleteCustom(mode: SelectMode, id: string): void {
-    this.keeper.deleteCustom(id);
-    this.lastFirstCursor = null;
-    this.showSelect(mode);
-  }
-
   /** Buys a fighter and stores the save. */
   private buy(fighterId: string): { save: SaveData; storageAvailable: boolean } {
     this.keeper.buy(fighterId);
@@ -418,7 +428,7 @@ export class AppFlow {
         { name: first.name, owner: PLAYER_ONE, layout: KEY_LAYOUTS[0] },
         {
           name: second.name,
-          owner: isHotseat ? PLAYER_TWO : this.difficultyLabel(setup),
+          owner: isHotseat ? PLAYER_TWO : DIFFICULTY_NAMES[setup.difficulty ?? 'panchayat'],
           layout: isHotseat ? KEY_LAYOUTS[1] : null,
         },
       ],
@@ -429,11 +439,6 @@ export class AppFlow {
     this.showWithStage(screen, DUEL_ANCHORS);
     this.stage.show(0, first);
     this.stage.show(1, second);
-  }
-
-  /** The name of the AI's difficulty. */
-  private difficultyLabel(setup: MatchSetup): string {
-    return setup.difficulty === null ? '' : DIFFICULTY_NAMES[setup.difficulty];
   }
 
   /** Gets a match ready with this screen still up; it begins when it can draw at once. */

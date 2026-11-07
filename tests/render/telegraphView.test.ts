@@ -26,8 +26,6 @@ function telegraphToward(
     near,
     far,
     halfDepth,
-    x0: 0,
-    x1: ARENA_WIDTH,
     activeTick: 30,
     endTick: 50,
   };

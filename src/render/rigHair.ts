@@ -276,12 +276,6 @@ const CREW_BLOBS: readonly Blob[] = [
 ];
 
 /** What shows under a cap: the back and sides, sideburns and a little at the front. */
-const UNDER_CAP_BLOBS: readonly Blob[] = [
-  { size: 0.32, at: [0.84, 0.24, -0.12], stretch: [0.7, 1.1, 1.15] },
-  { size: 0.32, at: [-0.84, 0.24, -0.12], stretch: [0.7, 1.1, 1.15] },
-  { size: 0.52, at: [0, 0.26, -0.72], stretch: [1.42, 1, 0.72] },
-  { size: 0.28, at: [0.22, 0.74, 0.62], stretch: [1.6, 0.5, 0.72] },
-];
 
 /** Spikes of the spiky style, by yaw and pitch from the front of the head, in radians. */
 const SPIKES: ReadonlyArray<readonly [number, number]> = [
@@ -322,8 +316,11 @@ function addSpikes(part: PartBuilder, radius: number, color: number): void {
   }
 }
 
-/** Adds the hair of a style to a head part. */
-export function addHair(part: PartBuilder, style: HairStyle, radius: number, color: number): void {
+/** The styles that sit under a full cap of hair, or lie close and soft. */
+type CappedStyle = 'swept' | 'bob' | 'tousled' | 'cotton' | 'crew';
+
+/** Adds hair that is built on a cap: swept, bob, tousled, cotton and crew. */
+function addCappedHair(part: PartBuilder, style: CappedStyle, radius: number, color: number): void {
   switch (style) {
     case 'swept':
       addCap(part, radius, color, SWEPT_CAP_SHARE, SWEPT_CAP_TILT);
@@ -358,9 +355,17 @@ export function addHair(part: PartBuilder, style: HairStyle, radius: number, col
       addLocks(part, radius, color, HAIRLINE_LOCKS);
       addLocks(part, radius, color, BACK_LOCKS);
       return;
-    case 'underCap':
-      addBlobs(part, radius, color, UNDER_CAP_BLOBS);
-      return;
+  }
+}
+
+/** Adds every other style of hair. */
+function addOtherHair(
+  part: PartBuilder,
+  style: Exclude<HairStyle, CappedStyle>,
+  radius: number,
+  color: number,
+): void {
+  switch (style) {
     case 'hooded':
       return;
     case 'quiff':
@@ -402,5 +407,20 @@ export function addHair(part: PartBuilder, style: HairStyle, radius: number, col
       addCap(part, radius, color, COMMON_CAP_SHARE, COMMON_CAP_TILT);
       addBlobs(part, radius, color, MANE_BLOBS);
       return;
+  }
+}
+
+/** Adds the hair of a style to a head part. */
+export function addHair(part: PartBuilder, style: HairStyle, radius: number, color: number): void {
+  switch (style) {
+    case 'swept':
+    case 'bob':
+    case 'tousled':
+    case 'cotton':
+    case 'crew':
+      addCappedHair(part, style, radius, color);
+      return;
+    default:
+      addOtherHair(part, style, radius, color);
   }
 }

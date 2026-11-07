@@ -16,10 +16,19 @@ function pickLine(): string {
   return line;
 }
 
-/** Builds the loading screen. */
-export function loadingScreen(): Screen {
+/** The key that asks for a pause, which a loading screen remembers instead of ignoring. */
+const PAUSE_KEY = 'Escape';
+
+/** Builds the loading screen; onEscape hears an Esc press, so the match can open paused. */
+export function loadingScreen(onEscape?: () => void): Screen {
   const node = screenRoot('loading');
   node.setAttribute('role', 'status');
   node.append(element('p', 'loading-line', pickLine()), element('span', 'loading-dot'));
-  return { name: 'loading', node };
+  return {
+    name: 'loading',
+    node,
+    onKey: (event) => {
+      if (event.code === PAUSE_KEY) onEscape?.();
+    },
+  };
 }

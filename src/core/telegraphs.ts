@@ -5,25 +5,13 @@
  */
 
 import {
-  ARENA_WIDTH,
   FIGHTER_HALF_WIDTH,
   SPECIAL_ZONE_HALF_DEPTH,
   SUPER_ZONE_HALF_DEPTH,
   ZONE_MAX_HIT_Y,
 } from './constants';
-import { boxHitsCircle, DIRECTION_SCALE, type FloorBox, truncDiv } from './geometry';
+import { boxHitsCircle, type FloorBox } from './geometry';
 import type { FighterState, MatchState, MoveDef, Telegraph } from './types';
-
-/** Returns the box's extent on x, clipped to the arena, for the side-view render and the AI. */
-function boxSpanX(box: FloorBox): { x0: number; x1: number } {
-  const nearX = box.originX + truncDiv(box.dirX * box.near, DIRECTION_SCALE);
-  const farX = box.originX + truncDiv(box.dirX * box.far, DIRECTION_SCALE);
-  const spread = truncDiv(Math.abs(box.dirZ) * box.halfDepth, DIRECTION_SCALE);
-  return {
-    x0: Math.max(0, Math.min(nearX, farX) - spread),
-    x1: Math.min(ARENA_WIDTH, Math.max(nearX, farX) + spread),
-  };
-}
 
 /** Builds the telegraph for a move the owner starts on the given match tick, or null without a zone. */
 export function createTelegraph(
@@ -47,7 +35,6 @@ export function createTelegraph(
     owner,
     moveId: move.id,
     ...box,
-    ...boxSpanX(box),
     activeTick,
     endTick: activeTick + move.active,
   };

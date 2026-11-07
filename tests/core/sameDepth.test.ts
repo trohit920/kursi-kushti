@@ -60,7 +60,9 @@ function play(start: MatchState, script: Script, ticks = SCENE_TICKS): SceneResu
       if (event.type === 'hit' || event.type === 'block') {
         log.push(`${tick} ${event.type} ${event.moveId} ${event.damage} at ${event.x}`);
       } else if (event.type === 'telegraph') {
-        log.push(`${tick} zone ${event.x0}-${event.x1} ${event.activeTick}-${event.endTick}`);
+        log.push(
+          `${tick} zone ${event.originX} ${event.near}-${event.far} ${event.activeTick}-${event.endTick}`,
+        );
       } else if (event.type === 'perfectBlock' || event.type === 'guardBreak') {
         log.push(`${tick} ${event.type}`);
       }
@@ -152,38 +154,38 @@ describe('same depth equals the side view', () => {
 
   it('special and super land on the same floor span at the same tick', () => {
     expect(play(placed(['mody', 'cyber'], LEFT_X, 879), pressOnce(SPECIAL))).toMatchInlineSnapshot(
-      `"0 zone 540-840 151-157, 30 hit mody_special 120 at 879 | health 3000 2880 | x 500 1015"`,
+      `"0 zone 500 40-340 151-157, 30 hit mody_special 120 at 879 | health 3000 2880 | x 500 1015"`,
     );
     expect(play(placed(['mody', 'cyber'], LEFT_X, 880), pressOnce(SPECIAL))).toMatchInlineSnapshot(
-      `"0 zone 540-840 151-157 | health 3000 3000 | x 500 880"`,
+      `"0 zone 500 40-340 151-157 | health 3000 3000 | x 500 880"`,
     );
     expect(play(placed(['mody', 'cyber'], RIGHT_X, 721), pressOnce(SPECIAL))).toMatchInlineSnapshot(
-      `"0 zone 760-1060 151-157, 30 hit mody_special 120 at 721 | health 3000 2880 | x 1100 585"`,
+      `"0 zone 1100 40-340 151-157, 30 hit mody_special 120 at 721 | health 3000 2880 | x 1100 585"`,
     );
     expect(play(placed(['mody', 'cyber'], RIGHT_X, 720), pressOnce(SPECIAL))).toMatchInlineSnapshot(
-      `"0 zone 760-1060 151-157 | health 3000 3000 | x 1100 720"`,
+      `"0 zone 1100 40-340 151-157 | health 3000 3000 | x 1100 720"`,
     );
     expect(
       play(placed(['mody', 'cyber'], LEFT_X, LEFT_X + 639), pressOnce(SUPER)),
     ).toMatchInlineSnapshot(
-      `"0 zone 400-1100 181-189, 60 hit mody_super 750 at 1139 | health 3000 2250 | x 500 1439"`,
+      `"0 zone 500 -100-600 181-189, 60 hit mody_super 750 at 1139 | health 3000 2250 | x 500 1439"`,
     );
     expect(
       play(placed(['mody', 'cyber'], LEFT_X, LEFT_X + 640), pressOnce(SUPER)),
-    ).toMatchInlineSnapshot(`"0 zone 400-1100 181-189 | health 3000 3000 | x 500 1140"`);
+    ).toMatchInlineSnapshot(`"0 zone 500 -100-600 181-189 | health 3000 3000 | x 500 1140"`);
     expect(
       play(placed(['gavel', 'cyber'], RIGHT_X, 800), pressOnce(SPECIAL)),
     ).toMatchInlineSnapshot(
-      `"0 zone 760-1040 155-161, 34 hit gavel_special 78 at 800 | health 3000 2922 | x 1100 664"`,
+      `"0 zone 1100 60-340 155-161, 34 hit gavel_special 78 at 800 | health 3000 2922 | x 1100 664"`,
     );
   });
 
   it('a zone next to a wall behaves the same', () => {
     expect(play(placed(['mody', 'cyber'], 1500, WALL_X), pressOnce(SPECIAL))).toMatchInlineSnapshot(
-      `"0 zone 1540-1600 151-157, 30 hit mody_special 120 at 1560 | health 3000 2880 | x 1480 1560"`,
+      `"0 zone 1500 40-340 151-157, 30 hit mody_special 120 at 1560 | health 3000 2880 | x 1480 1560"`,
     );
     expect(play(placed(['mody', 'cyber'], 60, 900), pressOnce(SUPER))).toMatchInlineSnapshot(
-      `"0 zone 0-660 181-189 | health 3000 3000 | x 60 900"`,
+      `"0 zone 60 -100-600 181-189 | health 3000 3000 | x 60 900"`,
     );
   });
 
@@ -198,7 +200,7 @@ describe('same depth equals the side view', () => {
     );
     const breaking: Script = (tick) => [tick === 0 ? SPECIAL : NO_INPUT, PARRY];
     expect(play(placed(['mody', 'cyber'], LEFT_X, 800), breaking)).toMatchInlineSnapshot(
-      `"0 zone 540-840 151-157, 30 hit mody_special 120 at 800, 30 guardBreak | health 3000 2880 | x 500 936"`,
+      `"0 zone 500 40-340 151-157, 30 hit mody_special 120 at 800, 30 guardBreak | health 3000 2880 | x 500 936"`,
     );
   });
 

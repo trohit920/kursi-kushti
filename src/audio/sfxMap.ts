@@ -16,18 +16,6 @@ export type SfxId =
   | 'ko'
   | 'blip';
 
-/** Every sound effect id, for tests and tools that walk them all. */
-export const SFX_IDS: readonly SfxId[] = [
-  'hitLight',
-  'hitHeavy',
-  'block',
-  'perfectBlock',
-  'guardBreak',
-  'warning',
-  'ko',
-  'blip',
-];
-
 /** A landed hit of at least this much damage sounds heavy. */
 export const HEAVY_HIT_DAMAGE = 55;
 /** Top of the volume option scale. */

@@ -24,11 +24,11 @@ import {
   frameCamera,
   projectPoint,
   type SafeFrame,
-  SCREEN_KEY_CSS,
   safeFrameFor,
   viewRay,
   zoneOnFloor,
 } from '../../src/render/cameraFraming';
+import { SCREEN_KEY_CSS } from '../../src/render/controlSizes';
 import { smoothingFactor, worldToSceneX, worldToSceneZ } from '../../src/render/viewMath';
 
 const STYLES = readFileSync('src/ui/styles.css', 'utf8');
@@ -181,8 +181,6 @@ describe('a live zone in the frame', () => {
     near: 0,
     far,
     halfDepth: 140,
-    x0: 0,
-    x1: ARENA_WIDTH,
     activeTick: 10,
     endTick: 20,
   });

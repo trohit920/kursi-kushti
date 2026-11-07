@@ -107,7 +107,7 @@ function buildControls(touch: boolean): HTMLElement {
 
 /** Moves focus among the controls, wrapping at both ends. */
 function moveControl(controls: readonly HTMLElement[], delta: number): void {
-  const index = controls.findIndex((control) => control === document.activeElement);
+  const index = controls.indexOf(document.activeElement as HTMLElement);
   const next = index < 0 ? 0 : (index + delta + controls.length) % controls.length;
   controls[next]?.focus();
 }

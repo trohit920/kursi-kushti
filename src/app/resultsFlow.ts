@@ -14,7 +14,7 @@ import type { SelectMode } from '../ui/selectModel';
 import type { Game, MatchSetup } from './game';
 import { buildMatchResult } from './matchResult';
 import type { RunFlow } from './runFlow';
-import type { SaveKeeper } from './saveKeeper';
+import type { Awarded, SaveKeeper } from './saveKeeper';
 import { randomSeed } from './seed';
 import type { StageView } from './stageSlot';
 
@@ -45,9 +45,14 @@ export class ResultsFlow {
     this.host = host;
   }
 
-  /** Awards a finished run, once, because the run flow calls this as it drops the run; shows results. */
-  finishRun(result: RunResult, lastOpponentId: string | null): void {
-    const { before, after } = this.keeper.awardRun(result);
+  /** Awards a finished run to the save; the run flow calls this once, as it drops the run. */
+  awardRun(result: RunResult): Awarded {
+    return this.keeper.awardRun(result);
+  }
+
+  /** Shows the results of a run that was already awarded. */
+  showRunResults(result: RunResult, award: Awarded, lastOpponentId: string | null): void {
+    const { before, after } = award;
     const model = runResultsModel(before, after, result);
     const screen = resultsScreen(model, this.keeper.storageAvailable, {
       rematch: () => this.runs.begin(result.kind, result.playerFighterId, result.difficulty),

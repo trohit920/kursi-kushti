@@ -65,8 +65,6 @@ const SAMPLES: Record<GameEvent['type'], { event: GameEvent; expected: SfxId | n
       near: 0,
       far: 100,
       halfDepth: 150,
-      x0: 0,
-      x1: 100,
       activeTick: 9,
       endTick: 20,
     },

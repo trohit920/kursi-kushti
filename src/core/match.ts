@@ -124,6 +124,7 @@ function cloneFighter(fighter: FighterState): FighterState {
     chain: [...fighter.chain],
     passive: { ...fighter.passive },
     attack: fighter.attack === null ? null : { ...fighter.attack },
+    attackBuffer: fighter.attackBuffer === null ? null : { ...fighter.attackBuffer },
   };
 }
 

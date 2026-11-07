@@ -21,6 +21,8 @@ export const LOSS_APPROVAL = 10;
 export const SCORE_PER_ROUND_WON = 25;
 /** Most a final health percent can add to a score. */
 const MAX_HEALTH_PCT = 100;
+/** The most approval or score a save may hold, so a hand-edited save cannot print as 1e+308. */
+export const MAX_STORED_COUNT = 999_999_999;
 
 /** Fighters available from the first launch. */
 export const STARTER_FIGHTER_IDS: readonly string[] = [
@@ -152,10 +154,12 @@ export function unlockCost(fighterId: string): number {
   return UNLOCK_COSTS[fighterId] ?? 0;
 }
 
+/** True for a plain object: not null, not an array. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** True for the id of a roster fighter. */
 function isKnownFighter(value: unknown): value is string {
   return typeof value === 'string' && Object.hasOwn(FIGHTERS, value);
 }
@@ -165,13 +169,16 @@ function isLeaderboardFighter(value: unknown): value is string {
   return isKnownFighter(value) || (typeof value === 'string' && CUSTOM_ID_PATTERN.test(value));
 }
 
+/** True for a known difficulty id. */
 function isDifficultyId(value: unknown): value is DifficultyId {
   return typeof value === 'string' && Object.hasOwn(DIFFICULTIES, value);
 }
 
-/** Truncates a finite non-negative number to an integer; anything else becomes 0. */
+/** Truncates a finite non-negative number to a whole number up to MAX_STORED_COUNT; anything else becomes 0. */
 function toCount(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.min(MAX_STORED_COUNT, Math.trunc(value))
+    : 0;
 }
 
 /** Keeps a health percent to a whole number in 0..100; anything not finite counts as 0. */
@@ -179,16 +186,19 @@ function toHealthPct(value: number): number {
   return Math.min(MAX_HEALTH_PCT, toCount(value));
 }
 
+/** Reads a stored volume as a whole number within the allowed range, or the default. */
 function toVolume(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_VOLUME;
   return Math.min(MAX_VOLUME, Math.max(MIN_VOLUME, Math.trunc(value)));
 }
 
+/** Keeps the roster ids of a stored list, once each, in order; anything else gives an empty list. */
 function uniqueKnownIds(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return [...new Set(value.filter(isKnownFighter))];
 }
 
+/** Reads stored options, filling anything missing or invalid with the defaults. */
 function parseOptions(value: unknown): Options {
   const raw = isRecord(value) ? value : {};
   return {
@@ -198,6 +208,7 @@ function parseOptions(value: unknown): Options {
   };
 }
 
+/** Reads one stored leaderboard entry, or null if it is malformed. */
 function parseEntry(value: unknown): LeaderboardEntry | null {
   if (!isRecord(value) || !isLeaderboardFighter(value.fighterId)) return null;
   if (!isDifficultyId(value.difficulty)) {
@@ -216,6 +227,7 @@ function topEntries(entries: readonly LeaderboardEntry[]): LeaderboardEntry[] {
   return [...entries].sort((a, b) => b.score - a.score).slice(0, LEADERBOARD_MAX);
 }
 
+/** Reads the stored leaderboard: valid entries only, best first, capped. */
 function parseLeaderboard(value: unknown): LeaderboardEntry[] {
   if (!Array.isArray(value)) return [];
   const entries = value
@@ -255,6 +267,7 @@ export function parseSave(raw: string | null): SaveData {
   };
 }
 
+/** Approval a finished match earns: nothing in hotseat, a small sum for a loss, a tiered sum for a win. */
 function approvalFor(result: MatchResult): number {
   if (result.mode === 'hotseat' || result.difficulty === null) return 0;
   const won = result.playerWon && !result.isDraw;
@@ -263,10 +276,12 @@ function approvalFor(result: MatchResult): number {
   return Math.trunc((WIN_APPROVAL[result.difficulty] * (WHOLE_PCT + bonusPct)) / WHOLE_PCT);
 }
 
+/** True when the player beat the AI outright, which is what unlocks and the leaderboard count. */
 function isAiWin(result: MatchResult): boolean {
   return result.mode === 'ai' && result.difficulty !== null && result.playerWon && !result.isDraw;
 }
 
+/** Returns the list with an id added at the end unless it is already there. */
 function withUnique(list: readonly string[], id: string): string[] {
   return list.includes(id) ? [...list] : [...list, id];
 }

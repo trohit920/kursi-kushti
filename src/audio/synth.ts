@@ -213,10 +213,15 @@ export interface MusicNote {
   hz: number | null;
 }
 
-/** Schedules one music note or drum hit. */
-export function playMusicNote(ctx: BaseAudioContext, out: AudioNode, note: MusicNote): void {
-  const { when, velocity } = note;
-  switch (note.voice) {
+/** Schedules one drum hit: the low and high dhol, or the shaker. */
+function playDrumNote(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  voice: 'dholLow' | 'dholHigh' | 'shaker',
+  when: number,
+  velocity: number,
+): void {
+  switch (voice) {
     case 'dholLow':
       tone(ctx, out, {
         type: 'sine',
@@ -257,6 +262,17 @@ export function playMusicNote(ctx: BaseAudioContext, out: AudioNode, note: Music
         peak: 0.12 * velocity,
       });
       break;
+  }
+}
+
+/** Schedules one pitched note: the bass or the lead. */
+function playPitchedNote(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  note: MusicNote & { voice: 'bass' | 'lead' },
+): void {
+  const { when, velocity } = note;
+  switch (note.voice) {
     case 'bass': {
       const hz = note.hz ?? DEFAULT_BASS_HZ;
       tone(ctx, out, {
@@ -282,4 +298,13 @@ export function playMusicNote(ctx: BaseAudioContext, out: AudioNode, note: Music
       break;
     }
   }
+}
+
+/** Schedules one music note or drum hit. */
+export function playMusicNote(ctx: BaseAudioContext, out: AudioNode, note: MusicNote): void {
+  if (note.voice === 'bass' || note.voice === 'lead') {
+    playPitchedNote(ctx, out, { ...note, voice: note.voice });
+    return;
+  }
+  playDrumNote(ctx, out, note.voice, note.when, note.velocity);
 }

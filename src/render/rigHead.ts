@@ -53,10 +53,7 @@ const HALF = 0.5;
 const BROWS: Readonly<
   Record<BrowStyle, { length: number; radius: number; tilt: number; lift: number }>
 > = {
-  angry: { length: 0.36, radius: 0.065, tilt: 0.42, lift: 0 },
   raised: { length: 0.3, radius: 0.045, tilt: -0.1, lift: 0.1 },
-  bushy: { length: 0.42, radius: 0.105, tilt: 0.16, lift: 0.03 },
-  worried: { length: 0.3, radius: 0.05, tilt: -0.42, lift: 0.04 },
 };
 
 /** Moustache halves: length and thickness in head radii, droop and tip curl in radians. */
@@ -88,20 +85,6 @@ const SHADE_YAW = 0.36;
 const SHADE_PITCH = 0.1;
 const SHADE_BAR_LENGTH = 0.32;
 const SHADE_BAR_RADIUS = 0.05;
-
-const HEADSET_BAND_RADIUS = 1.08;
-const HEADSET_BAND_TUBE = 0.06;
-const HEADSET_CUP_RADIUS = 0.26;
-const HEADSET_CUP_YAW = 1.5;
-const HEADSET_COLOR = 0x2a2c3a;
-const MIC_ARM_LENGTH = 0.66;
-const MIC_ARM_RADIUS = 0.035;
-const MIC_ARM_TILT = 1;
-const MIC_HEAD_RADIUS = 0.09;
-const MIC_HEAD_AT: readonly [number, number, number] = [0.46, -0.62, 0.84];
-const MIC_ARM_AT: readonly [number, number, number] = [0.74, -0.34, 0.54];
-const TORUS_RADIAL_SEGMENTS = 8;
-const TORUS_TUBULAR_SEGMENTS = 18;
 
 /** Point on a sphere's surface from yaw and pitch angles off its front. */
 function onSphere(radius: number, yaw: number, pitch: number): [number, number, number] {
@@ -232,36 +215,6 @@ function addSunglasses(part: PartBuilder, radius: number): void {
   });
 }
 
-/** Adds a presenter headset with a boom microphone, in place of glasses for the technocrat. */
-function addHeadset(part: PartBuilder, radius: number): void {
-  const band = new THREE.TorusGeometry(
-    HEADSET_BAND_RADIUS * radius,
-    HEADSET_BAND_TUBE * radius,
-    TORUS_RADIAL_SEGMENTS,
-    TORUS_TUBULAR_SEGMENTS,
-    Math.PI,
-  );
-  part.lit(band, HEADSET_COLOR);
-  for (const side of [1, -1] as const) {
-    part.solid(sphereOf(HEADSET_CUP_RADIUS * radius), HEADSET_COLOR, {
-      position: onSphere(radius, side * HEADSET_CUP_YAW, 0),
-    });
-  }
-  const at = (point: readonly [number, number, number]): [number, number, number] => [
-    point[0] * radius,
-    point[1] * radius,
-    point[2] * radius,
-  ];
-  part.lit(
-    new THREE.CapsuleGeometry(MIC_ARM_RADIUS * radius, MIC_ARM_LENGTH * radius),
-    HEADSET_COLOR,
-    { position: at(MIC_ARM_AT), rotation: [MIC_ARM_TILT, 0, MIC_ARM_TILT] },
-  );
-  part.unlit(dotGeometry(MIC_HEAD_RADIUS * radius), DARK_FEATURE_COLOR, {
-    position: at(MIC_HEAD_AT),
-  });
-}
-
 /** Builds the head as one merged part, with its centre at the group's origin. */
 export function buildHead(
   visual: FighterVisual,
@@ -300,6 +253,5 @@ export function buildHead(
   if (visual.worn.includes('plainCap')) addPlainCap(part, radius, palette.accent);
   if (visual.worn.includes('bugHood')) addBugHood(part, radius, palette.drape, palette.accent);
   if (wearsShades) addSunglasses(part, radius);
-  if (visual.worn.includes('headset')) addHeadset(part, radius);
   return part.build(materials);
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   LOADING_DELAY_MS,
   LOADING_MIN_SHOW_MS,
@@ -110,5 +110,26 @@ describe('LoadingGate', () => {
     gate.begin();
     timers.fire();
     expect(log).toEqual(['show', 'hide', 'show']);
+  });
+});
+
+describe('the loading screen and Esc', () => {
+  /** A page node that accepts any property or call, so the screen can be built without a browser. */
+  function plainNode(): unknown {
+    return new Proxy({}, { get: () => () => plainNode() });
+  }
+
+  it('tells the caller when Esc is pressed and ignores other keys', async () => {
+    vi.stubGlobal('document', { createElement: () => plainNode() });
+    const { loadingScreen } = await import('../../src/ui/screens/loading');
+    let heard = 0;
+    const screen = loadingScreen(() => {
+      heard += 1;
+    });
+    screen.onKey?.({ code: 'KeyW' } as KeyboardEvent);
+    expect(heard).toBe(0);
+    screen.onKey?.({ code: 'Escape' } as KeyboardEvent);
+    expect(heard).toBe(1);
+    vi.unstubAllGlobals();
   });
 });

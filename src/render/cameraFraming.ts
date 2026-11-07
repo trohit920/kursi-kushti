@@ -7,7 +7,17 @@
 
 import { ARENA_DEPTH, ARENA_WIDTH } from '../core/constants';
 import type { Telegraph } from '../core/types';
-import { joystickSizePx } from './controlSizes';
+import {
+  joystickSizePx,
+  KEY_GAP_MAX_PX,
+  KEY_GAP_MIN_PX,
+  KEY_GAP_WIDTH_PERCENT,
+  KEY_HEIGHT_PERCENT,
+  KEY_MAX_PX,
+  KEY_MIN_PX,
+  KEY_WIDTH_PERCENT,
+  KEYS_ACROSS,
+} from './controlSizes';
 import {
   CAMERA_FOV_DEGREES,
   lerp,
@@ -63,21 +73,6 @@ const HUD_BAND_PX = 118;
 const HUD_BAND_MAX_SHARE = 0.31;
 const BOTTOM_MARGIN = 0.03;
 const SIDE_MARGIN = 0.04;
-/** On-screen key sizes; a test ties these to SCREEN_KEY_CSS and so to styles.css. */
-const KEY_MIN_PX = 48;
-const KEY_MAX_PX = 64;
-const KEY_WIDTH_PERCENT = 6.5;
-const KEY_HEIGHT_PERCENT = 11;
-const KEY_GAP_MIN_PX = 4;
-const KEY_GAP_MAX_PX = 8;
-const KEY_GAP_WIDTH_PERCENT = 0.7;
-const KEYS_ACROSS = 3;
-const PERCENT = 100;
-/** The clamps styles.css must use for the keys, built from the numbers framing relies on. */
-export const SCREEN_KEY_CSS = {
-  size: `clamp(${KEY_MIN_PX}px, min(${KEY_WIDTH_PERCENT}vw, ${KEY_HEIGHT_PERCENT}vh), ${KEY_MAX_PX}px)`,
-  gap: `clamp(${KEY_GAP_MIN_PX}px, ${KEY_GAP_WIDTH_PERCENT}vw, ${KEY_GAP_MAX_PX}px)`,
-} as const;
 /** Below this aspect the keys sit under the fight instead of either side of it. */
 const LANDSCAPE_ASPECT = 1.2;
 const SCREEN_EDGE_PAD_PX = 8;
@@ -85,6 +80,7 @@ const SCREEN_EDGE_PAD_PX = 8;
 const KEYS_BOTTOM_PAD_MIN_PX = 8;
 const KEYS_BOTTOM_PAD_MAX_PX = 20;
 const KEYS_BOTTOM_PAD_HEIGHT_PERCENT = 2;
+const PERCENT = 100;
 /** The pill of Parry above the keys: a share of a key's size, and never smaller than a finger. */
 const PILL_KEY_SHARE = 0.8;
 const PILL_MIN_PX = 44;

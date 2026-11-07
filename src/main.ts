@@ -16,6 +16,7 @@ import './ui/pause.css';
 import './ui/touch.css';
 import './ui/loading.css';
 import './ui/phone.css';
+import './ui/phoneTall.css';
 import './ui/duoKeys.css';
 import type { WebGLRenderer } from 'three';
 import { failureSentence } from './app/failure';

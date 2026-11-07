@@ -27,6 +27,8 @@ export class NoPreparedMatchError extends Error {
 export interface MatchStarterHost {
   hudRoot: HTMLElement;
   onPause(): void;
+  /** Pauses a match that has just begun, for a player who pressed Esc while it loaded. */
+  pauseOnStart(): void;
   /** Called just before the work starts, so idle work can stop and share what it has done. */
   beforePrepare(): Promise<void>;
   /** The match is ready: start the game now. */
@@ -45,6 +47,7 @@ export class MatchStarter {
   private starting = false;
   private prepared: PreparedMatch | null = null;
   private overlay: Screen | null = null;
+  private pauseWhenReady = false;
 
   constructor(host: MatchStarterHost) {
     this.host = host;
@@ -67,6 +70,7 @@ export class MatchStarter {
   /** Gets a match ready and starts it; a newer start replaces this one. */
   start(setup: MatchSetup): void {
     this.starting = true;
+    this.pauseWhenReady = false;
     this.latest += 1;
     const ticket = this.latest;
     this.gate.begin();
@@ -124,11 +128,15 @@ export class MatchStarter {
     this.prepared = prepared;
     reportStage('match running');
     host.begin(setup);
+    if (this.pauseWhenReady) host.pauseOnStart();
+    this.pauseWhenReady = false;
   }
 
   /** Shows the loading screen. */
   private showLoading(): void {
-    this.overlay = loadingScreen();
+    this.overlay = loadingScreen(() => {
+      this.pauseWhenReady = true;
+    });
     this.host.showOverlay(this.overlay);
   }
 

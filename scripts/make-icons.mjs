@@ -16,6 +16,16 @@ const BIT_DEPTH = 8;
 const COLOR_TYPE_RGBA = 6;
 const BYTE_MAX = 255;
 const HALF = 0.5;
+const CRC_POLYNOMIAL = 0xedb88320;
+const CRC_START = 0xffffffff;
+const BITS_PER_BYTE = 8;
+const CHUNK_LENGTH_BYTES = 4;
+const IHDR_BYTES = 13;
+const IHDR_HEIGHT_OFFSET = 4;
+const IHDR_DEPTH_OFFSET = 8;
+const IHDR_COLOR_OFFSET = 9;
+const FILTER_NONE_BYTE = 1;
+const ALPHA_OFFSET = 3;
 
 const VIOLET_TOP = [0x3b, 0x1d, 0x5e];
 const VIOLET_BOTTOM = [0x1b, 0x0d, 0x2e];
@@ -170,7 +180,7 @@ function render(size) {
       colour.forEach((value, index) => {
         data[at + index] = Math.round(value);
       });
-      data[at + 3] = BYTE_MAX;
+      data[at + ALPHA_OFFSET] = BYTE_MAX;
     }
   }
   return data;
@@ -178,34 +188,35 @@ function render(size) {
 
 /** CRC-32 of a buffer, as PNG chunks need. */
 function crc32(buffer) {
-  let crc = 0xffffffff;
+  let crc = CRC_START;
   for (const byte of buffer) {
     crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+    for (let bit = 0; bit < BITS_PER_BYTE; bit += 1)
+      crc = crc & 1 ? (crc >>> 1) ^ CRC_POLYNOMIAL : crc >>> 1;
   }
-  return (crc ^ 0xffffffff) >>> 0;
+  return (crc ^ CRC_START) >>> 0;
 }
 
 /** One PNG chunk. */
 function chunk(type, body) {
-  const head = Buffer.alloc(4);
+  const head = Buffer.alloc(CHUNK_LENGTH_BYTES);
   head.writeUInt32BE(body.length);
-  const tail = Buffer.alloc(4);
+  const tail = Buffer.alloc(CHUNK_LENGTH_BYTES);
   tail.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type), body])));
   return Buffer.concat([head, Buffer.from(type), body, tail]);
 }
 
 /** Encodes RGBA pixels as a PNG file. */
 function encodePng(size, rgba) {
-  const header = Buffer.alloc(13);
+  const header = Buffer.alloc(IHDR_BYTES);
   header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header[8] = BIT_DEPTH;
-  header[9] = COLOR_TYPE_RGBA;
+  header.writeUInt32BE(size, IHDR_HEIGHT_OFFSET);
+  header[IHDR_DEPTH_OFFSET] = BIT_DEPTH;
+  header[IHDR_COLOR_OFFSET] = COLOR_TYPE_RGBA;
   const stride = size * CHANNELS;
-  const raw = Buffer.alloc((stride + 1) * size);
+  const raw = Buffer.alloc((stride + FILTER_NONE_BYTE) * size);
   for (let row = 0; row < size; row += 1) {
-    rgba.copy(raw, row * (stride + 1) + 1, row * stride, (row + 1) * stride);
+    rgba.copy(raw, row * (stride + FILTER_NONE_BYTE) + 1, row * stride, (row + 1) * stride);
   }
   return Buffer.concat([
     PNG_SIGNATURE,

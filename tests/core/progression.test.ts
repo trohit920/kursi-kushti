@@ -9,6 +9,7 @@ import {
   defaultSave,
   LEADERBOARD_MAX,
   type LeaderboardEntry,
+  MAX_STORED_COUNT,
   type MatchResult,
   NotEnoughApprovalError,
   parseSave,
@@ -50,6 +51,17 @@ describe('defaultSave', () => {
     expect(save.approval).toBe(0);
     expect(save.unlocked).toEqual(STARTERS);
     expect(save.options).toEqual({ masterVolume: 80, musicVolume: 80, sfxVolume: 80 });
+  });
+});
+
+describe('parseSave with hostile numbers', () => {
+  it('clamps an enormous approval and score so they print as plain digits', () => {
+    const entry = { fighterId: 'mody', difficulty: 'mla', approval: 1e308, score: 1e308 };
+    const raw = JSON.stringify({ ...defaultSave(), approval: 1e308, leaderboard: [entry] });
+    const save = parseSave(raw);
+    expect(save.approval).toBe(MAX_STORED_COUNT);
+    expect(String(save.approval)).not.toContain('e');
+    expect(save.leaderboard[0]?.score).toBe(MAX_STORED_COUNT);
   });
 });
 

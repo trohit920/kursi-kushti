@@ -227,7 +227,6 @@ export type HairStyle =
   | 'tousled'
   | 'cotton'
   | 'crew'
-  | 'underCap'
   | 'hooded';
 
 /** Shape of a beard, if any; a beard grows in the hair colour. */
@@ -237,10 +236,10 @@ export type BeardStyle = 'none' | 'short' | 'full';
 export type MoustacheStyle = 'none' | 'trim' | 'curved' | 'handlebar';
 
 /** Set of the eyebrows. */
-export type BrowStyle = 'angry' | 'raised' | 'bushy' | 'worried';
+export type BrowStyle = 'raised';
 
 /** Set of the mouth. */
-export type MouthStyle = 'flat' | 'open' | 'smirk';
+export type MouthStyle = 'open' | 'smirk';
 
 /** How the arms are covered: fitted sleeves, half sleeves, or bare arms. */
 export type SleeveStyle = 'fitted' | 'half' | 'none';
@@ -256,7 +255,6 @@ export type WornProp =
   | 'spectacles'
   | 'thinGlasses'
   | 'sunglasses'
-  | 'headset'
   | 'cape'
   | 'fileStack'
   | 'laptop'
@@ -388,10 +386,6 @@ export interface Telegraph {
   far: number;
   /** Half the box's size across its direction, in world units. */
   halfDepth: number;
-  /** Left edge of the box on x in world units, clipped to the arena; for the side-view render. */
-  x0: number;
-  /** Right edge of the box on x in world units, clipped to the arena; for the side-view render. */
-  x1: number;
   /** Absolute match tick of the first active frame. */
   activeTick: number;
   /** Absolute match tick after the last active frame; the warning is gone from this tick on. */

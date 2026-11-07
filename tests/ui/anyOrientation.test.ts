@@ -4,7 +4,7 @@ import { PROMPT_KEYS, PROMPT_TAP, TWO_PLAYER_TOUCH_LINES } from '../../src/ui/co
 
 const WIRING = readFileSync('src/app/deviceWiring.ts', 'utf8');
 const TOUCH_CSS = readFileSync('src/ui/touch.css', 'utf8');
-const PHONE_CSS = readFileSync('src/ui/phone.css', 'utf8');
+const PHONE_CSS = `${readFileSync('src/ui/phone.css', 'utf8')}${readFileSync('src/ui/phoneTall.css', 'utf8')}`;
 const TITLE = readFileSync('src/ui/screens/title.ts', 'utf8');
 const MATCH_VIEW = readFileSync('src/render/matchView.ts', 'utf8');
 const PORTRAIT = readFileSync('src/render/portrait.ts', 'utf8');

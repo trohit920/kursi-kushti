@@ -1,7 +1,8 @@
 /**
  * Runs a Rally Rumble or Tournament from first fight to results, on top of ordinary matches. The
  * rules live in the core's run state; this file shows the screens between fights and awards the run
- * once, when its state says it is over, by dropping the run as it does so.
+ * once, the moment its state says it is over, by dropping the run as it does so. The results screen
+ * comes after, so closing the page on the final bracket cannot lose the award.
  */
 
 import type { DifficultyId } from '../core/ai/difficulty';
@@ -31,6 +32,7 @@ import { bracketScreen } from '../ui/screens/bracket';
 import { ROSTER_IDS } from '../ui/selectModel';
 import type { MatchSetup } from './game';
 import { healthPercent } from './matchResult';
+import type { Awarded } from './saveKeeper';
 import { randomSeed } from './seed';
 
 /** A heading above the fighters on the pre-match screen. */
@@ -45,8 +47,10 @@ export interface RunHost {
   showPlain(screen: Screen): void;
   /** Shows the moment before a fight; a null onBack means it cannot be left. */
   showFight(setup: MatchSetup, banner: FightBanner, onBack: (() => void) | null): void;
-  /** Awards the run, stores it and shows its results. */
-  finishRun(result: RunResult, lastOpponentId: string | null): void;
+  /** Awards the run to the save and stores it, without showing anything. */
+  awardRun(result: RunResult): Awarded;
+  /** Shows the results of a run that was already awarded. */
+  showRunResults(result: RunResult, award: Awarded, lastOpponentId: string | null): void;
   /** Leaves a run that has not had a fight yet. */
   leave(): void;
 }
@@ -97,8 +101,9 @@ export class RunFlow {
       return;
     }
     this.run = null;
-    if (after.kind === 'rally') this.host.finishRun(result, this.lastOpponentId);
-    else this.showFinalBracket(after, result);
+    const award = this.host.awardRun(result);
+    if (after.kind === 'rally') this.host.showRunResults(result, award, this.lastOpponentId);
+    else this.showFinalBracket(after, result, award);
   }
 
   /** The line shown before the next fight. */
@@ -153,15 +158,15 @@ export class RunFlow {
     };
   }
 
-  /** Shows the finished bracket; the run was awarded on the way to its results. */
-  private showFinalBracket(run: MatchRun, result: RunResult): void {
+  /** Shows the finished bracket; the run is already awarded, and the button only moves on to results. */
+  private showFinalBracket(run: MatchRun, result: RunResult, award: Awarded): void {
     if (run.kind !== 'tournament') return;
     const screen = bracketScreen({
       model: bracketModel(run.state, this.nameOf),
       heading: bracketHeading(null),
       note: null,
       actionLabel: BRACKET_RESULTS_LABEL,
-      onAction: () => this.host.finishRun(result, this.lastOpponentId),
+      onAction: () => this.host.showRunResults(result, award, this.lastOpponentId),
       onBack: null,
     });
     this.host.showPlain(screen);

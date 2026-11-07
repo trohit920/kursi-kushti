@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARENA_WIDTH,
   MAX_HEALTH,
   PERFECT_BLOCK_WINDOW_TICKS,
   ROUND_END_TICKS,
@@ -241,8 +240,6 @@ describe('ground warning', () => {
       near: 40,
       far: 40 + 300,
       halfDepth: SPECIAL_ZONE_HALF_DEPTH,
-      x0: ATTACKER_X + 40,
-      x1: ATTACKER_X + 40 + 300,
       activeTick: start.tick + SPECIAL_MOVE.startup,
       endTick: start.tick + ACTIVE_END(SPECIAL_MOVE),
     });
@@ -264,20 +261,7 @@ describe('ground warning', () => {
     state.fighters[1].x = 700;
     state.fighters[1].facing = 1;
     const next = stepMatch(state, [SPECIAL, NO_INPUT]);
-    expect(next.telegraphs[0]).toMatchObject({ x0: 1000 - 40 - 300, x1: 1000 - 40 });
-  });
-
-  it('is clipped to the arena', () => {
-    const near = readyFight(IN_ZONE_X);
-    near.fighters[0].x = 1500;
-    near.fighters[1].x = 1560;
-    const right = stepMatch(near, [SPECIAL, NO_INPUT]);
-    expect(right.telegraphs[0]).toMatchObject({ x0: 1540, x1: ARENA_WIDTH });
-    const edge = readyFight(IN_ZONE_X);
-    edge.fighters[0].x = 60;
-    edge.fighters[1].x = 900;
-    const left = stepMatch(edge, [SUPER, NO_INPUT]);
-    expect(left.telegraphs[0]).toMatchObject({ x0: 0, x1: 60 + 600 });
+    expect(next.telegraphs[0]).toMatchObject({ originX: 1000, near: 40, far: 340 });
   });
 
   it('is cleared when a new round starts', () => {
@@ -295,8 +279,6 @@ describe('ground warning', () => {
         near: 0,
         far: 100,
         halfDepth: SPECIAL_ZONE_HALF_DEPTH,
-        x0: 0,
-        x1: 100,
         activeTick: 1,
         endTick: 999999,
       },
@@ -419,12 +401,12 @@ describe('interrupting and armour', () => {
 });
 
 describe('zone edge cases and round end', () => {
-  it('gives a mirrored super the span [x - 600, x + 100]', () => {
+  it('gives a mirrored super its box from 100 behind to 600 ahead of the attacker', () => {
     const state = readyFight(700);
     state.fighters[0].x = 1000;
     state.fighters[0].facing = -1;
     const next = stepMatch(state, [SUPER, NO_INPUT]);
-    expect(next.telegraphs[0]).toMatchObject({ x0: 1000 - 600, x1: 1000 + 100 });
+    expect(next.telegraphs[0]).toMatchObject({ originX: 1000, near: -100, far: 600 });
   });
 
   it('lands a clipped zone on a defender standing at the wall', () => {

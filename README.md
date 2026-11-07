@@ -51,7 +51,7 @@ Against the AI a lone pad is player 1. In 2 Players the first pad is player 1 an
 | Rally Rumble | Five rivals in a row; damage carries over. One player. |
 | Last Man Standing | No clock; stay down for ten seconds and lose. |
 | No Man Standing | One fall; the arena floor shrinks. |
-| TLC | Tables, ladders and chairs can be picked up and used. |
+| TLC | Chairs and ladders can be picked up and used for a few hits; a fighter knocked into a table breaks it and takes a hit. |
 | Tournament | Eight fighters, three rounds. One player. |
 
 Versus AI offers a difficulty ladder. 2 Players (same screen) offers every type except Rally Rumble and Tournament.
@@ -66,4 +66,4 @@ Versus AI offers a difficulty ladder. 2 Players (same screen) offers every type 
 - `src/app` wires it together: `flow.ts` owns the save, the screens and the single running match, `game.ts` runs the fixed-step loop, `registerSw.ts` registers the offline worker.
 - `public/sw.js` is the service worker; `vite.config.ts` fills in its cache name and file list at build time. `scripts/make-icons.mjs` draws the app icons, and `scripts/checkChunks.mjs` fails the build if a chunk uses syntax the oldest supported browsers cannot parse.
 - `index.html` carries the boot diagnostic as plain script, so a browser that cannot run the bundle can still say why.
-- Tests are in `tests/`, deterministic with fixed seeds and no I/O.
+- Tests are in `tests/`, deterministic with fixed seeds. Most do no I/O; a few deliberately read source files (CSS, HTML, `src/core` imports and `public/sw.js`) to pin rules that live in text.
