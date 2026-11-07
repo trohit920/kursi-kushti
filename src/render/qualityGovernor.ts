@@ -30,6 +30,8 @@ const NOT_EVIDENCE_MS = 1000;
 /** Watches frame times and says when to change tier. */
 export class QualityGovernor {
   private current: QualityTier;
+  /** The best tier this device may reach. */
+  private readonly ceiling: QualityTier;
   private readonly slowFlags = new Uint8Array(WINDOW_FRAMES);
   private cursor = 0;
   private filled = 0;
@@ -40,8 +42,9 @@ export class QualityGovernor {
   /** Time since the last step up, in ms, or null once that step has stood long enough to trust. */
   private sinceStepUpMs: number | null = null;
 
-  constructor(start: QualityTier) {
+  constructor(start: QualityTier, ceiling: QualityTier = 'high') {
     this.current = start;
+    this.ceiling = ceiling;
   }
 
   /** The tier it wants now. */
@@ -104,9 +107,10 @@ export class QualityGovernor {
     return next;
   }
 
-  /** Moves up a tier, if there is one. */
+  /** Moves up a tier, if there is one under the ceiling. */
   private stepUp(): QualityTier | null {
     this.comfortableMs = 0;
+    if (this.current === this.ceiling) return null;
     const next = QUALITY_TIER_ORDER[QUALITY_TIER_ORDER.indexOf(this.current) - 1];
     if (next === undefined) return null;
     this.clearWindow();

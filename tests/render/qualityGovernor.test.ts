@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { QualityTier } from '../../src/render/quality';
+import { highestTierFor, type QualityTier } from '../../src/render/quality';
 import { QualityGovernor } from '../../src/render/qualityGovernor';
 
 const FAST_MS = 16.7;
@@ -16,6 +16,8 @@ function feed(governor: QualityGovernor, frameMs: number, frames: number): Quali
   }
   return changes;
 }
+
+const PHONE_HINTS = { deviceMemoryGb: null, cores: 4, coarsePointer: true, pixelRatio: 3 };
 
 describe('QualityGovernor', () => {
   it('steps down within a second of sustained slow frames', () => {
@@ -113,5 +115,31 @@ describe('QualityGovernor', () => {
     expect(feed(governor, 0, 1000)).toEqual([]);
     expect(feed(governor, SLOW_MS, 29)).toEqual([]);
     expect(feed(governor, SLOW_MS, 1)).toEqual(['medium']);
+  });
+});
+
+describe('the ceiling of a device', () => {
+  /** Feeds comfortable frames for longer than any first step up waits. */
+  function runComfortably(governor: QualityGovernor): void {
+    for (let i = 0; i < 4000; i += 1) governor.observe(10);
+  }
+
+  it('lets a phone earn medium and no more', () => {
+    const governor = new QualityGovernor('low', highestTierFor(PHONE_HINTS));
+    runComfortably(governor);
+    runComfortably(governor);
+    runComfortably(governor);
+    expect(governor.tier()).toBe('medium');
+  });
+
+  it('lets a desktop reach high', () => {
+    const governor = new QualityGovernor(
+      'low',
+      highestTierFor({ ...PHONE_HINTS, coarsePointer: false }),
+    );
+    runComfortably(governor);
+    runComfortably(governor);
+    runComfortably(governor);
+    expect(governor.tier()).toBe('high');
   });
 });

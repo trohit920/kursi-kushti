@@ -1,11 +1,13 @@
 /**
  * A keyboard-first list of real buttons. Arrow keys or WASD move focus and wrap, J or Enter or Space
  * activate, and a mouse hover moves focus too, so there is only ever one highlight. An optional arm
- * delay keeps the buttons inert until the game keys have gone quiet, so a mash cannot press them.
+ * delay keeps the buttons inert until the game keys have gone quiet, so a mash cannot press them; a
+ * list that opens early still takes a deliberate finger or mouse, and looks armed for it.
  */
 
 import { isGameKey } from '../../input/keyboard';
-import { quietSinceAfterKey, rematchArmed } from '../rematchGuard';
+import { heldInputs } from '../heldWatch';
+import { quietSinceAfterKey, rematchPressCounts } from '../rematchGuard';
 
 /** One entry of the list. */
 export interface MenuItem {
@@ -28,11 +30,14 @@ export class MenuList {
   readonly node = document.createElement('div');
   private readonly buttons: HTMLButtonElement[];
   private readonly armDelayMs: number;
+  private readonly opensEarly: boolean;
+  private heldOnArrival = false;
   private quietSinceMs: number | null = null;
   private armTimer: number | null = null;
 
-  constructor(items: readonly MenuItem[], className: string, armDelayMs = 0) {
+  constructor(items: readonly MenuItem[], className: string, armDelayMs = 0, opensEarly = false) {
     this.armDelayMs = armDelayMs;
+    this.opensEarly = opensEarly;
     this.node.className = className;
     this.buttons = items.map((item) => this.buildButton(item));
     this.node.append(...this.buttons);
@@ -45,7 +50,9 @@ export class MenuList {
       return;
     }
     this.quietSinceMs = performance.now();
-    for (const button of this.buttons) button.disabled = true;
+    this.heldOnArrival = heldInputs().anyHeld();
+    const inert = !this.opensEarly || this.heldOnArrival;
+    for (const button of this.buttons) button.disabled = inert;
     this.startArmTimer();
   }
 
@@ -106,12 +113,23 @@ export class MenuList {
       button.append(tag);
     }
     if (item.onFocus !== undefined) button.addEventListener('focus', item.onFocus);
-    button.addEventListener('click', () => {
-      if (this.armDelayMs > 0 && !rematchArmed(this.quietSinceMs, performance.now())) return;
+    button.addEventListener('click', (event) => {
+      if (this.armDelayMs > 0 && !this.pressCounts(event)) return;
       item.onSelect();
     });
     button.addEventListener('mouseenter', () => button.focus());
     return button;
+  }
+
+  /** Whether a click counts: a real pointer's has a detail, and began here, as this button is new. */
+  private pressCounts(event: MouseEvent): boolean {
+    return rematchPressCounts({
+      quietSinceMs: this.quietSinceMs,
+      nowMs: performance.now(),
+      byPointer: event.detail > 0,
+      opensEarly: this.opensEarly,
+      heldOnArrival: this.heldOnArrival,
+    });
   }
 
   /** Moves focus one step, wrapping; with nothing focused yet it lands on the first button. */

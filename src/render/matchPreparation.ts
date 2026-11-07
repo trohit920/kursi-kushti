@@ -9,7 +9,7 @@ import type { ArenaId } from '../core/matchTypes';
 import type { RulesKind } from '../core/modes/modeTypes';
 import type { FighterVisual } from '../core/types';
 import { type Arena, arenaLights, shelveArena, takeArena } from './arena';
-import { paintArenaMaps } from './mapCache';
+import { holdArenaMaps, paintArenaMaps } from './mapCache';
 import { MatchView } from './matchView';
 import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality } from './qualitySetting';
@@ -24,6 +24,8 @@ export interface MatchViewRequest {
   visuals: readonly [FighterVisual, FighterVisual];
   arenaId: ArenaId;
   hasScreenKeys: boolean;
+  /** True when each player has a set of keys while on touch. */
+  twoPlayerKeys: boolean;
   isTouch(): boolean;
   rules: RulesKind | null;
 }
@@ -58,9 +60,24 @@ export async function prepareMatchView(
   request: MatchViewRequest,
   pacing: WarmPacing = PROMPT_PACING,
 ): Promise<MatchView> {
+  const { arenaId } = request;
+  const builtAt = activeQuality();
+  const letGoOfMaps = holdArenaMaps(arenaId, builtAt.textureSize);
+  try {
+    return await buildAndWarm(request, pacing, builtAt);
+  } finally {
+    letGoOfMaps();
+  }
+}
+
+/** The steps of a match view, from painted maps to a view ready to draw. */
+async function buildAndWarm(
+  request: MatchViewRequest,
+  pacing: WarmPacing,
+  builtAt: QualityConfig,
+): Promise<MatchView> {
   const { host, arenaId, visuals } = request;
   const { pace } = pacing;
-  const builtAt = activeQuality();
   await paintArenaMaps(arenaId, builtAt.textureSize);
   await pace();
   const { width, height } = liveViewport();

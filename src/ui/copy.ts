@@ -188,6 +188,12 @@ export const OPTIONS_HEADING = 'Options';
 export const OPTIONS_VOLUME_HEADING = 'Volume';
 export const OPTIONS_CONTROLS_HEADING = 'Controls';
 
+/** What each player reads before a 2 Players fight on touch. */
+export const TWO_PLAYER_TOUCH_LINES = [
+  'Left half of the screen is yours: stick and buttons.',
+  'Right half of the screen is yours: stick and buttons.',
+] as const;
+
 /** The note a phone held upright gets once. */
 export const LANDSCAPE_HINT_LINE = 'Turn sideways for a bigger view';
 

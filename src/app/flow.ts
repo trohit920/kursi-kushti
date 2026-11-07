@@ -47,7 +47,6 @@ import type { LiveSession } from './matchSession';
 import { MatchStarter } from './matchStarter';
 import { PageBackground } from './pageBackground';
 import { PauseFlow } from './pauseFlow';
-import { hotseatGate } from './preMatchGate';
 import { ResultsFlow } from './resultsFlow';
 import { type FightBanner, RunFlow } from './runFlow';
 import { SaveKeeper } from './saveKeeper';
@@ -426,7 +425,6 @@ export class AppFlow {
       banner,
       onFight: () => this.startMatch(setup),
       onBack,
-      gate: isHotseat ? hotseatGate() : undefined,
     });
     this.showWithStage(screen, DUEL_ANCHORS);
     this.stage.show(0, first);

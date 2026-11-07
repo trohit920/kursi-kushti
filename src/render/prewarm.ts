@@ -35,6 +35,7 @@ async function rehearseMatch(
       visuals: [getFighterDef(SAMPLE_FIGHTERS[0]).visual, getFighterDef(SAMPLE_FIGHTERS[1]).visual],
       arenaId,
       hasScreenKeys: true,
+      twoPlayerKeys: false,
       isTouch: () => false,
       rules: null,
     },

@@ -1,13 +1,14 @@
 /**
- * On-screen keyboard keys for mouse, pen and touch play. screenKeyLayout derives the keys from the
- * player 1 layout so labels cannot drift from real bindings, and ScreenKeys turns pointer events
- * on its buttons into KeyboardInput virtual presses, tracking each pointer by id for multi-touch.
- * On touch a joystick takes the D-pad's place and feeds the same path.
+ * On-screen keyboard keys for mouse, pen and touch play. screenKeyLayout derives the keys from a player's
+ * layout so labels cannot drift from real bindings, and ScreenKeys turns pointer events on its buttons
+ * into KeyboardInput virtual presses, tracking each pointer by id for multi-touch. On touch a joystick
+ * takes the D-pad's place and feeds the same path. Each player's set keeps its own pointers.
  */
 
 import type { InputFrame } from '../core/types';
 import type { KeyboardInput, KeyLayout } from '../input/keyboard';
 import { capturePointer } from '../input/pointerCapture';
+import { PointerKeys } from '../input/pointerKeys';
 import { Joystick } from './touchControls';
 
 /** Where a key sits: a D-pad diamond slot, a face-button diamond slot, jump, or the shoulder pill. */
@@ -150,7 +151,7 @@ export class ScreenKeys {
   private readonly buttons = new Map<string, HTMLButtonElement>();
   /** The same buttons as a list, as walking a list each frame allocates nothing. */
   private readonly keys: Array<{ code: string; button: HTMLButtonElement }> = [];
-  private readonly pointerCodes = new Map<number, string>();
+  private readonly pointers = new PointerKeys();
   private readonly lastDown = new Map<string, boolean>();
   private readonly defs = new Map<string, ScreenKeyDef>();
   private readonly lastReady = new Map<string, boolean>();
@@ -161,9 +162,16 @@ export class ScreenKeys {
     if (document.hidden) this.releasePointers();
   };
 
-  constructor(parent: HTMLElement, keyboard: KeyboardInput, layout: KeyLayout) {
+  /** A set alone on the page is the page's screen keys; one of two takes a class from its owner. */
+  constructor(
+    parent: HTMLElement,
+    keyboard: KeyboardInput,
+    layout: KeyLayout,
+    sharedClass: string | null = null,
+  ) {
     this.keyboard = keyboard;
-    this.root.id = 'screen-keys';
+    if (sharedClass === null) this.root.id = 'screen-keys';
+    else this.root.className = sharedClass;
     this.root.addEventListener('contextmenu', (event) => event.preventDefault());
     this.root.addEventListener('selectstart', (event) => event.preventDefault());
     const keys = screenKeyLayout(layout);
@@ -257,29 +265,18 @@ export class ScreenKeys {
 
   /** Starts holding a code for a pointer; the key goes down with its first pointer. */
   private press(pointerId: number, code: string): void {
-    if (this.pointerCodes.has(pointerId)) return;
-    this.pointerCodes.set(pointerId, code);
-    if (this.countFor(code) === 1) this.keyboard.pressVirtual(code);
+    if (this.pointers.press(pointerId, code)) this.keyboard.pressVirtual(code);
   }
 
   /** Lets go of a pointer's code; the key comes up with its last pointer. */
   private release(pointerId: number): void {
-    const code = this.pointerCodes.get(pointerId);
-    if (code === undefined) return;
-    this.pointerCodes.delete(pointerId);
-    if (this.countFor(code) === 0) this.keyboard.releaseVirtual(code);
-  }
-
-  /** Number of pointers currently holding a code. */
-  private countFor(code: string): number {
-    let count = 0;
-    for (const held of this.pointerCodes.values()) if (held === code) count += 1;
-    return count;
+    const code = this.pointers.release(pointerId);
+    if (code !== null) this.keyboard.releaseVirtual(code);
   }
 
   /** Releases every pointer, used on blur, hidden tab and when the keys are hidden. */
   private releasePointers(): void {
     this.joystick.release();
-    for (const pointerId of [...this.pointerCodes.keys()]) this.release(pointerId);
+    for (const pointerId of this.pointers.pointerIds()) this.release(pointerId);
   }
 }

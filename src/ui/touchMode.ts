@@ -21,7 +21,6 @@ export class TouchMode {
     this.state = new TouchState(this.query?.matches ?? false);
     this.query?.addEventListener('change', this.onQueryChange);
     window.addEventListener('pointerdown', this.onPointerDown, { capture: true, passive: true });
-    window.addEventListener('keydown', this.onKeyDown, { capture: true, passive: true });
     this.apply();
   }
 
@@ -35,12 +34,7 @@ export class TouchMode {
     return this.state.isCoarsePrimary();
   }
 
-  /** True once a physical key has been pressed on this page. */
-  keyboardUsed(): boolean {
-    return this.state.keyboardUsed();
-  }
-
-  /** Calls back whenever touch mode, the primary pointer or keyboard use changes. */
+  /** Calls back whenever touch mode or the primary pointer changes. */
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -54,11 +48,6 @@ export class TouchMode {
     if (POINTER_KINDS.has(event.pointerType)) {
       this.settle(this.state.pointer(event.pointerType as PointerKind));
     }
-  };
-
-  /** Only real key presses count; the pad menus send synthetic ones. */
-  private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.isTrusted) this.settle(this.state.keyPressed());
   };
 
   /** Puts the touch class on the body and tells listeners when something changed. */

@@ -48,7 +48,9 @@ interface FakePage {
 }
 
 /** Runs the inline script against a small fake page. */
-function runScript(options: { search?: string; hidden?: boolean; ua?: string } = {}): FakePage {
+function runScript(
+  options: { search?: string; hidden?: boolean; ua?: string; clipboard?: object } = {},
+): FakePage {
   const body = new FakeElement();
   const windowListeners: Record<string, Listener> = {};
   const timers: Array<{ run: () => void; delay: number }> = [];
@@ -82,6 +84,7 @@ function runScript(options: { search?: string; hidden?: boolean; ua?: string } =
     maxTouchPoints: 5,
     hardwareConcurrency: 4,
     deviceMemory: undefined,
+    clipboard: options.clipboard,
   };
   runInNewContext(SCRIPT, {
     window: fakeWindow,
@@ -106,6 +109,17 @@ describe('the inline boot script', () => {
 
   it('comes before the game bundle', () => {
     expect(PAGE.indexOf('<script>')).toBeLessThan(PAGE.indexOf('type="module"'));
+  });
+
+  it('explains every function in a comment and names its numbers', () => {
+    const undocumented = [...SCRIPT.matchAll(/\n( *)function (\w+)\(/g)]
+      .filter((match) => !SCRIPT.slice(0, match.index).trimEnd().endsWith('*/'))
+      .map((match) => match[2]);
+    expect(undocumented).toEqual([]);
+    const body = SCRIPT.replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/'[^'\n]*'/g, "''")
+      .replace(/\bvar [A-Z_]+ =[^;]*;/g, '');
+    expect(body).not.toMatch(/[^\w.]\d{2,}\b/);
   });
 
   it('sends nothing anywhere', () => {
@@ -167,11 +181,28 @@ describe('the panel', () => {
     expect(page.body.children).toHaveLength(1);
   });
 
-  it('calls a syntax failure an old browser, and does not tell the player to reload', () => {
+  it('calls a syntax failure an old browser, with a reload only if it is recent', () => {
     const page = runScript();
     page.fire('error', { error: { name: 'SyntaxError', message: 'Unexpected token' } });
     expect(page.boot().text()).toContain('too old');
+    expect(page.boot().text()).toContain('If this browser is recent, press Reload.');
     expect(page.boot().text()).not.toMatch(/check the connection/i);
+  });
+
+  it('does not open over play for a script error that says nothing', () => {
+    const page = runScript();
+    page.fire('error', { message: 'Script error.', error: null });
+    expect(page.body.children).toEqual([]);
+    page.fire('error', { message: 'Script error.', error: { name: 'TypeError', message: 'real' } });
+    expect(page.body.children).toHaveLength(1);
+  });
+
+  it('offers Copy only where there is a clipboard', () => {
+    const labels = (page: FakePage): string[] =>
+      page.body.children[0]?.children.map((child) => child.textContent) ?? [];
+    expect(labels(runScript({ search: '?diag=1' }))).not.toContain('Copy');
+    const clipboard = { writeText: () => Promise.resolve() };
+    expect(labels(runScript({ search: '?diag=1', clipboard }))).toContain('Copy');
   });
 
   it('catches an entry script that fails to load, naming the file without the address', () => {

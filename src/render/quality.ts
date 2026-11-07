@@ -107,6 +107,10 @@ export interface DeviceHints {
   pixelRatio: number;
 }
 
+/** The best tier a phone may reach until a real one has been measured. */
+const PHONE_HIGHEST_TIER: QualityTier = 'medium';
+/** Painted maps kept where memory is short: every arena's maps at a phone's largest size, in bytes. */
+const SHORT_MEMORY_MAP_BYTES = 32 * 1024 * 1024;
 /** A phone never draws above this ratio. */
 const PHONE_MAX_PIXEL_RATIO = 2;
 /** A phone's lowest ratio cap: its small screen looks soft below this, and low tier is cheap. */
@@ -138,6 +142,19 @@ export function startingTier(hints: DeviceHints): QualityTier {
     (memory !== null && memory <= MODEST_MEMORY_GB) || (cores !== null && cores <= FEW_CORES);
   const sharpLaptop = pixelRatio > SHARP_PIXEL_RATIO && cores !== null && cores <= LAPTOP_CORES;
   return smallDesktop || sharpLaptop ? 'medium' : 'high';
+}
+
+/** The best tier a device may step up to: no real phone has been measured above medium yet. */
+export function highestTierFor(hints: DeviceHints): QualityTier {
+  return hints.coarsePointer ? PHONE_HIGHEST_TIER : 'high';
+}
+
+/** The most bytes of painted maps to keep: bounded where memory is short, or open while unknown. */
+export function paintedMapBudget(hints: DeviceHints | null): number {
+  if (hints === null) return Number.POSITIVE_INFINITY;
+  const { deviceMemoryGb: memory, coarsePointer } = hints;
+  const short = coarsePointer || (memory !== null && memory <= LOW_MEMORY_GB);
+  return short ? SHORT_MEMORY_MAP_BYTES : Number.POSITIVE_INFINITY;
 }
 
 /** A tier with the crowd thinned first, on a device short of memory. */

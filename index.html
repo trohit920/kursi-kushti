@@ -21,9 +21,15 @@
         var REFRESH_MS = 1000;
         var EVENTS_KEPT = 6;
         var DETAIL_CHARS = 300;
+        var MS_PER_SECOND = 1000;
+        var COPY_NOTE_MS = 1500;
+        var COPY_LABEL = 'Copy';
+        var TITLE_UP_STAGE = 'title up';
+        var DIAG_QUERY = /[?&]diag=1(&|$)/;
+        var EMPTY_SCRIPT_ERROR = /^Script error\.?$/;
         var STAGE_KEY = 'neta-brawls-stage';
         var TOO_OLD =
-          'This browser is too old to read the game code. It needs Safari on iOS 15 or later, or Chrome, Firefox or Edge from 2021 or later.';
+          'This browser is too old to read the game code. It needs Safari on iOS 15 or later, or Chrome, Firefox or Edge from 2021 or later. If this browser is recent, press Reload.';
         var LOAD_FAILED = 'A game file did not arrive, which is usually the connection. Press Reload to try again: ';
         var WATCHDOG = 'The title did not appear within 15 seconds.';
         var UNEXPECTED = 'Something the game needs failed in this browser.';
@@ -50,21 +56,24 @@
         var textNode = null;
         var hidden = false;
 
-        /* Addresses can name a private tunnel, so only the path after them stays. */
+        /* Takes addresses out of a text, since they can name a private tunnel, and cuts it to length. */
         function plain(text) {
           return String(text).replace(/[a-z]+:\/\/[^\/\s)]+/gi, '').slice(0, DETAIL_CHARS);
         }
 
+        /* How long ago a moment was, in words. */
         function seconds(since) {
-          return ((Date.now() - since) / 1000).toFixed(1) + ' s';
+          return ((Date.now() - since) / MS_PER_SECOND).toFixed(1) + ' s';
         }
 
+        /* One line for an error: its name, message and top stack line. */
         function detailOf(error) {
           if (!error) return '';
           var line = error.stack ? String(error.stack).split('\n')[1] : '';
           return plain((error.name || 'Error') + ': ' + (error.message || String(error)) + (line ? ' |' + line : ''));
         }
 
+        /* What the user agent says about iOS. */
         function iosLine() {
           var match = /(?:iPhone|iPad|iPod).*? OS (\d+)[_.](\d+)/.exec(nav.userAgent);
           if (match) return 'iOS ' + match[1] + '.' + match[2];
@@ -74,6 +83,7 @@
           return 'not iOS';
         }
 
+        /* Asks a spare canvas about WebGL 2, once, and gives its context back. */
         function probeGraphics() {
           if (graphics) return graphics;
           try {
@@ -101,6 +111,7 @@
           return graphics;
         }
 
+        /* Every size the browser reports. */
         function sizeLine() {
           var visual = win.visualViewport;
           return (
@@ -111,20 +122,24 @@
           );
         }
 
+        /* Whether a media query matches, where the browser can say. */
         function matches(query) {
           return Boolean(win.matchMedia && win.matchMedia(query).matches);
         }
 
+        /* What the browser says about orientation, both ways of asking. */
         function orientationLine() {
           var type = win.screen.orientation ? win.screen.orientation.type : 'not reported';
           return type + ', media ' + (matches('(orientation: portrait)') ? 'portrait' : 'landscape');
         }
 
+        /* The game canvas and how many contexts have been lost. */
         function canvasLine() {
           var canvas = doc.querySelector('canvas');
           return canvas ? canvas.width + 'x' + canvas.height + ' drawn, ' + lost + ' contexts lost' : 'none on the page, ' + lost + ' contexts lost';
         }
 
+        /* The lines the game has provided, each read now. */
         function factLines() {
           var lines = [];
           for (var key in facts) {
@@ -141,6 +156,7 @@
           return lines;
         }
 
+        /* The whole panel, as text. */
         function text() {
           var lines = ['Neta Brawls diagnostic. Nothing here leaves this phone.'];
           if (problem) {
@@ -161,13 +177,14 @@
           lines.push(
             'WebGL: ' + probeGraphics(),
             'Canvas: ' + canvasLine(),
-            'First tap: ' + (firstTapAt === null ? 'none yet' : ((firstTapAt - startedAt) / 1000).toFixed(1) + ' s after load'),
+            'First tap: ' + (firstTapAt === null ? 'none yet' : ((firstTapAt - startedAt) / MS_PER_SECOND).toFixed(1) + ' s after load'),
             'Last events: ' + (events.join('; ') || 'none')
           );
           if (lastRun) lines.push('Last run: the page restarted during "' + lastRun + '"');
           return lines.join('\n');
         }
 
+        /* Redraws the panel, unless the player is selecting text in it. */
         function refresh() {
           if (!panel || hidden) return;
           var selection = win.getSelection && win.getSelection();
@@ -175,6 +192,7 @@
           textNode.textContent = text();
         }
 
+        /* Makes one panel button. */
         function button(label, onClick) {
           var node = doc.createElement('button');
           node.type = 'button';
@@ -187,10 +205,25 @@
           return node;
         }
 
-        function copyText() {
-          if (nav.clipboard && nav.clipboard.writeText) nav.clipboard.writeText(text());
+        /* Copies the panel and says on the button how that went. */
+        function copyText(node) {
+          var say = function (label) {
+            node.textContent = label;
+            win.setTimeout(function () {
+              node.textContent = COPY_LABEL;
+            }, COPY_NOTE_MS);
+          };
+          nav.clipboard.writeText(text()).then(
+            function () {
+              say('Copied');
+            },
+            function () {
+              say('Copy refused');
+            }
+          );
         }
 
+        /* Puts the panel up, once the page has a body. */
         function show() {
           if (panel || hidden) {
             refresh();
@@ -211,7 +244,12 @@
               win.location.reload();
             })
           );
-          panel.appendChild(button('Copy', copyText));
+          if (nav.clipboard && nav.clipboard.writeText) {
+            var copy = button(COPY_LABEL, function () {
+              copyText(copy);
+            });
+            panel.appendChild(copy);
+          }
           panel.appendChild(
             button('Hide', function () {
               hidden = true;
@@ -224,6 +262,7 @@
           win.setInterval(refresh, REFRESH_MS);
         }
 
+        /* Records the first failure, and opens the panel for any. */
         function fail(kind, error, sentence) {
           if (!problem) {
             var isSyntax = error && (error.name === 'SyntaxError' || /SyntaxError/.test(String(error.message)));
@@ -236,10 +275,11 @@
           show();
         }
 
+        /* Notes how far the game has got. */
         function setStage(name) {
           stageName = name;
           stageAt = Date.now();
-          if (name === 'title up') titleUp = true;
+          if (name === TITLE_UP_STAGE) titleUp = true;
           try {
             win.sessionStorage.setItem(STAGE_KEY, name);
           } catch (error) {
@@ -248,12 +288,14 @@
           refresh();
         }
 
+        /* Keeps a short list of recent size events. */
         function logEvent(name) {
           events.push(name + ' ' + win.innerWidth + 'x' + win.innerHeight);
           if (events.length > EVENTS_KEPT) events.shift();
           refresh();
         }
 
+        /* Opens the panel if the title has not come up; a hidden tab gets more time. */
         function watchdog() {
           if (titleUp) return;
           if (doc.hidden) {
@@ -273,6 +315,10 @@
               return;
             }
             if (NOISE.test(String(event.message))) return;
+            if (!event.error && EMPTY_SCRIPT_ERROR.test(String(event.message))) {
+              logEvent('script error with no detail');
+              return;
+            }
             fail('uncaught error', event.error || { name: 'Error', message: event.message });
           },
           true
@@ -317,7 +363,7 @@
           lastRun = null;
         }
 
-        var wanted = /[?&]diag=1(&|$)/.test(win.location.search);
+        var wanted = DIAG_QUERY.test(win.location.search);
         win.__netaBoot = {
           diagnosticsWanted: wanted,
           stage: setStage,

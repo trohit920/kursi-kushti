@@ -1,5 +1,5 @@
 /**
- * The left-thumb joystick shown on touch devices in place of the D-pad. A thumb on it is turned into
+ * The thumb joystick shown on touch devices in place of the D-pad. A thumb on it is turned into
  * the four direction keys, diagonals included, and handed to KeyboardInput as on-screen presses, so
  * the game still reads one input path. One pointer at a time steers it, tracked by id, so the other
  * thumb can punch while this one walks.
@@ -7,9 +7,8 @@
 
 import type { KeyboardInput, KeyLayout } from '../input/keyboard';
 import { capturePointer } from '../input/pointerCapture';
-import { NO_STICK, type StickDirs, stickDirections } from '../input/touch';
+import { NO_STICK, type StickDirs, stickDirections, stickKeyChanges } from '../input/touch';
 
-const DIRECTIONS = ['left', 'right', 'up', 'down'] as const;
 const ACTIVE_CLASS = 'active';
 /** Share of the base's half-width the knob may travel, so it stays inside the ring. */
 const KNOB_TRAVEL = 0.62;
@@ -93,11 +92,8 @@ export class Joystick {
 
   /** Presses and releases the keys that changed between the held directions and the next ones. */
   private apply(next: StickDirs): void {
-    for (const direction of DIRECTIONS) {
-      if (next[direction] === this.dirs[direction]) continue;
-      const code = this.layout[direction][0];
-      if (code === undefined) continue;
-      if (next[direction]) this.keyboard.pressVirtual(code);
+    for (const { code, down } of stickKeyChanges(this.dirs, next, this.layout)) {
+      if (down) this.keyboard.pressVirtual(code);
       else this.keyboard.releaseVirtual(code);
     }
     this.dirs = next;

@@ -11,6 +11,8 @@
   --screen-key-size: clamp(48px, min(6.5vw, 11vh), 64px);
   --screen-key-gap: clamp(4px, 0.7vw, 8px);
   --joystick-size: clamp(112px, min(22vw, 40vh), 168px);
+  --duo-key: clamp(44px, min(6vw, 13vh), 64px);
+  --duo-stick: clamp(88px, min(14vw, 26vh), 150px);
   --display-font: Impact, Haettenschweiler, "Franklin Gothic Bold", "Arial Black", sans-serif;
   --body-font: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   --app-width: 100vw;
@@ -22,12 +24,20 @@
   :root {
     --screen-key-size: clamp(48px, min(6.5vw, 11dvh), 64px);
     --joystick-size: clamp(112px, min(22vw, 40dvh), 168px);
+    --duo-key: clamp(44px, min(6vw, 13dvh), 64px);
+    --duo-stick: clamp(88px, min(14vw, 26dvh), 150px);
     --app-height: 100dvh;
   }
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* Hidden means hidden, whatever display a class gives. */
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: a class's display must never undo this attribute. */
+  display: none !important;
 }
 
 html,

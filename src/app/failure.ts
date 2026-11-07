@@ -22,7 +22,7 @@ const KNOWN_CAUSES: Readonly<Record<string, string>> = {
   RuntimeLoadError:
     'the game files did not arrive, which is usually the connection, so press Reload to try again',
   RuntimeUnsupportedError:
-    'this browser is too old to read the game files; it needs Safari on iOS 15 or later, or Chrome, Firefox or Edge from 2021 or later',
+    'this browser is too old to read the game files; it needs Safari on iOS 15 or later, or Chrome, Firefox or Edge from 2021 or later; if this browser is recent, press Reload',
 };
 const UNKNOWN_CAUSE = 'an unexpected error occurred';
 

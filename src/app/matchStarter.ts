@@ -6,6 +6,7 @@
  */
 
 import { reportStage } from '../bootReport';
+import { lastStartProgressMs, noteStartProgress } from '../render/startProgress';
 import type { Screen } from '../ui/router';
 import { loadingScreen } from '../ui/screens/loading';
 import type { MatchSetup } from './game';
@@ -69,10 +70,13 @@ export class MatchStarter {
     this.latest += 1;
     const ticket = this.latest;
     this.gate.begin();
+    noteStartProgress();
     withStartDeadline(this.prepare(setup, ticket), {
       set: (callback, delayMs) => window.setTimeout(callback, delayMs),
       clear: (handle) => window.clearTimeout(handle),
       isHidden: () => document.hidden,
+      now: () => performance.now(),
+      lastProgressMs: lastStartProgressMs,
     }).catch((error: unknown) => {
       if (ticket !== this.latest) return;
       this.cancel();
@@ -100,9 +104,11 @@ export class MatchStarter {
     const { host } = this;
     reportStage('match: stopping idle work');
     await host.beforePrepare();
+    noteStartProgress();
     reportStage('match: loading the 3D half');
     const runtime = await loadRuntime();
     if (ticket !== this.latest) return;
+    noteStartProgress();
     reportStage('match: preparing');
     const prepared = await runtime.prepareMatch(setup, host.hudRoot, host.onPause);
     if (ticket !== this.latest) {

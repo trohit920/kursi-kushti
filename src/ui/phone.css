@@ -147,6 +147,20 @@ body.touch-ui .creator-input {
 
 /* A narrow screen: the footer takes up to three lines. */
 @media (max-width: 480px) {
+  .event-callout.combo {
+    top: max(27%, calc(106px + env(safe-area-inset-top)));
+  }
+
+  .event-callout.reaction.side-0,
+  .event-callout.combo.side-0 {
+    left: 8px;
+  }
+
+  .event-callout.reaction.side-1,
+  .event-callout.combo.side-1 {
+    right: 8px;
+  }
+
   .screen {
     --footer-room: calc(52px + env(safe-area-inset-bottom));
   }
@@ -225,6 +239,65 @@ body.touch-ui .creator-input {
     line-height: 1.04;
   }
 
+  /* Select: the action never leaves the card, and the long text goes first. */
+  .screen-select {
+    grid-template-columns: minmax(0, 1fr) 30vw minmax(0, 1fr);
+  }
+
+  .dossier {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .dossier-owner,
+  .dossier-name,
+  .dossier-archetype {
+    flex: none;
+  }
+
+  .dossier-archetype {
+    margin-bottom: 1px;
+  }
+
+  .dossier-moves {
+    display: none;
+  }
+
+  .dossier-passive {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .dossier-action,
+  .side-1 .dossier-action {
+    flex: none;
+    margin-top: auto;
+    padding: 3px 0 7px 6px;
+  }
+
+  .side-1 .dossier-action {
+    padding: 3px 6px 7px 0;
+  }
+
+  .pick-button {
+    font-size: clamp(14px, 5vh, 22px);
+  }
+
+  .roster,
+  .roster.two-rows {
+    margin-top: 16px;
+  }
+
+  /* Callouts sit below the bars and meters, whatever share of a short screen that takes. */
+  .event-callout.move,
+  .event-callout.combo,
+  .event-callout.reaction {
+    top: calc(106px + env(safe-area-inset-top));
+  }
+
   body.touch-ui .swatch {
     width: 24px;
     height: 24px;
@@ -237,6 +310,14 @@ body.touch-ui .creator-input {
 
   body.touch-ui .chip {
     min-height: 24px;
+  }
+}
+
+/* At this height there is only room for the name and the action. */
+@media (max-height: 270px) {
+  .dossier-passive,
+  .dossier-locked {
+    display: none;
   }
 }
 
@@ -372,10 +453,6 @@ body.touch-ui .creator-input {
 
   .prematch-side.side-1 {
     grid-column: 2;
-  }
-
-  .prematch-gate {
-    grid-row: 4;
   }
 
   .fight-list {

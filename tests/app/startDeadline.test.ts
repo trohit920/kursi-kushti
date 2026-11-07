@@ -2,19 +2,27 @@ import { describe, expect, it } from 'vitest';
 import {
   type DeadlineClock,
   MatchStartTimeoutError,
-  START_DEADLINE_MS,
+  START_HARD_LIMIT_MS,
+  START_SILENCE_MS,
   withStartDeadline,
 } from '../../src/app/startDeadline';
 
-/** Timers the test fires by hand, and a page it can hide. */
-function fakeClock(): DeadlineClock & { fire(): void; pending(): number; hidden: boolean } {
-  const waiting = new Map<number, () => void>();
+/** Timers the test fires by hand, a clock they move, a page it can hide, and work that reports. */
+function fakeClock(): DeadlineClock & {
+  fire(stepJustFinished?: boolean): void;
+  pending(): number;
+  hidden: boolean;
+} {
+  const waiting = new Map<number, { callback: () => void; delayMs: number }>();
   let next = 1;
+  let time = 0;
+  let lastProgress = 0;
   return {
     hidden: false,
+    now: () => time,
+    lastProgressMs: () => lastProgress,
     set: (callback, delayMs) => {
-      expect(delayMs).toBe(START_DEADLINE_MS);
-      waiting.set(next, callback);
+      waiting.set(next, { callback, delayMs });
       next += 1;
       return next - 1;
     },
@@ -24,10 +32,14 @@ function fakeClock(): DeadlineClock & { fire(): void; pending(): number; hidden:
     isHidden() {
       return this.hidden;
     },
-    fire: () => {
+    fire: (stepJustFinished = false) => {
       const due = [...waiting.values()];
       waiting.clear();
-      for (const callback of due) callback();
+      for (const { callback, delayMs } of due) {
+        time += delayMs;
+        if (stepJustFinished) lastProgress = time;
+        callback();
+      }
     },
     pending: () => waiting.size,
   };
@@ -50,11 +62,12 @@ describe('withStartDeadline', () => {
     expect(clock.pending()).toBe(0);
   });
 
-  it('fails with a named error when stuck', async () => {
+  it('fails with a named error when nothing moves for the silence limit', async () => {
     const clock = fakeClock();
     const started = withStartDeadline(NEVER, clock);
     clock.fire();
     await expect(started).rejects.toThrow(MatchStartTimeoutError);
+    expect(clock.now()).toBe(START_SILENCE_MS);
   });
 
   it('does not count time in a hidden tab', async () => {
@@ -66,5 +79,42 @@ describe('withStartDeadline', () => {
     clock.hidden = false;
     clock.fire();
     await expect(started).rejects.toThrow(MatchStartTimeoutError);
+  });
+
+  it('keeps waiting on a slow phone while steps are still advancing', async () => {
+    const clock = fakeClock();
+    let failed = false;
+    withStartDeadline(NEVER, clock).catch(() => {
+      failed = true;
+    });
+    clock.fire(true);
+    clock.fire(true);
+    await Promise.resolve();
+    expect(clock.now()).toBeGreaterThan(START_SILENCE_MS);
+    expect(clock.pending()).toBe(1);
+    expect(failed).toBe(false);
+  });
+
+  it('still fails when steps stop partway', async () => {
+    const clock = fakeClock();
+    const started = withStartDeadline(NEVER, clock);
+    clock.fire(true);
+    clock.fire();
+    await expect(started).rejects.toThrow(MatchStartTimeoutError);
+  });
+
+  it('gives up at the hard limit however busy the steps look', async () => {
+    const clock = fakeClock();
+    const started = withStartDeadline(NEVER, clock);
+    let settled = false;
+    started.catch(() => {
+      settled = true;
+    });
+    for (let i = 0; i < 40 && !settled; i += 1) {
+      clock.fire(true);
+      await Promise.resolve();
+    }
+    await expect(started).rejects.toThrow(MatchStartTimeoutError);
+    expect(clock.now()).toBeLessThanOrEqual(START_HARD_LIMIT_MS);
   });
 });

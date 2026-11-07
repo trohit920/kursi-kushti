@@ -1,9 +1,9 @@
 /**
  * Builds the page and GPU resources of one match, and takes them all down again. Getting the view ready
  * can take a moment and happens first, with the canvas left to whichever screen has it; the canvas, HUD, the keyboard listeners, the
- * gamepad reader and, against the AI, the on-screen keys open only when the match really starts, so no
- * input is taken early. Hotseat has no on-screen keys, as they would suit only one of the two players
- * (ruling R22). The pause button sits under the timer in both modes.
+ * gamepad reader and the on-screen keys open only when the match really starts, so no input is taken
+ * early. Against the AI one set of keys shows; in 2 Players each player has a set on touch, left and right,
+ * so nobody needs a keyboard or a pad, though both still work. The pause button sits under the timer.
  */
 
 import type { GameEvent } from '../core/types';
@@ -13,9 +13,10 @@ import { prepareMatchView } from '../render/matchPreparation';
 import type { MatchView } from '../render/matchView';
 import { noteFrameTime } from '../render/qualitySetting';
 import { type RendererHost, rendererHost } from '../render/rendererHost';
+import { DuoKeys } from '../ui/duoKeys';
 import { Hud } from '../ui/hud';
 import { buildPauseButton } from '../ui/pauseButton';
-import { ScreenKeys } from '../ui/screenKeys';
+import { type ReadyKeys, ScreenKeys } from '../ui/screenKeys';
 import { touchMode } from '../ui/touchMode';
 import type { MatchSession, MatchSetup } from './game';
 
@@ -49,6 +50,7 @@ function openSession(
   const pauseButton = buildPauseButton(onPause);
   const hud = new Hud(hudRoot, names, isAi, setup.introLabel ?? null, pauseButton);
   const screenKeys = isAi ? new ScreenKeys(hudRoot, keyboard, KEY_LAYOUTS[0]) : null;
+  const duoKeys = isAi ? null : new DuoKeys(hudRoot, keyboard);
   const eventLog: GameEvent[] = [];
   let resumeTimer: ReturnType<typeof setTimeout> | undefined;
   return {
@@ -58,11 +60,14 @@ function openSession(
     hud: {
       update: (state, elapsedMs) => {
         noteFrameTime(elapsedMs ?? 0);
-        const mine = hud.update(state, elapsedMs).fighters[0];
-        screenKeys?.update(state.phase !== 'matchEnd', {
-          special: mine.specialReady,
-          super: mine.superReady,
+        const [first, second] = hud.update(state, elapsedMs).fighters;
+        const visible = state.phase !== 'matchEnd';
+        const ready = (fighter: typeof first): ReadyKeys => ({
+          special: fighter.specialReady,
+          super: fighter.superReady,
         });
+        screenKeys?.update(visible, ready(first));
+        duoKeys?.update(visible, [ready(first), ready(second)]);
       },
       consume: (events, state) => {
         hud.consume(events, state);
@@ -85,6 +90,7 @@ function openSession(
       stopWatchingTouch();
       keyboard.dispose();
       screenKeys?.dispose();
+      duoKeys?.dispose();
       hud.dispose();
       pauseButton.remove();
       matchView.dispose();
@@ -105,6 +111,7 @@ export async function prepareMatch(
     visuals: [setup.defs[0].visual, setup.defs[1].visual],
     arenaId: setup.arena,
     hasScreenKeys: setup.mode === 'ai',
+    twoPlayerKeys: setup.mode === 'hotseat',
     isTouch: () => touchMode().isTouch(),
     rules: setup.rules ?? null,
   });

@@ -8,6 +8,8 @@ import {
   capForDevice,
   DEFAULT_QUALITY_TIER,
   type DeviceHints,
+  highestTierFor,
+  paintedMapBudget,
   QUALITY_TIERS,
   type QualityConfig,
   type QualityTier,
@@ -49,6 +51,11 @@ export function activeQuality(): QualityConfig {
   return configOf(activeTier);
 }
 
+/** The most bytes of painted maps this device should keep. */
+export function paintedMapLimit(): number {
+  return paintedMapBudget(hints);
+}
+
 /** Reads the device's hints and picks the starting tier; call once at boot, before anything draws. */
 export function startQualityFromDevice(): void {
   const { deviceMemory } = navigator as Navigator & { deviceMemory?: number };
@@ -59,7 +66,7 @@ export function startQualityFromDevice(): void {
     pixelRatio: window.devicePixelRatio,
   };
   const tier = startingTier(hints);
-  governor = new QualityGovernor(tier);
+  governor = new QualityGovernor(tier, highestTierFor(hints));
   activeTier = tier;
   document.addEventListener('visibilitychange', () => governor?.forgetRecent());
 }

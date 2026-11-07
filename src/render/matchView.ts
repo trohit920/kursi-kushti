@@ -31,6 +31,7 @@ import {
   type SeenPoint,
   safeFrameFor,
 } from './cameraFraming';
+import { safeFrameForDuo } from './duoFraming';
 import { createSlot, type FighterSlot, roarOf, SHADOW_OPACITY } from './fighterSlots';
 import { Fx, type ShakeOffset } from './fx';
 import { ARENA_SHADOW_BOUNDS, LightRig } from './lighting';
@@ -89,6 +90,7 @@ export interface MatchViewOptions {
   /** The tier the arena was built at, which says where it goes back on the shelf. */
   builtAt: QualityConfig;
   hasScreenKeys: boolean;
+  twoPlayerKeys: boolean;
   isTouch(): boolean;
   /** The rules of the match, whose scenery is built ahead of time. */
   rules: RulesKind | null;
@@ -124,6 +126,7 @@ export class MatchView {
   private readonly wanted = new FrameSubjects();
   private readonly held = new FrameSubjects();
   private readonly hasScreenKeys: boolean;
+  private readonly twoPlayerKeys: boolean;
   private readonly isTouch: () => boolean;
   private safe: SafeFrame = safeFrameFor(1, 1, false);
   private readonly fx: Fx;
@@ -141,6 +144,7 @@ export class MatchView {
     this.arenaId = options.arenaId;
     this.builtAt = options.builtAt;
     this.hasScreenKeys = hasScreenKeys;
+    this.twoPlayerKeys = options.twoPlayerKeys;
     this.isTouch = isTouch;
     const quality = activeQuality();
     this.renderer = host.renderer;
@@ -461,7 +465,11 @@ export class MatchView {
     this.host.fit(width, height, pixelRatioFor(quality, window.devicePixelRatio));
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.safe = safeFrameFor(width, height, this.hasScreenKeys, this.isTouch(), safeAreaInsets());
+    const touch = this.isTouch();
+    this.safe =
+      this.twoPlayerKeys && touch
+        ? safeFrameForDuo(width, height, safeAreaInsets())
+        : safeFrameFor(width, height, this.hasScreenKeys, touch, safeAreaInsets());
   }
 
   /** Follows the window; redraws, as resizing blanks a paused canvas. */

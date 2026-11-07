@@ -8,11 +8,10 @@ import { type MapRequest, mapsForArena, WEAVE_SIZE } from './arenaMaps';
 import { ByteBudgetCache } from './byteBudgetCache';
 import { paintMaps } from './mapPainter';
 import type { MapKind, SurfaceMaps } from './proceduralMaps';
+import { paintedMapLimit } from './qualitySetting';
+import { noteStartProgress } from './startProgress';
 
-/** Most bytes of painted maps kept, which is every arena at a phone's tiers with room to spare. */
-const PAINTED_BYTES_LIMIT = 48 * 1024 * 1024;
-
-const painted = new ByteBudgetCache<SurfaceMaps>(PAINTED_BYTES_LIMIT);
+const painted = new ByteBudgetCache<SurfaceMaps>(paintedMapLimit);
 const painting = new Map<string, Promise<void>>();
 
 /** The key of a kind's bytes at a size. */
@@ -34,6 +33,7 @@ function paintAhead({ kind, size }: MapRequest): Promise<void> {
   const started = paintMaps(kind, size).then((maps) => {
     painted.set(key, maps, mapBytes(maps));
     painting.delete(key);
+    noteStartProgress();
   });
   painting.set(key, started);
   return started;
@@ -44,8 +44,21 @@ export async function paintArenaMaps(arena: ArenaId, textureSize: number): Promi
   await Promise.all(mapsForArena(arena, textureSize).map(paintAhead));
 }
 
-/** Paints the cloth weave every figure wears, which even a menu stage needs. */
+/**
+ * Keeps an arena's maps from being let go while a match is built on them, so the build never finds one
+ * missing and paints it on the main thread. The result lets them go again.
+ */
+export function holdArenaMaps(arena: ArenaId, textureSize: number): () => void {
+  const keys = mapsForArena(arena, textureSize).map(({ kind, size }) => paintKey(kind, size));
+  for (const key of keys) painted.hold(key);
+  return () => {
+    for (const key of keys) painted.release(key);
+  };
+}
+
+/** Paints the cloth weave every figure wears, which even a menu stage needs; it is never let go. */
 export function paintWeave(): Promise<void> {
+  painted.hold(paintKey('weave', WEAVE_SIZE));
   return paintAhead({ kind: 'weave', size: WEAVE_SIZE });
 }
 

@@ -3,6 +3,11 @@
  * position on the joystick becomes the four direction keys, diagonals included.
  */
 
+import type { KeyLayout } from './keyboard';
+
+/** The directions in the order their keys change. */
+const STICK_DIRECTIONS = ['left', 'right', 'up', 'down'] as const;
+
 /** The four directions a joystick can hold. */
 export interface StickDirs {
   left: boolean;
@@ -22,11 +27,14 @@ const SECTOR_SIN = 0.383;
 /** Slack on the sector edge once a direction is held, so a thumb on the edge does not flicker. */
 const SECTOR_HYSTERESIS = 0.08;
 
+/** A key going down or coming up. */
+export interface StickKeyChange {
+  code: string;
+  down: boolean;
+}
+
 /** The kinds of pointer a browser reports. */
 export type PointerKind = 'mouse' | 'touch' | 'pen';
-
-/** Players needed for hotseat: two, each on a keyboard half or a pad. */
-const HOTSEAT_PADS = 2;
 
 /**
  * What the page knows about how it is being used. The touch controls follow the last pointer kind
@@ -37,7 +45,6 @@ const HOTSEAT_PADS = 2;
 export class TouchState {
   private coarse: boolean;
   private lastKind: PointerKind | null = null;
-  private keyUsed = false;
 
   constructor(coarsePrimary: boolean) {
     this.coarse = coarsePrimary;
@@ -54,11 +61,6 @@ export class TouchState {
     return this.coarse;
   }
 
-  /** True once a physical key has been pressed. */
-  keyboardUsed(): boolean {
-    return this.keyUsed;
-  }
-
   /** Records the primary pointer kind. */
   setCoarse(coarsePrimary: boolean): boolean {
     const changed = this.coarse !== coarsePrimary;
@@ -72,22 +74,6 @@ export class TouchState {
     this.lastKind = kind;
     return before !== this.isTouch();
   }
-
-  /** Records a physical key press. */
-  keyPressed(): boolean {
-    const changed = !this.keyUsed;
-    this.keyUsed = true;
-    return changed;
-  }
-}
-
-/** True when a 2 Players match cannot be played: touch only, fewer than two pads, no keyboard seen. */
-export function hotseatNeedsDevices(
-  isTouch: boolean,
-  padCount: number,
-  keyboardUsed: boolean,
-): boolean {
-  return isTouch && padCount < HOTSEAT_PADS && !keyboardUsed;
 }
 
 /** True when a phone held upright may hear once that sideways is bigger; never during a match. */
@@ -124,4 +110,20 @@ export function stickDirections(
     up: ny < -edge(previous.up),
     down: ny > edge(previous.down),
   };
+}
+
+/** The keys that change between two stick positions, in the layout of the player who owns the stick. */
+export function stickKeyChanges(
+  held: StickDirs,
+  next: StickDirs,
+  layout: KeyLayout,
+): StickKeyChange[] {
+  const changes: StickKeyChange[] = [];
+  for (const direction of STICK_DIRECTIONS) {
+    const code = layout[direction][0];
+    if (next[direction] !== held[direction] && code !== undefined) {
+      changes.push({ code, down: next[direction] });
+    }
+  }
+  return changes;
 }

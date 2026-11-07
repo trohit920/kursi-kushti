@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  hotseatNeedsDevices,
   NO_STICK,
   type StickDirs,
   shouldOfferLandscapeHint,
@@ -64,23 +63,8 @@ describe('TouchState', () => {
     expect(state.pointer('mouse')).toBe(false);
     expect(state.pointer('touch')).toBe(true);
     expect(state.pointer('touch')).toBe(false);
-    expect(state.keyPressed()).toBe(true);
-    expect(state.keyPressed()).toBe(false);
-    expect(state.keyboardUsed()).toBe(true);
     expect(state.setCoarse(false)).toBe(false);
     expect(state.setCoarse(true)).toBe(true);
-  });
-});
-
-describe('hotseatNeedsDevices', () => {
-  it.each([
-    [true, 0, false, true],
-    [true, 1, false, true],
-    [true, 2, false, false],
-    [true, 0, true, false],
-    [false, 0, false, false],
-  ])('touch=%s pads=%i keyboard=%s gives %s', (touch, pads, keyboard, expected) => {
-    expect(hotseatNeedsDevices(touch, pads, keyboard)).toBe(expected);
   });
 });
 

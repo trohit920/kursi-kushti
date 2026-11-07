@@ -129,7 +129,7 @@ body.touch-ui .step-button::after {
   }
 }
 
-/* Pre-match: a touch line instead of keys against the AI, and the hotseat device message. */
+/* Pre-match: on touch, a line about the screen instead of a list of keys. */
 .prematch-touch-line {
   display: none;
   max-width: 22ch;
@@ -139,26 +139,11 @@ body.touch-ui .step-button::after {
   line-height: 1.3;
 }
 
-body.touch-ui .vs-ai .prematch-touch-line {
+body.touch-ui .prematch-touch-line {
   display: block;
 }
 
-body.touch-ui .vs-ai .prematch-side.side-0 .controls-list {
-  display: none;
-}
-
-.prematch-gate {
-  grid-column: 1 / -1;
-  grid-row: 3;
-  margin: 0;
-  padding: 8px 12px;
-  color: var(--marigold);
-  font-size: clamp(14px, 2.8vh, 20px);
-  font-weight: 700;
-  text-align: center;
-}
-
-.prematch-gate[hidden] {
+body.touch-ui .prematch-side .controls-list {
   display: none;
 }
 

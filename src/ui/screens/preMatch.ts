@@ -1,9 +1,10 @@
 /**
  * The moment before a fight: both fighters by name, the keys each player uses, and the button that
- * starts it. Hotseat lists both layouts here, because hotseat has no on-screen keys.
+ * starts it. 2 Players lists both key layouts here, or on touch says which half of the screen is whose.
  */
 
 import type { KeyLayout } from '../../input/keyboard';
+import { TWO_PLAYER_TOUCH_LINES } from '../copy';
 import { controlsRows } from '../keyNames';
 import { REMATCH_ARM_DELAY_MS } from '../rematchGuard';
 import type { Screen } from '../router';
@@ -19,15 +20,6 @@ export interface PreMatchSide {
   owner: string;
 }
 
-/** Says whether the fight can start with the devices at hand, and when that changes. */
-export interface PreMatchGate {
-  /** True while the fight must not start, with the reason on screen. */
-  blocked(): boolean;
-  /** Calls back when the answer may have changed; returns the way to stop listening. */
-  subscribe(listener: () => void): () => void;
-}
-
-const GATE_MESSAGE = '2 Players needs a keyboard or two gamepads.';
 const TOUCH_LINE = 'Left stick walks. Tap Jump, Punch, Kick, Special, Super or Parry.';
 
 /** What the pre-match screen shows. */
@@ -38,18 +30,22 @@ export interface PreMatchOptions {
   onFight(): void;
   /** Null when this moment cannot be left. */
   onBack: (() => void) | null;
-  /** Blocks Fight while the devices cannot play this match; absent means never blocked. */
-  gate?: PreMatchGate;
 }
 
-/** Builds a player's column: owner, fighter name and key list. */
-function buildSide(side: PreMatchSide, index: number): HTMLElement {
+/** What touch players read for a side, or null: only the player's own side against the AI. */
+function touchLineFor(sides: PreMatchOptions['sides'], index: 0 | 1): string | null {
+  if (sides[1].layout !== null) return TWO_PLAYER_TOUCH_LINES[index];
+  return index === 0 ? TOUCH_LINE : null;
+}
+
+/** Builds a player's column: owner, fighter name, what touch players read, and key list. */
+function buildSide(side: PreMatchSide, index: number, touchLine: string | null): HTMLElement {
   const column = element('div', `prematch-side side-${index}`);
   column.append(
     element('p', 'prematch-owner', side.owner),
     element('h2', 'prematch-name', side.name),
   );
-  if (index === 0) column.append(element('p', 'prematch-touch-line', TOUCH_LINE));
+  if (touchLine !== null) column.append(element('p', 'prematch-touch-line', touchLine));
   if (side.layout !== null) column.append(buildControls(side.layout));
   return column;
 }
@@ -76,30 +72,25 @@ function buildBanner(banner: NonNullable<PreMatchOptions['banner']>): HTMLElemen
 /** Builds the pre-match screen. */
 export function preMatchScreen(options: PreMatchOptions): Screen {
   const node = screenRoot('prematch');
-  const gate = options.gate;
   if (options.sides[1].layout === null) node.classList.add('vs-ai');
   const fight = new MenuList(
     [
       {
         label: 'Fight!',
-        onSelect: () => (gate?.blocked() === true ? undefined : options.onFight()),
+        onSelect: options.onFight,
       },
     ],
     'menu-list fight-list',
     REMATCH_ARM_DELAY_MS,
+    true,
   );
-  const message = element('p', 'prematch-gate', GATE_MESSAGE);
-  message.setAttribute('role', 'status');
-  const refresh = (): void => {
-    const blocked = gate?.blocked() === true;
-    message.hidden = !blocked;
-    fight.node.hidden = blocked;
-  };
-  refresh();
-  const stop = gate?.subscribe(refresh);
   if (options.onBack !== null) node.append(backButton(options.onBack));
   if (options.banner !== null) node.append(buildBanner(options.banner));
-  node.append(buildSide(options.sides[0], 0), buildSide(options.sides[1], 1), message, fight.node);
+  node.append(
+    buildSide(options.sides[0], 0, touchLineFor(options.sides, 0)),
+    buildSide(options.sides[1], 1, touchLineFor(options.sides, 1)),
+    fight.node,
+  );
   return {
     name: 'prematch',
     node,
@@ -108,9 +99,6 @@ export function preMatchScreen(options: PreMatchOptions): Screen {
       if (event.code === 'Escape') options.onBack?.();
       else fight.onKey(event);
     },
-    dispose: () => {
-      stop?.();
-      fight.dispose();
-    },
+    dispose: () => fight.dispose(),
   };
 }

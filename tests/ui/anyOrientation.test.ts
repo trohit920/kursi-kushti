@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PROMPT_KEYS, PROMPT_TAP } from '../../src/ui/copy';
+import { PROMPT_KEYS, PROMPT_TAP, TWO_PLAYER_TOUCH_LINES } from '../../src/ui/copy';
 
 const WIRING = readFileSync('src/app/deviceWiring.ts', 'utf8');
 const TOUCH_CSS = readFileSync('src/ui/touch.css', 'utf8');
@@ -8,6 +8,49 @@ const PHONE_CSS = readFileSync('src/ui/phone.css', 'utf8');
 const TITLE = readFileSync('src/ui/screens/title.ts', 'utf8');
 const MATCH_VIEW = readFileSync('src/render/matchView.ts', 'utf8');
 const PORTRAIT = readFileSync('src/render/portrait.ts', 'utf8');
+
+const STYLES = readFileSync('src/ui/styles.css', 'utf8');
+
+describe('the hidden attribute', () => {
+  it('wins over any display rule', () => {
+    expect(STYLES).toMatch(/\[hidden\]\s*\{[^}]*display: none !important;/);
+  });
+});
+
+describe('2 Players on any device', () => {
+  const FLOW = readFileSync('src/app/flow.ts', 'utf8');
+  const PRE_MATCH = readFileSync('src/ui/screens/preMatch.ts', 'utf8');
+  const SESSION = readFileSync('src/app/matchSession.ts', 'utf8');
+
+  it('has no gate, so Fight is always there', () => {
+    expect(FLOW).not.toContain('Gate');
+    expect(PRE_MATCH).not.toContain('needs a keyboard');
+    expect(PRE_MATCH).not.toContain('gate');
+    expect(existsSync('src/app/preMatchGate.ts')).toBe(false);
+    expect(TOUCH_CSS).not.toContain('prematch-gate');
+    expect(PHONE_CSS).not.toContain('prematch-gate');
+  });
+
+  it('opens the two player controls, fed through the second key layout', () => {
+    expect(SESSION).toContain('new DuoKeys(');
+    expect(readFileSync('src/ui/duoKeys.ts', 'utf8')).toContain('KEY_LAYOUTS');
+  });
+
+  it('tells touch players about the screen, not about keys', () => {
+    expect(TWO_PLAYER_TOUCH_LINES[0]).toMatch(/left/i);
+    expect(TWO_PLAYER_TOUCH_LINES[1]).toMatch(/right/i);
+    expect(TOUCH_CSS).toContain('body.touch-ui .prematch-touch-line');
+    expect(TOUCH_CSS).toContain('body.touch-ui .prematch-side .controls-list');
+  });
+});
+
+describe('a select dossier on a short screen', () => {
+  it('keeps its action in view and gives up the long text first', () => {
+    expect(PHONE_CSS).toMatch(/\.dossier\s*\{[^}]*overflow: hidden/);
+    expect(PHONE_CSS).toMatch(/\.dossier-moves\s*\{\s*display: none/);
+    expect(PHONE_CSS).toMatch(/\.dossier-action\s*\{[^}]*flex: none/);
+  });
+});
 
 describe('playing in any orientation', () => {
   it('has no cover, and nothing that pauses on a turn', () => {

@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { problemsIn } from '../../scripts/checkChunks';
+import { problemsIn } from '../../scripts/chunkSyntax.mjs';
 
 describe('the built chunk check', () => {
   it.each([
@@ -25,5 +26,14 @@ describe('the built chunk check', () => {
     ['a word in a string', "const s = 'static { structuredClone }';"],
   ])('passes %s', (_name, code) => {
     expect(problemsIn(code)).toEqual([]);
+  });
+});
+
+describe('the build step', () => {
+  it('runs the check with plain node, with nothing that can silently skip it', () => {
+    const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
+    expect(packageJson.scripts.build).toBe('vite build && node scripts/checkChunks.mjs');
+    expect(packageJson.engines.node).toBeTruthy();
+    expect(readFileSync('scripts/checkChunks.mjs', 'utf8')).not.toContain('import.meta.main');
   });
 });

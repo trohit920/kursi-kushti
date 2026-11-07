@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import type { LightRig } from './lighting';
 import type { RendererHost } from './rendererHost';
+import { noteStartProgress } from './startProgress';
 
 /** Longest one run of compiling before giving way, in ms. */
 const COMPILE_SLICE_MS = 6;
@@ -29,7 +30,13 @@ export interface WarmPacing {
 }
 
 /** The pace behind a loading screen, when someone is waiting for the result. */
-export const PROMPT_PACING: WarmPacing = { pace: giveWay, drawInParts: false };
+export const PROMPT_PACING: WarmPacing = {
+  pace: () => {
+    noteStartProgress();
+    return giveWay();
+  },
+  drawInParts: false,
+};
 
 /** One mesh per distinct material and kind of mesh, which is all the programs a scene needs. */
 function programHolders(scene: THREE.Object3D): THREE.Mesh[] {

@@ -11,11 +11,12 @@ describe('a failed load of the game files', () => {
     expect(cause).toMatch(/Reload/);
   });
 
-  it('does not offer a reload when the browser could not read the code', () => {
+  it('names an old browser when the code could not be read, and a reload only for a recent one', () => {
     const cause = plainCause(new RuntimeUnsupportedError());
     expect(cause).toMatch(/too old/);
     expect(cause).toMatch(/iOS 15/);
-    expect(cause).not.toMatch(/reload/i);
+    expect(cause).toMatch(/if this browser is recent, press Reload/);
+    expect(cause).not.toMatch(/connection/);
   });
 });
 

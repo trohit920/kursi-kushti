@@ -1,0 +1,132 @@
+/*
+ * 2 Players on one touch screen. Player 1 holds the left half and player 2 the right, mirrored so each
+ * stick is under the outer thumb. On a tall screen each player's stick sits above their buttons, side by
+ * side along the bottom, which keeps every button at 44px and the whole fight above them. Sizes: controlSizes.ts.
+ */
+
+#screen-keys.duo {
+  --screen-key-size: var(--duo-key);
+  --joystick-size: var(--duo-stick);
+  --screen-key-gap: 4px;
+  display: none;
+  gap: 8px;
+  padding: 0 max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+
+body.touch-ui #screen-keys.duo {
+  display: flex;
+}
+
+body.touch-ui #screen-keys.duo[hidden] {
+  display: none;
+}
+
+.duo-player {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.duo-player.player-0 {
+  --duo-colour: var(--teal);
+  --duo-tint: #c4f3ee;
+}
+
+.duo-player.player-1 {
+  --duo-colour: var(--magenta);
+  --duo-tint: #ffcfe6;
+  flex-direction: row-reverse;
+}
+
+.duo-player .screen-keys-fight {
+  display: grid;
+  grid-template-columns: repeat(3, var(--screen-key-size));
+  grid-template-rows: repeat(2, var(--screen-key-size));
+  gap: var(--screen-key-gap);
+}
+
+/* The same places for player 2, read from the other side. */
+.duo-player.player-1 .screen-keys-fight {
+  direction: rtl;
+}
+
+.duo-player .screen-keys-cluster.face {
+  display: contents;
+}
+
+.duo-player .screen-key[data-slot] {
+  position: static;
+  width: var(--screen-key-size);
+  height: var(--screen-key-size);
+  min-height: 0;
+  flex-direction: column;
+  border-color: var(--duo-colour);
+  border-radius: 10px;
+  background: var(--duo-tint);
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--ink);
+}
+
+.duo-player .screen-key[data-slot].down {
+  background: var(--ink);
+  box-shadow: 0 1px 0 var(--ink);
+  color: var(--paper);
+}
+
+.duo-player .screen-key[data-slot="faceLeft"] {
+  grid-area: 2 / 1;
+}
+
+.duo-player .screen-key[data-slot="faceBottom"] {
+  grid-area: 2 / 2;
+}
+
+.duo-player .screen-key[data-slot="jumpButton"] {
+  grid-area: 2 / 3;
+}
+
+.duo-player .screen-key[data-slot="faceRight"] {
+  grid-area: 1 / 1;
+}
+
+.duo-player .screen-key[data-slot="faceTop"] {
+  grid-area: 1 / 2;
+}
+
+.duo-player .screen-key[data-slot="shoulder"] {
+  grid-area: 1 / 3;
+}
+
+body.touch-ui .duo-player .screen-key[data-slot] .screen-key-caption {
+  font-size: max(9px, calc(var(--screen-key-size) * 0.2));
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.duo-player .joystick {
+  border-color: var(--duo-colour);
+}
+
+.duo-player .joystick-knob,
+.duo-player .joystick.active .joystick-knob {
+  border-color: var(--duo-colour);
+  background: var(--duo-tint);
+}
+
+@media (max-aspect-ratio: 6 / 5) {
+  .duo-player,
+  .duo-player.player-1 {
+    flex-direction: column;
+    gap: var(--screen-key-gap);
+  }
+
+  .duo-player.player-0 {
+    align-items: flex-start;
+  }
+
+  .duo-player.player-1 {
+    align-items: flex-end;
+  }
+}

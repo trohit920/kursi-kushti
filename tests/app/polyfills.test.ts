@@ -3,9 +3,9 @@ import { installPolyfills, type PolyfillScope } from '../../src/app/polyfills';
 import { audioContextClass } from '../../src/audio/audioManager';
 import { capturePointer } from '../../src/input/pointerCapture';
 
-/** A scope with neither of the newer methods. */
+/** A scope without the newer method. */
 function oldScope(): PolyfillScope {
-  return { Object: {}, Array: { prototype: {} } } as unknown as PolyfillScope;
+  return { Object: {} } as unknown as PolyfillScope;
 }
 
 describe('installPolyfills', () => {
@@ -30,22 +30,11 @@ describe('installPolyfills', () => {
     }
   });
 
-  it('gives an old browser Array.prototype.at, counting back from the end', () => {
-    const scope = oldScope();
-    installPolyfills(scope);
-    const { at } = scope.Array.prototype;
-    expect(at.call([1, 2, 3], -1)).toBe(3);
-    expect(at.call([1, 2, 3], 0)).toBe(1);
-    expect(at.call([1, 2, 3], 9)).toBeUndefined();
-  });
-
-  it('leaves a browser that has them alone', () => {
+  it('leaves a browser that has it alone', () => {
     const own = (): boolean => true;
-    const at = (): number => 7;
-    const scope = { Object: { hasOwn: own }, Array: { prototype: { at } } };
+    const scope = { Object: { hasOwn: own } };
     installPolyfills(scope as unknown as PolyfillScope);
     expect(scope.Object.hasOwn).toBe(own);
-    expect(scope.Array.prototype.at).toBe(at);
   });
 });
 
