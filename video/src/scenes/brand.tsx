@@ -22,7 +22,10 @@ export function headlineFont(lang: Lang): string {
   return lang === 'hi' ? HINDI_FONT : DISPLAY_FONT;
 }
 
-/** The NETA / BRAWLS logo at a given font size in pixels. */
+/** The game's name in Devanagari, shown under the English logo. */
+export const GAME_NAME_HINDI = 'कुर्सी कुश्ती';
+
+/** The KURSI / KUSHTI logo with its Hindi line, at a given font size in pixels. */
 export const Logo: React.FC<{size: number}> = ({size}) => (
   <div
     style={{
@@ -45,7 +48,7 @@ export const Logo: React.FC<{size: number}> = ({size}) => (
         textShadow: `0.05em 0.05em 0 ${INK}`,
       }}
     >
-      Neta
+      Kursi
     </span>
     <span
       style={{
@@ -58,7 +61,22 @@ export const Logo: React.FC<{size: number}> = ({size}) => (
         transform: 'skewX(-7deg)',
       }}
     >
-      Brawls
+      Kushti
+    </span>
+    <span
+      style={{
+        marginTop: '0.12em',
+        marginLeft: '0.5em',
+        fontFamily: HINDI_FONT,
+        fontSize: '0.3em',
+        fontWeight: 700,
+        lineHeight: 1.3,
+        textTransform: 'none',
+        color: PAPER,
+        textShadow: `0.06em 0.06em 0 ${INK}`,
+      }}
+    >
+      {GAME_NAME_HINDI}
     </span>
   </div>
 );

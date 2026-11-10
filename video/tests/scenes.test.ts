@@ -9,13 +9,13 @@ describe('musicVolume', () => {
   it('is full away from speech and at least 8 dB down inside it', () => {
     const full = musicVolume(10, windows);
     const ducked = musicVolume(130, windows);
-    expect(full).toBeCloseTo(0.9, 6);
+    expect(full).toBeCloseTo(1, 6);
     expect(20 * Math.log10(full / ducked)).toBeGreaterThanOrEqual(8);
   });
 
   it('ramps rather than jumps at the edges', () => {
     const edge = musicVolume(97, windows);
-    expect(edge).toBeLessThan(0.9);
+    expect(edge).toBeLessThan(1);
     expect(edge).toBeGreaterThan(musicVolume(130, windows));
   });
 

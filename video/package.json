@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Remotion project for the Neta Brawls 90-second introduction videos.",
+  "description": "Remotion project for the Kursi Kushti 90-second introduction videos.",
   "scripts": {
     "studio": "remotion studio",
     "render:test": "remotion render TestCard out/test.mp4",

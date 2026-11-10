@@ -1,7 +1,7 @@
 // Timeline rules from SCRIPT.md: coverage, logo moments, verbatim final copy, and voiceover fit.
 import {existsSync, readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {coverageProblems, voFitProblems} from '../src/timeline/check';
+import {coverageProblems, voFitProblems, voOverlapProblems} from '../src/timeline/check';
 import {
   CORNER_LOGO_FROM,
   DISCLAIMER_EN,
@@ -42,6 +42,10 @@ describe('timeline', () => {
     expect(last.end).toBe(TOTAL_FRAMES);
   });
 
+  it('flags a line that starts over the previous one', () => {
+    expect(voOverlapProblems('en', {'s11-devices': 10, 's12-six': 1}, [SHOTS[10], SHOTS[11]])).toHaveLength(1);
+  });
+
   it('flags a line too long for its shot', () => {
     expect(voFitProblems('en', {'s02-logo': 9}, [SHOTS[1]])).toHaveLength(1);
     expect(voFitProblems('en', {'s02-logo': 1}, [SHOTS[1]])).toEqual([]);
@@ -52,6 +56,7 @@ describe('timeline', () => {
     it.runIf(existsSync(file))(`fits every ${lang} voiceover line inside its shot`, () => {
       const durations = JSON.parse(readFileSync(file, 'utf8')) as Record<string, number>;
       expect(voFitProblems(lang, durations)).toEqual([]);
+      expect(voOverlapProblems(lang, durations)).toEqual([]);
     });
   }
 });

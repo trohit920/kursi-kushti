@@ -23,7 +23,7 @@ export interface Shot {
   text: PerLang<string[]>;
   /** Voiceover line, or empty for none. */
   vo: PerLang<string>;
-  /** Frames after the shot start before the voiceover begins. */
+  /** Frames after the shot start before the voiceover begins; negative starts it under the previous shot. */
   voDelay: number;
   /** Full-size logo appearance at the shot start. */
   logo: LogoMoment | null;
@@ -62,7 +62,7 @@ export const SHOTS: Shot[] = [
     start: 90,
     end: 180,
     text: {en: [], hi: []},
-    vo: {en: 'Neta Brawls.', hi: 'नेता ब्रॉल्स।'},
+    vo: {en: 'Kursi Kushti.', hi: 'कुर्सी कुश्ती।'},
     voDelay: 12,
     logo: 'slam',
   },
@@ -197,8 +197,9 @@ export const SHOTS: Shot[] = [
       en: [TAGLINE.en, CALL_TO_ACTION.en, DISCLAIMER.en],
       hi: [TAGLINE.hi, CALL_TO_ACTION.hi, DISCLAIMER.hi, DISCLAIMER_EN],
     },
-    vo: {en: `Neta Brawls. ${TAGLINE.en}`, hi: TAGLINE.hi},
-    voDelay: 3,
+    vo: {en: `Kursi Kushti. ${TAGLINE.en}`, hi: `कुर्सी कुश्ती। ${TAGLINE.hi}`},
+    // Starts 1 s early, over the end of the six-leaders shot, so the name lands as the logo appears.
+    voDelay: -30,
     logo: 'final',
   },
 ];

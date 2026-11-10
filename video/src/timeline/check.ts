@@ -38,3 +38,18 @@ export function voFitProblems(lang: Lang, durations: Durations, shots: Shot[] = 
   }
   return problems;
 }
+
+/** No voiceover line may start before the previous line has finished. */
+export function voOverlapProblems(lang: Lang, durations: Durations, shots: Shot[] = SHOTS): string[] {
+  const problems: string[] = [];
+  let previousEnd = 0;
+  let previousId = '';
+  for (const shot of shots) {
+    if (shot.vo[lang] === '') continue;
+    const start = shot.start + shot.voDelay;
+    if (start < previousEnd) problems.push(`${shot.id}: ${lang} line starts before ${previousId} ends`);
+    previousEnd = start + Math.ceil((durations[shot.id] ?? 0) * FPS);
+    previousId = shot.id;
+  }
+  return problems;
+}

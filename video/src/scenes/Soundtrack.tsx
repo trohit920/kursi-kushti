@@ -9,10 +9,10 @@ import hiDurations from '../../public/vo/hi/durations.json';
 import {FPS, type Lang, SHOTS} from '../timeline/shots.ts';
 
 /** Piper peaks at full scale; leave headroom. */
-const VOICE_VOLUME = 0.85;
-const MUSIC_FULL = 0.9;
+const VOICE_VOLUME = 1;
+const MUSIC_FULL = 1;
 /** About 10 dB down while someone speaks. */
-const MUSIC_DUCKED = 0.28;
+const MUSIC_DUCKED = 0.31;
 /** Ramp length into and out of a duck, in frames. */
 const DUCK_RAMP = 6;
 
