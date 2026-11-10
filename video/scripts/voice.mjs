@@ -8,7 +8,8 @@ import {analyseWav} from './wav.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Piper binary from the BandCraft project (read-only); override with PIPER_EXE.
-const DEFAULT_PIPER_EXE = 'D:/poc/video/piper/piper/piper.exe';
+/** Piper unpacked into tools/piper (git-ignored); override with PIPER_EXE. */
+const DEFAULT_PIPER_EXE = resolve(ROOT, 'tools', 'piper', process.platform === 'win32' ? 'piper.exe' : 'piper');
 const MIN_AUDIBLE_RMS = 0.005;
 // Piper peak-normalises to full scale, so a handful of full-scale samples is normal; many means real clipping.
 const MAX_FULL_SCALE_SAMPLES = 5;

@@ -1,8 +1,8 @@
-# Neta Brawls intro videos: notes
+# Kursi Kushti (formerly Neta Brawls) intro videos: notes
 
 ## Tooling
 - Remotion 4.0.290 (`remotion`, `@remotion/cli`), react 18.3.1, TypeScript 5.6.3, Vitest. npm cache is `.npm-cache` (see `.npmrc`).
-- Piper binary (read-only, other project): `D:/poc/video/piper/piper/piper.exe`; override with `PIPER_EXE`.
+- Piper binary: `tools/piper/` (git-ignored, Windows build copied in 2026-11-10); override with `PIPER_EXE`. Output varies slightly run to run.
 - Voices live in `voices/` (git-ignored). Catalogue snapshot: `voices/voices.json` from `https://huggingface.co/rhasspy/piper-voices/resolve/main/voices.json` (180 voices).
 - Voice line: `node scripts/voice.mjs <voice-name> <text-file> <out.wav>` prints duration, peak, rms, full-scale sample count.
 - Piper peak-normalises output to full scale (peak 0.99997), so mix with volume headroom (TestCard uses 0.8).

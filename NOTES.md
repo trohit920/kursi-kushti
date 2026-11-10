@@ -303,3 +303,9 @@
 - Ruling: R53 Owner again asked for real-life faces. Limit held and stated; Stage B proceeds with stylised caricatures for all 13 leaders plus closer camera. Further likeness route remains a human artist.
 - Ruling: R54 Equal treatment beats likeness where they conflict: Gavel's lips, nose, smile, and skin normalised; expressions equalised across party groups; Shaw and Ribbon costumes pulled from a religious read; body extremes narrowed. Gavel passive renamed Veteran. Grid-overlay reference measuring stopped; it exceeded "study", and face numbers partly follow those ratios; owner told. Cost: some likeness lost, e.g. Gavel's.
 - Ruling: R55 Hurried first start at 4x CPU, about 1.7 s behind a loading screen, measured differently by two agents (implementer: 770 ms slower than base; reviewer: within noise), accepted for now and to be measured on a real phone; jump-order tile taps of 187-414 ms at 4x accepted. Cost: slower first fight on weak phones.
+
+## Checkpoint 2026-11-10: rename, videos, hosting plan
+- Owner renamed the game Kursi Kushti (कुर्सी कुश्ती) everywhere a player sees it: logo with a Devanagari line, page title, home-screen name, WebGL message (1e0ee2a). Storage and cache keys keep `neta-brawls-` so saves survive. `tests/ui/gameName.test.ts` pins the name.
+- Commit identity rewritten for all history to `trohit920 <trohit920@users.noreply.github.com>`; no remote yet.
+- The intro video project lives in `video/` (own package, excluded from Biome); first version and rebrand rendered. See `video/HANDOFF.md` for the full state, open items, and setup on a new machine.
+- Hosting: Cloudflare Pages project `kursikushti`, to be published by the owner from a personal laptop. The office PC is logged out; a failed wrangler attempt was fully reverted.

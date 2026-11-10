@@ -1,4 +1,6 @@
-# Neta Brawls
+# Kursi Kushti (कुर्सी कुश्ती)
+
+Formerly Neta Brawls. New machine or new session: start with `video/HANDOFF.md`, the current state and next steps for the game, the intro videos and hosting.
 
 A 2.5D brawler in the browser: Three.js for the view, a deterministic simulation core underneath, no server and no account. Progress is saved in the browser only.
 

@@ -9,7 +9,8 @@ import {SHOTS} from '../src/timeline/shots.ts';
 import {analyseWav, speechEndSec} from './wav.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_PIPER_EXE = 'D:/poc/video/piper/piper/piper.exe';
+/** Piper unpacked into tools/piper (git-ignored); override with PIPER_EXE. */
+const DEFAULT_PIPER_EXE = resolve(ROOT, 'tools', 'piper', process.platform === 'win32' ? 'piper.exe' : 'piper');
 /** Voice per language; see NOTES.md for licences. */
 const VOICES = {en: 'en_US-lessac-medium', hi: 'hi_IN-pratham-medium'};
 /** Slightly slower than Piper's default for a deadpan keynote read. */

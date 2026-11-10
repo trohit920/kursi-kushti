@@ -9,11 +9,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DEFAULT_PLAYWRIGHT =
-  'C:/Users/neo78/AppData/Local/npm-cache/_npx/9833c18b2d85bc59/node_modules/playwright-core';
-const DEFAULT_BROWSERS = 'D:/poc/pw-browsers';
-/** Full Chromium in new-headless mode; set CHROMIUM_EXE to use another build. */
-const DEFAULT_CHROMIUM = 'D:/poc/pw-browsers/chromium-1252/chrome-win64/chrome.exe';
+/** Project-local browser download folder, used unless PLAYWRIGHT_BROWSERS_PATH is set. */
+const DEFAULT_BROWSERS = join(HERE, '..', '..', '.pw-browsers');
 const GPU_ARGS = [
   '--use-angle=d3d11',
   '--enable-gpu',
@@ -24,11 +21,26 @@ const GPU_ARGS = [
 ];
 const HOOK_TIMEOUT_MS = 60000;
 
-/** Loads playwright-core from PLAYWRIGHT_CORE or the shared npx cache. */
+/** Raised when playwright-core cannot be found. */
+export class PlaywrightMissingError extends Error {
+  constructor() {
+    super(
+      'playwright-core not found. Install it in video/ (npm install --no-save playwright-core) or set PLAYWRIGHT_CORE to its folder.',
+    );
+    this.name = 'PlaywrightMissingError';
+  }
+}
+
+/** Loads playwright-core from PLAYWRIGHT_CORE, else from this project's node_modules. */
 export function loadChromium() {
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= DEFAULT_BROWSERS;
   const require = createRequire(import.meta.url);
-  return require(process.env.PLAYWRIGHT_CORE ?? DEFAULT_PLAYWRIGHT).chromium;
+  try {
+    return require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core').chromium;
+  } catch (error) {
+    if (error?.code === 'MODULE_NOT_FOUND') throw new PlaywrightMissingError();
+    throw error;
+  }
 }
 
 /** A Math.random replacement with a fixed seed (mulberry32), as page source. */
@@ -59,7 +71,8 @@ export async function launchBrowser() {
   const chromium = loadChromium();
   return chromium.launch({
     headless: true,
-    executablePath: process.env.CHROMIUM_EXE ?? DEFAULT_CHROMIUM,
+    // Unset means Playwright's own downloaded Chromium; CHROMIUM_EXE picks another build.
+    executablePath: process.env.CHROMIUM_EXE,
     args: GPU_ARGS,
   });
 }
