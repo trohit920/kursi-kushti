@@ -3,7 +3,7 @@
  * is the page footer, which this screen shows large.
  */
 
-import { PROMPT_KEYS, PROMPT_TAP } from '../copy';
+import { GAME_NAME, GAME_NAME_HINDI, PROMPT_KEYS, PROMPT_TAP } from '../copy';
 import type { Screen } from '../router';
 import { element, screenRoot } from './dom';
 
@@ -13,7 +13,12 @@ const FUNCTION_KEY = /^F\d+$/;
 /** Builds the logo type; other screens reuse it smaller. */
 export function buildLogo(): HTMLElement {
   const logo = element('div', 'logo');
-  logo.append(element('span', 'logo-top', 'Neta'), element('span', 'logo-bottom', 'Brawls'));
+  logo.setAttribute('aria-label', GAME_NAME);
+  logo.append(
+    element('span', 'logo-top', 'Kursi'),
+    element('span', 'logo-bottom', 'Kushti'),
+    element('span', 'logo-hindi', GAME_NAME_HINDI),
+  );
   return logo;
 }
 

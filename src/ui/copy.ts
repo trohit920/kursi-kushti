@@ -63,6 +63,10 @@ export const CONTEXT_LOST_MENU_LINE =
 export const RELOAD_LABEL = 'Reload the game';
 
 /** The disclaimer; index.html carries the same text in the page footer, and a test keeps them equal. */
+/** The game's name, in English and in Devanagari. */
+export const GAME_NAME = 'Kursi Kushti';
+export const GAME_NAME_HINDI = 'कुर्सी कुश्ती';
+
 export const DISCLAIMER =
   'Parody for fun. Caricatures of public figures. Events are fictional, and no person or party has endorsed this game.';
 

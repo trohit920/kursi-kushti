@@ -41,7 +41,7 @@ import { DISCLAIMER } from './ui/copy';
 /** Set in the environment of a measuring build only, to reach the check hooks in a production bundle. */
 const HOOKS_ON = '1';
 const WEBGL_MESSAGE =
-  'Neta Brawls needs WebGL 2: Safari on iOS 15 or later, or Chrome, Firefox or Edge from 2021 or later, with hardware acceleration on.';
+  'Kursi Kushti needs WebGL 2: Safari on iOS 15 or later, or Chrome, Firefox or Edge from 2021 or later, with hardware acceleration on.';
 
 declare global {
   interface Window {
