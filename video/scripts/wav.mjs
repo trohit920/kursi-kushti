@@ -52,3 +52,19 @@ export function analyseWav(buf) {
   const rms = sampleCount === 0 ? 0 : Math.sqrt(sumSquares / sampleCount);
   return { sampleRate, channels, samples, durationSec: sampleCount / channels / sampleRate, peak, rms, fullScaleSamples };
 }
+
+/** Level below which a sample counts as silence when finding where speech ends. */
+const SILENCE_LEVEL = 0.01;
+
+/**
+ * Seconds from the start to the last sample louder than SILENCE_LEVEL, ignoring trailing silence.
+ * @param {{samples: Int16Array, channels: number, sampleRate: number}} wav
+ * @returns {number}
+ */
+export function speechEndSec(wav) {
+  const threshold = SILENCE_LEVEL * PCM16_MAX;
+  for (let i = wav.samples.length - 1; i >= 0; i--) {
+    if (Math.abs(wav.samples[i]) > threshold) return (i + 1) / wav.channels / wav.sampleRate;
+  }
+  return 0;
+}

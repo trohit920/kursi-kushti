@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 // @ts-expect-error plain ESM script without type declarations
-import {analyseWav} from './wav.mjs';
+import {analyseWav, speechEndSec} from './wav.mjs';
 
 function makeWav(samples: number[], sampleRate: number): Buffer {
   const data = Buffer.alloc(samples.length * 2);
@@ -48,5 +48,16 @@ describe('analyseWav', () => {
     const wav = makeWav([1000, 2000], 22050);
     wav.writeUInt32LE(0, 40);
     expect(analyseWav(wav).samples.length).toBe(2);
+  });
+});
+
+describe('speechEndSec', () => {
+  it('ignores trailing silence', () => {
+    const wav = analyseWav(makeWav([0, 8000, 9000, 0, 0, 0, 0, 0], 4));
+    expect(speechEndSec(wav)).toBeCloseTo(0.75, 6);
+  });
+
+  it('is zero for pure silence', () => {
+    expect(speechEndSec(analyseWav(makeWav([0, 0, 0], 4)))).toBe(0);
   });
 });
