@@ -15,10 +15,10 @@ Make the game and its video as original as possible: our own words, music, and v
 - Game: D:\poc\neta-brawls, branch feat/mvp, clean, not pushed. Run with `npm run dev`. For staged shots, build with test hooks: `VITE_NETA_HOOKS` set to the value in src/main.ts gives `window.__neta` (`setState`, `startIn`, and others) in a production build. NOTES.md has the history and all rulings.
 - Existing tools, all from another project, D:\poc\video (BandCraft), to reuse, not modify: Remotion 4.0.290 in its node_modules, with bundled ffmpeg at node_modules\@remotion\compositor-win32-x64-msvc\ffmpeg.exe; Piper at D:\poc\video\piper\piper\piper.exe, tested working; one voice, D:\poc\video\voices\en_US-lessac-medium.onnx. Its capture.mjs is a useful pattern for browser capture.
 - Browser automation: playwright-core at C:/Users/neo78/AppData/Local/npm-cache/_npx/9833c18b2d85bc59/node_modules/playwright-core, browsers in D:\poc\pw-browsers. Real GPU works with ANGLE D3D11 flags; an RTX 4050 is reachable with --force_high_performance_gpu.
-- Put this project's own Remotion setup, voices, captures, and renders in D:\poc\neta-brawls-video. Keep caches off C:.
+- Put this project's own Remotion setup, voices, captures, and renders in D:\poc\neta-brawlsvideo. Keep caches off C:.
 
 ## Owner decisions, binding
-1. Two videos: Indian English and Hindi. Find free Piper voices for Indian English and Hindi (check the official rhasspy piper-voices list; verify licences). Download to D:\poc\neta-brawls-video\voices. If no Indian English Piper voice exists, report the options plainly before choosing.
+1. Two videos: Indian English and Hindi. Find free Piper voices for Indian English and Hindi (check the official rhasspy piper-voices list; verify licences). Download to D:\poc\neta-brawlsvideo\voices. If no Indian English Piper voice exists, report the options plainly before choosing.
 2. Tagline: "The only campaign you can actually win."
 3. Logo early (by 0:05) and several times; exactly 90 s; three fight types between six different fighters; fighters shot big so viewers recognise the real leaders.
 4. The Hindi script needs the owner's approval before recording, since its humour must be checked by a native speaker.
