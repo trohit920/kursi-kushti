@@ -41,6 +41,11 @@ body.touch-ui .prompt-tap {
   display: inline;
 }
 
+/* The round 1 key list is for keyboards; on touch it would sit across the joystick and buttons. */
+body.touch-ui #hud .controls-hint {
+  display: none;
+}
+
 /* The one note about turning sideways: on the first screens only, and never over play. */
 #landscape-hint {
   position: fixed;

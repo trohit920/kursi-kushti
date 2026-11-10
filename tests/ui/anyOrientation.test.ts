@@ -71,6 +71,10 @@ describe('playing in any orientation', () => {
     expect(PHONE_CSS).toContain('body.touch-ui .prompt-keys');
   });
 
+  it('keeps the round 1 key list off the touch controls', () => {
+    expect(PHONE_CSS).toMatch(/body\.touch-ui #hud \.controls-hint \{\s*display: none;/);
+  });
+
   it.each([
     ['the match', MATCH_VIEW],
     ['the menu stage', PORTRAIT],
