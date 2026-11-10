@@ -1,0 +1,40 @@
+# Neta Brawls intro videos: notes
+
+## Tooling
+- Remotion 4.0.290 (`remotion`, `@remotion/cli`), react 18.3.1, TypeScript 5.6.3, Vitest. npm cache is `.npm-cache` (see `.npmrc`).
+- Piper binary (read-only, other project): `D:/poc/video/piper/piper/piper.exe`; override with `PIPER_EXE`.
+- Voices live in `voices/` (git-ignored). Catalogue snapshot: `voices/voices.json` from `https://huggingface.co/rhasspy/piper-voices/resolve/main/voices.json` (180 voices).
+- Voice line: `node scripts/voice.mjs <voice-name> <text-file> <out.wav>` prints duration, peak, rms, full-scale sample count.
+- Piper peak-normalises output to full scale (peak 0.99997), so mix with volume headroom (TestCard uses 0.8).
+- Remotion's bundled ffmpeg has no `volumedetect` filter; decode to WAV and use `scripts/wav.mjs` instead.
+- Test render: `npm run render:test` writes `out/test.mp4`.
+
+## Voice survey (catalogue checked 2026-11-10)
+- No `en_IN` (Indian English) voice exists in rhasspy/piper-voices. English locales present: `en_GB`, `en_US` only.
+- Hindi (`hi_IN`) has three voices, all medium, 22,050 Hz: pratham, priyamvada, rohan.
+
+### Chosen Hindi voice: hi_IN-pratham-medium (male)
+- URL: https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/pratham/medium
+- Licence (MODEL_CARD): CC BY-NC-SA 4.0 (non-commercial, share-alike, attribution). Dataset: AI4Bharat indicnlp_corpus; trained by PravalX.
+- Owner gate: non-commercial. Fine for a free fan parody; not if the video is monetised or used in a paid product.
+
+### Other Hindi voices (downloaded for comparison)
+- hi_IN-priyamvada-medium (female): CC BY-NC-SA 4.0, same trainer.
+- hi_IN-rohan-medium (male): IIT Madras IndicTTS licence (https://www.iitm.ac.in/donlab/indictts/downloads/license.pdf). The PDF could not be fetched (timeout), so its terms are UNVERIFIED.
+
+### Chosen English voice, provisional, flagged for the owner: en_US-lessac-medium
+- URL: https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium
+- Licence (MODEL_CARD): Lessac Technologies Blizzard 2013 licence, https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html. It is granted per named person or organisation via a form; commercial terms were not verified. Treat as unclear.
+- Reason chosen: most natural general English Piper voice and already tested in the BandCraft project. This is a judgement; no person has listened.
+- Alternatives (no Indian accent exists in any of them):
+  - en_GB-northern_english_male-medium: licence CC BY-SA 4.0 (clear, commercial use allowed with attribution and share-alike); downloaded. Recommended swap if the Lessac licence is a concern.
+  - en_US-ryan-high: CC BY-NC-SA 4.0; higher quality, non-commercial.
+  - en_GB-cori-high (public domain, female), en_GB-aru-medium (CC BY 4.0, 12 speakers): not downloaded.
+  - Hindi voice reading English text: not recommended; phoneme set mismatch would mangle English words.
+
+## Voice checks (measured, not listened to)
+No person has listened to any clip. Measured with `scripts/voice.mjs` on a 52-character test line:
+- lessac 3.8 s, ryan-high 3.1 s, northern_english_male 3.2 s; pratham 5.1 s, priyamvada 5.7 s, rohan 6.7 s (Hindi line). All rms 0.12-0.20 (audible), 1-2 full-scale samples (Piper normalisation, not clipping).
+
+## Test render
+`out/test.mp4`: 1920x1080, 30 fps, 90 frames (3.0 s), H.264 + AAC 48 kHz stereo. Decoded audio: rms 0.076, peak 0.57, speech in 0-1.0 s (English) and 1.5-2.6 s (Hindi), silent between. One frame at 0.5 s viewed: white "NETA BRAWLS" on black, centred.

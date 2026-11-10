@@ -10,7 +10,8 @@
       "!.superpowers",
       "!docs",
       "!**/*.md",
-      "!index.html"
+      "!index.html",
+      "!video"
     ]
   }
 }

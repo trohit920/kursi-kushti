@@ -1,0 +1,12 @@
+node_modules/
+out/
+.npm-cache/
+voices/
+.superpowers/
+capture/frames/
+*.wav
+!audio/**/*.wav
+CLAUDE.md
+AGENTS.md
+.env*
+.tmp/
