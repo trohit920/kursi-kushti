@@ -38,3 +38,10 @@ No person has listened to any clip. Measured with `scripts/voice.mjs` on a 52-ch
 
 ## Test render
 `out/test.mp4`: 1920x1080, 30 fps, 90 frames (3.0 s), H.264 + AAC 48 kHz stereo. Decoded audio: rms 0.076, peak 0.57, speech in 0-1.0 s (English) and 1.5-2.6 s (Hindi), silent between. One frame at 0.5 s viewed: white "NETA BRAWLS" on black, centred.
+
+## Checkpoint 2026-11-10: first version rendered
+- Outputs (git-ignored): `out/neta-brawls-intro-en.mp4`, `out/neta-brawls-intro-hi.mp4` (2700 frames, 1920x1080, 30 fps, H.264 + AAC, about 85 MB), plus `-share.mp4` copies at about 24 MB.
+- Pipeline: `node scripts/build-vo.mjs en|hi` -> `node scripts/music.mjs` -> `node capture/run.mjs` -> `node scripts/focus.mjs` -> `npx remotion render IntroEn|IntroHi`. Set TEMP/TMP to `.tmp/os-tmp` so the bundle copy stays off C:. Use `--concurrency=1`: three instances ran the PC out of memory.
+- Frames live in `public/frames` (Remotion cannot copy a junction from public); `capture/frames` is a junction back to it.
+- Voices: lessac (English, licence unclear) and pratham (Hindi, non-commercial), kept for v1 by owner choice. Indic Parler-TTS (Apache 2.0, Indian English) is the planned swap.
+- Open: Hindi script not yet checked by a native speaker; loudness about -19 dB (target -16); no independent whole-video review yet; Rally Rumble and Tournament clips play with classic rules; the six-up shot is a static pose, not a turn to camera.
