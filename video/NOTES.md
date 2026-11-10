@@ -45,3 +45,9 @@ No person has listened to any clip. Measured with `scripts/voice.mjs` on a 52-ch
 - Frames live in `public/frames` (Remotion cannot copy a junction from public); `capture/frames` is a junction back to it.
 - Voices: lessac (English, licence unclear) and pratham (Hindi, non-commercial), kept for v1 by owner choice. Indic Parler-TTS (Apache 2.0, Indian English) is the planned swap.
 - Open: Hindi script not yet checked by a native speaker; loudness about -19 dB (target -16); no independent whole-video review yet; Rally Rumble and Tournament clips play with classic rules; the six-up shot is a static pose, not a turn to camera.
+
+## Checkpoint 2026-11-10: rebrand to Kursi Kushti
+- Owner renamed the game to Kursi Kushti everywhere, with the Devanagari line कुर्सी कुश्ती under the logo (game commit 1e0ee2a, video commit 6eab560). Save and cache keys keep the old `neta-brawls-` prefix so saves survive.
+- Outputs: `out/kursi-kushti-intro-en.mp4`, `out/kursi-kushti-intro-hi.mp4` (2700 frames, 1080p30), plus `-share.mp4` copies at about 24 MB. Approx loudness -18 dB, peak -1.5 dBFS.
+- The final card's line starts 30 frames early (voDelay -30) so the spoken name fits; `voOverlapProblems` guards against it overlapping the previous line.
+- Hosting: the owner will publish from a personal laptop via the Cloudflare dashboard (Pages, upload assets, project `kursikushti`). A CLI attempt from the office PC was redirected to Workers and failed; its Worker was deleted, local edits reverted, and the PC logged out.
