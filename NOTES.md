@@ -309,3 +309,6 @@
 - Commit identity rewritten for all history to `trohit920 <trohit920@users.noreply.github.com>`; no remote yet.
 - The intro video project lives in `video/` (own package, excluded from Biome); first version and rebrand rendered. See `video/HANDOFF.md` for the full state, open items, and setup on a new machine.
 - Hosting: Cloudflare Pages project `kursikushti`, to be published by the owner from a personal laptop. The office PC is logged out; a failed wrangler attempt was fully reverted.
+
+## Checkpoint 2026-11-11: live
+- The game is live at https://kursikushti.pages.dev (Cloudflare Pages, owner's personal account, published from the owner's laptop). Checked from a desktop browser: the title shows the new logo and the disclaimer, the menus work, a match starts, the console is clean, the offline worker is active, and the test hooks are absent. Not yet checked on a real phone.
