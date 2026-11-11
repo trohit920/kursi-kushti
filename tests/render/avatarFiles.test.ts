@@ -1,6 +1,7 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { FIGHTERS } from '../../src/core/data/fighters';
 import { AVATARS } from '../../src/render/avatarCatalog';
 
 /** Each model must stay small enough to load quickly on a phone. */
@@ -12,6 +13,7 @@ const JSON_LENGTH_OFFSET = 12;
 const FORBIDDEN = ['modi', 'kejriwal', '.png', '.jpg', 'neta-art'];
 
 const ENTRIES = Object.entries(AVATARS);
+const MODEL_DIR = join('public', 'models');
 
 /** The JSON chunk of a binary glTF file. */
 function jsonChunk(bytes: Buffer): string {
@@ -30,5 +32,14 @@ describe('fighter model files', () => {
     const json = jsonChunk(readFileSync(join('public', entry.path))).toLowerCase();
     for (const fragment of FORBIDDEN) expect(json).not.toContain(fragment);
     expect(json).toContain('ext_meshopt_compression');
+  });
+
+  it.each(ENTRIES)('gives %s a model only if it is a roster fighter', (id) => {
+    expect(Object.hasOwn(FIGHTERS, id)).toBe(true);
+  });
+
+  it('lists every shipped model in the catalog, so none ships unseen', () => {
+    const shipped = readdirSync(MODEL_DIR).map((file) => `models/${file}`);
+    expect(shipped.sort()).toEqual(ENTRIES.map(([, entry]) => entry.path).sort());
   });
 });

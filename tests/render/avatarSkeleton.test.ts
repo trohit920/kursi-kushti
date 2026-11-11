@@ -45,11 +45,23 @@ describe('the bone list', () => {
 });
 
 describe('avatarOf', () => {
-  it.each(['mody', 'kejri'])('has a model for %s', (id) => {
+  it.each([
+    'mody',
+    'shaw',
+    'rahool',
+    'gavel',
+    'akhil',
+    'kejri',
+    'tez',
+    'palti',
+    'cyber',
+    'camera',
+    'anna',
+  ])('has a model for %s', (id) => {
     expect(avatarOf(id)?.path).toBe(`models/${id}.glb`);
   });
 
-  it.each(['rahool', 'toString', 'custom-1'])('has none for %s', (id) => {
+  it.each(['ribbon', 'cockroach', 'maya', 'toString', 'custom-1'])('has none for %s', (id) => {
     expect(avatarOf(id)).toBeNull();
   });
 });

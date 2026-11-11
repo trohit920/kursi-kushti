@@ -59,10 +59,28 @@ export const CARICATURE_LANDMARKS: AvatarLandmarks = {
 const MODEL_FOLDER = 'models/';
 const MODEL_EXTENSION = '.glb';
 
-/** Every fighter with a model; the rest are drawn as built figures. */
+/** The entry of a big-head caricature whose model is models/<id>.glb. */
+function caricature(fighterId: string): AvatarEntry {
+  return { path: `${MODEL_FOLDER}${fighterId}${MODEL_EXTENSION}`, landmarks: CARICATURE_LANDMARKS };
+}
+
+/**
+ * Every fighter with a model; the rest are drawn as built figures. Ribbon has no drawing of his own yet,
+ * Cockroach no drawing at all, Maya's model came out legless and floats until it is remade, and
+ * player-made fighters always use built figures.
+ */
 export const AVATARS: Readonly<Record<string, AvatarEntry>> = {
-  mody: { path: `${MODEL_FOLDER}mody${MODEL_EXTENSION}`, landmarks: CARICATURE_LANDMARKS },
-  kejri: { path: `${MODEL_FOLDER}kejri${MODEL_EXTENSION}`, landmarks: CARICATURE_LANDMARKS },
+  mody: caricature('mody'),
+  shaw: caricature('shaw'),
+  rahool: caricature('rahool'),
+  gavel: caricature('gavel'),
+  akhil: caricature('akhil'),
+  kejri: caricature('kejri'),
+  tez: caricature('tez'),
+  palti: caricature('palti'),
+  cyber: caricature('cyber'),
+  camera: caricature('camera'),
+  anna: caricature('anna'),
 };
 
 /** The model entry of a fighter, or null when it is drawn as a built figure. */
