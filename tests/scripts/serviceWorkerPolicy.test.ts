@@ -184,3 +184,56 @@ describe('the worker fetch answers', () => {
     expect(await stores.get(CACHE)?.get(SCOPE)?.text()).toBe(same);
   });
 });
+
+describe('the worker and fighter models', () => {
+  const MODEL_URL = `${SCOPE}models/mody.glb`;
+  const MODEL_CACHE = 'neta-brawls-models';
+  const withModel = (): Site => ({
+    ...GOOD,
+    '/models/mody.glb': { body: 'model', type: 'model/gltf-binary' },
+  });
+
+  it('fetches a model from the network and keeps it in the model cache', async () => {
+    const { listeners, stores } = loadWorker(withModel());
+    await install(listeners);
+    expect(await (await ask(listeners, MODEL_URL))?.text()).toBe('model');
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    expect(stores.get(MODEL_CACHE)?.has(MODEL_URL)).toBe(true);
+  });
+
+  it('serves a kept model when the network fails', async () => {
+    const site = withModel();
+    const { listeners } = loadWorker(site);
+    await install(listeners);
+    await ask(listeners, MODEL_URL);
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    site['/models/mody.glb'] = undefined;
+    expect(await (await ask(listeners, MODEL_URL))?.text()).toBe('model');
+  });
+
+  it('never keeps a fallback page for a missing model', async () => {
+    const site: Site = { ...GOOD, '/models/mody.glb': FALLBACK_PAGE };
+    const { listeners, stores } = loadWorker(site);
+    await install(listeners);
+    await ask(listeners, MODEL_URL);
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    expect(stores.get(MODEL_CACHE)?.has(MODEL_URL) ?? false).toBe(false);
+  });
+
+  it('keeps the model cache when a new build takes over, and drops old builds', async () => {
+    const { listeners, stores } = loadWorker(withModel());
+    await install(listeners);
+    await ask(listeners, MODEL_URL);
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    stores.set('neta-brawls-oldbuild', new Map());
+    let pending: Promise<unknown> = Promise.resolve();
+    listeners.get('activate')?.({
+      waitUntil: (promise) => {
+        pending = promise;
+      },
+    });
+    await pending;
+    expect(stores.has('neta-brawls-oldbuild')).toBe(false);
+    expect(stores.get(MODEL_CACHE)?.has(MODEL_URL)).toBe(true);
+  });
+});
