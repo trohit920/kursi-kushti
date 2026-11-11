@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { getFighterDef } from '../../src/core/data/fighters';
-import { leanTakenBack, turnToViewer } from '../../src/render/headAim';
+import { bodyTurnToViewer, leanTakenBack, turnToViewer } from '../../src/render/headAim';
 import { createRig } from '../../src/render/rig';
 import { fighterOf } from '../core/helpers';
 import { animate } from './animate';
@@ -62,5 +62,19 @@ describe('faceViewer', () => {
 
   it('changes nothing on a fighter with the plain head', () => {
     expect(aimedAfter('cockroach', QUARTER_TURN)).toEqual(aimedAfter('cockroach', 0));
+  });
+});
+
+describe('bodyTurnToViewer', () => {
+  const MOST = 0.6;
+
+  it.each([
+    [0, 0],
+    [0.3, -0.3],
+    [QUARTER_TURN, -MOST],
+    [-QUARTER_TURN, MOST],
+    [QUARTER_TURN + Math.PI * 2, -MOST],
+  ])('turns a body at yaw %f by %f toward the viewer', (yaw, expected) => {
+    expect(bodyTurnToViewer(yaw, MOST)).toBeCloseTo(expected);
   });
 });

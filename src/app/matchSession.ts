@@ -109,6 +109,7 @@ export async function prepareMatch(
   const matchView = await prepareMatchView({
     host,
     visuals: [setup.defs[0].visual, setup.defs[1].visual],
+    fighterIds: setup.fighterIds,
     arenaId: setup.arena,
     hasScreenKeys: setup.mode === 'ai',
     twoPlayerKeys: setup.mode === 'hotseat',

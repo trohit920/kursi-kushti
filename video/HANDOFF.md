@@ -1,6 +1,6 @@
 # Hand-off: Kursi Kushti (game and intro videos)
 
-Start here on a new machine or in a fresh session. This file is the current state as of 2026-11-10. Read it, then `NOTES.md` in the repo root (game history and rulings) and `video/NOTES.md` (video tooling and checkpoints).
+Start here on a new machine or in a fresh session. This file is the current state as of 2026-11-11. Read it, then `NOTES.md` in the repo root (game history and rulings) and `video/NOTES.md` (video tooling and checkpoints).
 
 ## What this project is
 - **The game:** Kursi Kushti (कुर्सी कुश्ती), formerly Neta Brawls. A browser parody fighting game (TypeScript, Three.js, Vite) with stylised caricatures of Indian party leaders under parody names. The repo root is the game, on branch `feat/mvp`. Nothing has been pushed and no remote is set.
@@ -10,7 +10,15 @@ Start here on a new machine or in a fresh session. This file is the current stat
 ## Current state
 - **Game:** the rename to Kursi Kushti is done and committed. `npm run check` passes (3686 tests) and `npm run build` makes `dist/`, about 1.1 MB. The production build has no test hooks.
 - **Videos:** first version rendered, then re-rendered with the new name. Outputs are in `video/out/` (git-ignored): `kursi-kushti-intro-en.mp4` and `kursi-kushti-intro-hi.mp4` (2700 frames, 1920x1080, 30 fps, about 85 MB), plus `-share.mp4` copies of about 24 MB. The owner has received the share copies. `npx vitest run` in `video/` passes 30 tests.
-- **Hosting:** not live yet. The owner will publish from a personal laptop, not the office PC (see Hosting below).
+- **Hosting:** live at https://kursikushti.pages.dev on Cloudflare Pages, under the owner's personal account. The owner publishes from a personal laptop, never from the office PC. Updates are built from this repo: `npm run build`, then upload `dist/`. `public/_headers` sets the caching rules.
+- **3D avatars (pilot, 2026-11-11):** Mitron Mody and Muffler Kejri are 3D models, generated with Stability AI's SF3D from commissioned caricature drawings.
+  - **Where:** `public/models/*.glb`, about 160-200 KB each.
+  - **How they move:** they are skinned to the game's own joints (`src/render/meshRig.ts`, `avatar*.ts`) and fall back to the built figure if loading fails.
+  - **Pipeline:** `tools/avatar-pipeline/`, with art-to-mesh steps in `generate/README.md`.
+  - **Approval:** awaiting the owner's go-ahead before converting the other fighters.
+  - **Known weak points:** thin bodies, kicks stretching the clothing, a grey back, and mixed matches (model next to a built figure) look inconsistent.
+  - **Art:** 12 of 13 drawings are prepared. Ribbon Bhau still needs his own drawing: short beard, stocky, no forehead mark.
+  - **Credit:** "Powered by Stability AI" is on the About screen, and `NOTICE` covers the SF3D licence.
 
 ## Working rules the owner set (binding)
 - You are the project manager. Use a plan, a fresh implementer, and an independent reviewer for non-trivial work. Never call anything done without proof from this session: commands, outputs, and screenshots or frames you actually looked at. Say plainly what was not verified.

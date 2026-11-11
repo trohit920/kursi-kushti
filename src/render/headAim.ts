@@ -16,10 +16,22 @@ const LEAN_SHARE = 0.55;
 const MOST_LEAN = 0.4;
 const FULL_TURN = Math.PI * 2;
 
+/** A yaw wrapped into -PI..PI. */
+function wrapYaw(yaw: number): number {
+  return yaw - FULL_TURN * Math.round(yaw / FULL_TURN);
+}
+
+/**
+ * Turn of a modelled body toward the viewer, for a body whose yaw is this, as many 2.5D fighters show
+ * their figures three-quarter on. Drawing only: the fight keeps the true facing.
+ */
+export function bodyTurnToViewer(bodyYaw: number, mostTurn: number): number {
+  return Math.max(-mostTurn, Math.min(mostTurn, -wrapYaw(bodyYaw)));
+}
+
 /** Turn of a head on its neck, for a body whose yaw is this; the viewer is at yaw 0. */
 export function turnToViewer(bodyYaw: number): number {
-  const wrapped = bodyYaw - FULL_TURN * Math.round(bodyYaw / FULL_TURN);
-  const turn = -wrapped * TURN_SHARE;
+  const turn = -wrapYaw(bodyYaw) * TURN_SHARE;
   return Math.max(-MOST_TURN, Math.min(MOST_TURN, turn));
 }
 

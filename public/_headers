@@ -1,0 +1,17 @@
+# Cloudflare Pages response headers.
+#
+# Built scripts and styles carry a content hash in their names, so a file at a given address never
+# changes: browsers may keep it for a year without asking again.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Fighter models keep the same name when they are rebuilt, so the browser asks again each time (a small
+# conditional request answered "not modified" while the file is unchanged). This keeps a model and the
+# joint table in the code that skins it from drifting apart after a release. The service worker keeps a
+# copy for offline play.
+/models/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+# The service worker must be checked on every visit, so a new build is picked up promptly.
+/sw.js
+  Cache-Control: no-cache

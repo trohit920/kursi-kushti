@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model check</title>
+<style>body{margin:0;background:#2b2140;color:#fff;font:14px sans-serif}canvas{display:block}</style>
+<script type="importmap">
+{"imports":{"three":"/neta-brawls/node_modules/three/build/three.module.js","three/addons/":"/neta-brawls/node_modules/three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<script type="module">
+// Shows each model from four angles (front, three-quarter, side, back) in one row per model.
+// Query: ?m=neta-art/work/sf3d/0/mesh.glb  (paths relative to the served root)
+import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const paths = (new URLSearchParams(location.search).get('m') || '').split(',').filter(Boolean);
+const ANGLES = [180, 135, 90, 0];  // SF3D models face -Z: front, three-quarter, side, back
+const DEPTH = Number(new URLSearchParams(location.search).get('depth') || 1);
+const CELL = 300;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(CELL * ANGLES.length, CELL * paths.length);
+renderer.setScissorTest(true);
+document.body.append(renderer.domElement);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+async function load(path) {
+  const gltf = await loader.loadAsync('/' + path);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x2b2140);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444466, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(2, 3, 4);
+  scene.add(sun);
+  gltf.scene.scale.z = DEPTH;
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const size = box.getSize(new THREE.Vector3());
+  const centre = box.getCenter(new THREE.Vector3());
+  gltf.scene.position.sub(centre);
+  scene.add(gltf.scene);
+  let tris = 0;
+  gltf.scene.traverse((o) => { if (o.isMesh) tris += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; });
+  return { scene, height: size.y, tris, size };
+}
+
+const models = await Promise.all(paths.map(load));
+models.forEach((m, row) => {
+  ANGLES.forEach((deg, col) => {
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+    const r = (m.height / 2) / Math.tan(THREE.MathUtils.degToRad(15)) * 1.15;
+    const a = THREE.MathUtils.degToRad(deg);
+    camera.position.set(Math.sin(a) * r, 0, Math.cos(a) * r);
+    camera.lookAt(0, 0, 0);
+    const y = (paths.length - 1 - row) * CELL;
+    renderer.setViewport(col * CELL, y, CELL, CELL);
+    renderer.setScissor(col * CELL, y, CELL, CELL);
+    renderer.render(m.scene, camera);
+  });
+});
+window.modelInfo = models.map((m, i) => ({ path: paths[i], triangles: m.tris, size: m.size.toArray().map((v) => +v.toFixed(3)) }));
+document.title = 'ready';
+</script>
+</body>
+</html>

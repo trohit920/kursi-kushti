@@ -8,6 +8,12 @@ import { serviceWorkerPlugin } from './scripts/serviceWorkerBuild';
 const VENDOR_CHUNK_LIMIT_KB = 600;
 
 /**
+ * Three.js, apart from the glTF loader and its meshopt decoder: those load only when a fighter's 3D
+ * model is first wanted, so they get a chunk of their own.
+ */
+const THREE_CORE = /node_modules[\\/]three[\\/](?!examples[\\/]jsm[\\/](?:loaders|libs)[\\/])/;
+
+/**
  * The oldest browsers with WebGL 2 that the game promises to load in. Without this the default keeps
  * class static blocks in the Three.js chunk, which iOS below 16.4 cannot parse. Checked after every build
  * by scripts/checkChunks.mjs.
@@ -22,7 +28,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }],
+          groups: [{ name: 'three', test: THREE_CORE }],
         },
       },
     },

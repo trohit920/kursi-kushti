@@ -18,6 +18,7 @@ import {
   MATCH_TYPE_BLOCKED_LINES,
   MATCH_TYPE_HEADING,
   MATCH_TYPE_TAGS,
+  MODEL_CREDIT_LINE,
   RANDOM_OPPONENT_LINE,
   RANDOM_OPPONENT_NAME,
   RESULT_QUIPS,
@@ -106,6 +107,7 @@ describe('content guardrails', () => {
   it('keeps banned words out of the shared UI copy', () => {
     const lines = [
       ABOUT_LINE,
+      MODEL_CREDIT_LINE,
       LEADERBOARD_EMPTY,
       LEADERBOARD_HEADING,
       DIFFICULTY_HEADING,

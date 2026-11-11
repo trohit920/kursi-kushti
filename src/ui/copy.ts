@@ -42,6 +42,10 @@ export const STORAGE_BLOCKED_NOTE = 'Progress cannot be saved: browser storage i
 export const ABOUT_LINE =
   'A parody arena brawler about rallies, yatras, slideshows and press conferences.';
 
+/** Credit for the 3D fighter models, as the Stability AI Community License asks. */
+export const MODEL_CREDIT_LINE =
+  "3D fighter models made with Stability AI's SF3D. Powered by Stability AI.";
+
 /** The lines of the loading screen, taken in turn. */
 export const LOADING_LINES: readonly string[] = [
   'Setting out the folding chairs.',

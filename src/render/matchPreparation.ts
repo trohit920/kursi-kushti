@@ -9,14 +9,17 @@ import type { ArenaId } from '../core/matchTypes';
 import type { RulesKind } from '../core/modes/modeTypes';
 import type { FighterVisual } from '../core/types';
 import { type Arena, arenaLights, shelveArena, takeArena } from './arena';
+import { AVATAR_WAIT_MS, avatarWithin, requestAvatars } from './avatarLoader';
+import { createFighterRig } from './fighterRigs';
 import { latchHeadsAheadShut } from './headsAhead';
 import { holdArenaMaps, paintArenaMaps } from './mapCache';
 import { MatchView } from './matchView';
 import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
-import { createRig, type FighterRig } from './rig';
+import type { FighterRig } from './rig';
 import { buildNextHeadStep } from './rigFace';
+import { noteStartProgress } from './startProgress';
 import { liveViewport } from './viewportWatch';
 import { PROMPT_PACING, type WarmPacing } from './warmScene';
 
@@ -27,6 +30,8 @@ const HEAD_SLICE_MS = 40;
 export interface MatchViewRequest {
   host: RendererHost;
   visuals: readonly [FighterVisual, FighterVisual];
+  /** Whose the visuals are, so fighters with a 3D model are drawn from it; null draws built figures. */
+  fighterIds: readonly [string, string] | null;
   arenaId: ArenaId;
   hasScreenKeys: boolean;
   /** True when each player has a set of keys while on touch. */
@@ -48,6 +53,17 @@ async function prepareHeadOf(visual: FighterVisual, pacing: WarmPacing): Promise
   }
 }
 
+/**
+ * Waits for the two fighters' 3D models, each up to a limit; one that fails or is late is drawn as its
+ * built figure. Rehearsals skip this, so idle time never fetches a model nobody chose.
+ */
+async function waitForAvatars(request: MatchViewRequest): Promise<void> {
+  const ids = request.fighterIds;
+  if (ids === null || request.rehearsal === true) return;
+  await Promise.all(ids.map((id) => avatarWithin(id, AVATAR_WAIT_MS)));
+  noteStartProgress();
+}
+
 /** Builds the second fighter and the view around them; a stop lets go of what was made so far. */
 async function buildView(
   request: MatchViewRequest,
@@ -58,7 +74,7 @@ async function buildView(
 ): Promise<MatchView> {
   try {
     await pacing.pace();
-    const second = createRig(request.visuals[1]);
+    const second = createFighterRig(request.fighterIds?.[1] ?? null, request.visuals[1]);
     try {
       await pacing.pace();
       return new MatchView({ ...request, rigs: [first, second], arena, builtAt });
@@ -97,6 +113,7 @@ async function buildAndWarm(
 ): Promise<MatchView> {
   const { host, arenaId, visuals } = request;
   const { pace } = pacing;
+  if (request.fighterIds !== null && request.rehearsal !== true) requestAvatars(request.fighterIds);
   await paintArenaMaps(arenaId, builtAt.textureSize);
   await pace();
   const { width, height } = liveViewport();
@@ -108,7 +125,8 @@ async function buildAndWarm(
   await pace();
   await prepareHeadOf(visuals[0], pacing);
   await prepareHeadOf(visuals[1], pacing);
-  const first = createRig(visuals[0]);
+  await waitForAvatars(request);
+  const first = createFighterRig(request.fighterIds?.[0] ?? null, visuals[0]);
   const view = await buildView(request, pacing, first, arena, builtAt);
   try {
     await pace();

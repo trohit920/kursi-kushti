@@ -13,7 +13,10 @@ const PRECACHE = '__PRECACHE_LIST__';
 const REQUIRED = '__REQUIRED_LIST__';
 const CACHE_PREFIX = 'neta-brawls-';
 const CACHE_NAME = CACHE_PREFIX + BUILD_HASH;
+/* Fighter models load on demand and keep their names across builds, so they live in a cache of their own. */
+const MODEL_CACHE = `${CACHE_PREFIX}models`;
 const ASSET_FOLDER = 'assets/';
+const MODEL_FOLDER = 'models/';
 const NETWORK_WAIT_MS = 4000;
 const HTML_TYPE = 'text/html';
 const ASSET_REFERENCE = /assets\/[A-Za-z0-9._-]+/g;
@@ -57,10 +60,10 @@ function belongsToThisBuild(text) {
   return assetReferences(text).every((name) => listed.has(new URL(name, scopeUrl).href));
 }
 
-/* Puts a copy of a response in this build's cache; a failing cache is ignored. */
-async function keep(key, response) {
+/* Puts a copy of a response in a cache, this build's unless named; a failing cache is ignored. */
+async function keep(key, response, cacheName = CACHE_NAME) {
   try {
-    const cache = await caches.open(CACHE_NAME);
+    const cache = await caches.open(cacheName);
     await cache.put(key, response);
   } catch {
     /* A full or broken cache only costs the offline copy. */
@@ -83,9 +86,9 @@ async function keepShell(response) {
  * send Vary: Origin, and a script that is imported at run time carries a different Origin header than
  * the one the page's own script tag did, which would make a stored file look like a miss.
  */
-async function recall(key, options) {
+async function recall(key, options, cacheName = CACHE_NAME) {
   try {
-    const cache = await caches.open(CACHE_NAME);
+    const cache = await caches.open(cacheName);
     return (await cache.match(key, { ...options, ignoreVary: true })) || null;
   } catch {
     return null;
@@ -98,7 +101,7 @@ function pause(ms) {
 }
 
 /* Network first, the cache as the fallback, waiting at most a few seconds for the network. */
-async function networkFirst(request, key, store) {
+async function networkFirst(request, key, store, cacheName = CACHE_NAME) {
   const network = fetch(request).then((response) => {
     store(response.clone());
     return response;
@@ -106,7 +109,7 @@ async function networkFirst(request, key, store) {
   const settled = network.catch(() => null);
   const first = await Promise.race([settled, pause(NETWORK_WAIT_MS)]);
   if (first?.type === 'opaqueredirect' || first?.ok) return first;
-  const cached = await recall(key);
+  const cached = await recall(key, undefined, cacheName);
   if (cached) return cached;
   return first || network;
 }
@@ -121,6 +124,21 @@ function answerFile(request, address) {
   return networkFirst(request, address, (response) => {
     if (isStorable(address, response)) keep(address, response);
   });
+}
+
+/*
+ * A fighter model: network first, so a changed model shows up at once, and kept in the model cache, so
+ * a match offline still finds every model played before, across builds.
+ */
+function answerModel(request, address) {
+  return networkFirst(
+    request,
+    address,
+    (response) => {
+      if (isStorable(address, response)) keep(address, response, MODEL_CACHE);
+    },
+    MODEL_CACHE,
+  );
 }
 
 /* A listed hashed file: cache first, and on a miss from the network, kept only if usable. */
@@ -158,7 +176,10 @@ self.addEventListener('activate', (event) => {
       .then((names) =>
         Promise.all(
           names
-            .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+            .filter(
+              (name) =>
+                name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME && name !== MODEL_CACHE,
+            )
             .map((name) => caches.delete(name)),
         ),
       )
@@ -174,6 +195,9 @@ function chooseAnswer(request) {
   }
   if (request.mode === 'navigate') return isShellPath(url.pathname) ? answerPage(request) : null;
   const address = bareAddress(url);
+  if (url.pathname.startsWith(scopeUrl.pathname + MODEL_FOLDER)) {
+    return answerModel(request, address);
+  }
   if (!listed.has(address)) return null;
   const isAsset = url.pathname.startsWith(scopeUrl.pathname + ASSET_FOLDER);
   return isAsset ? answerAsset(request, address) : answerFile(request, address);

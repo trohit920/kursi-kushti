@@ -27,9 +27,9 @@ export const SHIN_SHARE = 0.52;
 const UPPER_ARM_SHARE = 0.47;
 const FOREARM_SHARE = 0.53;
 
-const BASE_HEAD_RADIUS = 0.46;
-const PERCENT = 100;
-const NECK_OVERLAP = 0.07;
+export const BASE_HEAD_RADIUS = 0.46;
+export const PERCENT = 100;
+export const NECK_OVERLAP = 0.07;
 const NECK_RADIUS_SHARE = 0.34;
 const TORSO_DEPTH_SCALE = 0.82;
 const HIP_SPREAD_SHARE = 0.27;

@@ -11,5 +11,5 @@
     "types": ["node"],
     "allowJs": true
   },
-  "include": ["src", "tests", "scripts", "vite.config.ts"]
+  "include": ["src", "tests", "scripts", "tools/avatar-pipeline/*.ts", "vite.config.ts"]
 }
