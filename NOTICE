@@ -1,0 +1,7 @@
+Kursi Kushti - third-party notices
+
+3D fighter models (public/models/*.glb)
+
+This Stability AI Model is licensed under the Stability AI Community License, Copyright (c) Stability AI Ltd. All Rights Reserved.
+
+The fighter meshes were generated with Stability AI's SF3D (Stable Fast 3D) from commissioned caricature drawings, then normalised and compressed with the pipeline in tools/avatar-pipeline. Powered by Stability AI.

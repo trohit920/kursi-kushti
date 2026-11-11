@@ -1,0 +1,17 @@
+{
+  "name": "avatar-pipeline",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Turns an image-to-3D fighter mesh into a normalised, compressed game model.",
+  "devDependencies": {
+    "@gltf-transform/cli": "4.5.1",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "meshoptimizer": "1.2.0"
+  },
+  "scripts": {
+    "build-avatar": "node build-avatar.mjs"
+  }
+}
