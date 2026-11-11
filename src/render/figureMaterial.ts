@@ -59,7 +59,8 @@ export const FINISH_ATTRIBUTE = 'figureFinish';
 export const SCATTER_ATTRIBUTE = 'figureScatter';
 const FINISH_ITEM_SIZE = 4;
 
-const FLASH_COLOR = 0xffe9c2;
+/** Colour a figure glows when a hit lands. */
+export const FLASH_COLOR = 0xffe9c2;
 const WHITE = 0xffffff;
 /** Thread pattern's map size: a small tile, as a figure never fills the screen. */
 const WEAVE_ANISOTROPY = 4;

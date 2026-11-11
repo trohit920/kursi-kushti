@@ -5,11 +5,11 @@
  * tests/render/rig.test.ts holds every fighter to a draw-call budget.
  */
 
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { FighterVisual } from '../core/types';
 import type { AnimationFrame } from './animations';
 import { buildCostume } from './costumes';
-import { CHIN_LIFT, leanTakenBack, turnToViewer } from './headAim';
+import { aimHead, applyJointAngles, type PoseJoints } from './jointPose';
 import { disposeTree } from './materials';
 import { naturalFigure } from './naturalFigure';
 import { type JointAngles, pelvisHeight } from './poses';
@@ -26,7 +26,8 @@ import {
 import { WORLD_UNITS_PER_SCENE_UNIT as UNITS } from './viewMath';
 import { drawWithFigures, type SilhouetteBone, tagAsFighter } from './xray';
 
-const FLAT_CLEARANCE = 0.26;
+/** Lowest the pelvis goes, for a body lying on the floor, in scene units. */
+export const FLAT_CLEARANCE = 0.26;
 
 /** A renderable fighter whose joints follow a pose. */
 export interface FighterRig {
@@ -46,49 +47,25 @@ export interface FighterRig {
   dispose(): void;
 }
 
-/** Sets a shoulder joint: spread first, then swing. Side +1 is the fighter's left (+X). */
-function setShoulder(joint: THREE.Group, swing: number, spread: number, side: 1 | -1): void {
-  joint.rotation.set(-swing, 0, side * spread);
-}
-
-/** Sets a leg's hip joint: spread first, then swing. Side +1 is the fighter's left (+X). */
-function setHip(joint: THREE.Group, swing: number, spread: number, side: 1 | -1): void {
-  joint.rotation.set(-swing, 0, side * spread);
-}
-
 /** Makes the function that puts a skeleton into a pose, standing on its feet. */
 function poseApplier(visual: FighterVisual, skeleton: Skeleton): (pose: JointAngles) => void {
   const { pelvis, spine, head, leftArm, rightArm, leftLeg, rightLeg } = skeleton;
+  const joints: PoseJoints = {
+    pelvis,
+    spine,
+    head,
+    leftArm: { root: leftArm.shoulder, bend: leftArm.elbow },
+    rightArm: { root: rightArm.shoulder, bend: rightArm.elbow },
+    leftLeg: { root: leftLeg.hip, bend: leftLeg.knee },
+    rightLeg: { root: rightLeg.hip, bend: rightLeg.knee },
+  };
   const thigh = (visual.legLength / UNITS) * THIGH_SHARE;
   const shin = (visual.legLength / UNITS) * SHIN_SHARE;
   const soleHeight = (visual.limbRadius / UNITS) * FOOT_HEIGHT_SCALE;
   return (pose) => {
     pelvis.position.y = pelvisHeight(pose, thigh, shin, FLAT_CLEARANCE) + soleHeight;
-    pelvis.rotation.x = pose.bodyPitch;
-    spine.rotation.set(pose.spineBend, pose.torsoTwist, 0);
-    head.rotation.set(pose.headPitch, -pose.torsoTwist, pose.headRoll);
-    setShoulder(leftArm.shoulder, pose.leftShoulder, pose.leftArmSpread, 1);
-    setShoulder(rightArm.shoulder, pose.rightShoulder, pose.rightArmSpread, -1);
-    leftArm.elbow.rotation.x = -pose.leftElbow;
-    rightArm.elbow.rotation.x = -pose.rightElbow;
-    setHip(leftLeg.hip, pose.leftHip, pose.legSpread, 1);
-    setHip(rightLeg.hip, pose.rightHip, pose.legSpread, -1);
-    leftLeg.knee.rotation.x = pose.leftKnee;
-    rightLeg.knee.rotation.x = pose.rightKnee;
+    applyJointAngles(joints, pose);
   };
-}
-
-const AXIS_X = new THREE.Vector3(1, 0, 0);
-const AXIS_Y = new THREE.Vector3(0, 1, 0);
-const AXIS_Z = new THREE.Vector3(0, 0, 1);
-const scratchTurn = new THREE.Quaternion();
-
-/** Aims a head at the viewer: first against the body's lean, then round on the neck, then its own pose. */
-function aimHead(head: THREE.Group, pose: JointAngles, bodyYaw: number): void {
-  head.quaternion.setFromAxisAngle(AXIS_X, -leanTakenBack(pose.bodyPitch + pose.spineBend));
-  head.quaternion.multiply(scratchTurn.setFromAxisAngle(AXIS_Y, turnToViewer(bodyYaw)));
-  head.quaternion.multiply(scratchTurn.setFromAxisAngle(AXIS_X, pose.headPitch - CHIN_LIFT));
-  head.quaternion.multiply(scratchTurn.setFromAxisAngle(AXIS_Z, pose.headRoll));
 }
 
 /** Builds a fighter rig from its visual. */

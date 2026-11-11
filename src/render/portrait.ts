@@ -14,13 +14,15 @@ import {
   motionFrame,
   RESTING_CONTEXT,
 } from './animations';
+import { loadedAvatar, pendingAvatar } from './avatarLoader';
+import { createFighterRig } from './fighterRigs';
 import { buildHeadsAhead, openHeadsAhead } from './headsAhead';
 import { LightRig, type StageLights } from './lighting';
 import { disposeTree } from './materials';
 import { pixelRatioFor, type QualityConfig } from './quality';
 import { activeQuality, onQualityChange } from './qualitySetting';
 import type { RendererHost } from './rendererHost';
-import { createRig, type FighterRig } from './rig';
+import type { FighterRig } from './rig';
 import { stageFraming } from './stageFraming';
 import { liveViewport, onViewportChange } from './viewportWatch';
 import { PROMPT_PACING, type WarmPacing, warmScene } from './warmScene';
@@ -160,6 +162,7 @@ export class PortraitStage {
   private anchors: StageAnchors = [0, 0];
   private frameHandle: number | null = null;
   private attached = false;
+  private disposed = false;
 
   constructor(host: RendererHost) {
     this.host = host;
@@ -213,7 +216,8 @@ export class PortraitStage {
     }
     if (def !== null) {
       buildHeadsAhead(def.id);
-      const rig = createRig(def.visual);
+      const rig = createFighterRig(def.id, def.visual);
+      this.upgradeWhenModelArrives(side, def, mood);
       const state = createFighter(def, WORLD_X, side === 0 ? 1 : -1);
       if (mood === 'knockedOut') state.action = 'ko';
       this.scene.add(rig.root);
@@ -223,8 +227,22 @@ export class PortraitStage {
     this.scheduleFrame();
   }
 
+  /**
+   * Swaps a built figure for the fighter's model when a model asked for elsewhere arrives, if the slot
+   * still shows that fighter. The stage never asks for a model itself, so browsing fetches nothing.
+   */
+  private upgradeWhenModelArrives(side: 0 | 1, def: FighterDef, mood: StageMood): void {
+    if (loadedAvatar(def.id) !== null) return;
+    pendingAvatar(def.id)?.then((asset) => {
+      const current = this.fighters[side];
+      if (this.disposed || asset === null) return;
+      if (current?.def === def && current.mood === mood) this.show(side, def, mood);
+    });
+  }
+
   /** Stops drawing, frees every fighter and hands the canvas back; the renderer lives on. */
   dispose(): void {
+    this.disposed = true;
     if (this.frameHandle !== null) cancelAnimationFrame(this.frameHandle);
     this.frameHandle = null;
     this.stopWatchingViewport();

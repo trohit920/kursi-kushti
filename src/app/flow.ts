@@ -436,6 +436,7 @@ export class AppFlow {
       onFight: () => this.startMatch(setup),
       onBack,
     });
+    runtimeIfLoaded()?.requestAvatars(setup.fighterIds);
     this.showWithStage(screen, DUEL_ANCHORS);
     this.stage.show(0, first);
     this.stage.show(1, second);
