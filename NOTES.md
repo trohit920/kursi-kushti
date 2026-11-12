@@ -320,3 +320,9 @@
 - Measured (Fast 3G-like 1.44 Mbps / 562 ms, cold, no worker): match start 5.2 s with both models vs 4.25 s with two built figures; draw calls 40 vs 83 in a match; frame rate equal (vsync-bound, Iris Xe).
 - Known issues: kicks stretch the kurta/coat into a blade between pelvis and leg; the thin mesh shows a smeared side and grey back when the torso turns; limbs are short beside the big heads, so punches and kicks read weakly from the match camera; flash washes the texture white.
 - Next: owner approval; then SF3D meshes for the other fighters (landmarks may need per-fighter overrides), the equal-treatment question while models and built figures mix, and maybe longer arm swing for model fighters.
+
+## Checkpoint 2026-11-12: all leader models, Maya fixed, floor contact
+- 12 fighters now have 3D models (all leaders with art except Ribbon Bhau, plus no Cockroach drawing). Nine were regenerated from cut-outs on a white background, which SF3D turns into much rounder bodies than transparent cut-outs. Mody, Shaw and Palti keep their transparent-background builds.
+- Maya Behen's model had lost its legs: the ground-disc search took her low, flat kameez hem for the floor. The pipeline now has per-fighter options (`optionsFor`), and Maya's model skips the cut (it has no disc).
+- Models are now centred on their feet rather than their bounds (`placeOnFloor`), so a deep model stands on its floor ring.
+- Floor contact bug, every model: the mesh rig floored the pelvis at half the model's depth in every pose, meant only for lying down. The rounder (deeper) models were lifted 0.26-0.55 units off the floor in the fighting stance. The clearance now scales with the body's tilt (`lyingClearance`): zero upright, half the depth when flat. Measured lowest points in the stance are now 0 to -0.12 (toes dipping), Scarf Anna -0.22.

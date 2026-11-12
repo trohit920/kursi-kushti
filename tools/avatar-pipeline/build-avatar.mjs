@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { normaliseAvatar } from './normalise.ts';
+import { normaliseAvatar, optionsFor } from './normalise.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUTPUT_FOLDER = resolve(HERE, '../../public/models');
@@ -135,7 +135,7 @@ async function buildAvatar(sourcePath, fighterId) {
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
   const document = await io.read(sourcePath);
   const primitive = onlyPrimitive(document);
-  const { mesh, report } = normaliseAvatar(readArrays(primitive));
+  const { mesh, report } = normaliseAvatar(readArrays(primitive), optionsFor(fighterId));
   writeArrays(document, primitive, mesh);
   const scratch = mkdtempSync(join(tmpdir(), 'avatar-'));
   try {

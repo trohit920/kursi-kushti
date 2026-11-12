@@ -66,8 +66,8 @@ function caricature(fighterId: string): AvatarEntry {
 
 /**
  * Every fighter with a model; the rest are drawn as built figures. Ribbon has no drawing of his own yet,
- * Cockroach no drawing at all, Maya's model came out legless and floats until it is remade, and
- * player-made fighters always use built figures.
+ * Cockroach no drawing at all, and player-made fighters always use built figures. Maya's model keeps
+ * its legs because the pipeline no longer cuts a ground disc under her (see optionsFor in the pipeline).
  */
 export const AVATARS: Readonly<Record<string, AvatarEntry>> = {
   mody: caricature('mody'),
@@ -78,6 +78,7 @@ export const AVATARS: Readonly<Record<string, AvatarEntry>> = {
   kejri: caricature('kejri'),
   tez: caricature('tez'),
   palti: caricature('palti'),
+  maya: caricature('maya'),
   cyber: caricature('cyber'),
   camera: caricature('camera'),
   anna: caricature('anna'),

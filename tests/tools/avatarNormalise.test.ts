@@ -5,10 +5,13 @@ import {
   cutGround,
   DEFAULT_NORMALISE,
   EmptyMeshError,
+  feetCentre,
   fitGround,
   fitPlane,
   type MeshArrays,
   normaliseAvatar,
+  optionsFor,
+  placeOnFloor,
   rotate,
   turnAround,
   uprightTurn,
@@ -177,5 +180,50 @@ describe('normaliseAvatar', () => {
   it('refuses an empty mesh', () => {
     const empty = { ...column(0), indices: new Uint32Array(0) };
     expect(() => normaliseAvatar(empty)).toThrow(EmptyMeshError);
+  });
+
+  it('keeps everything, flat low surfaces included, when the ground cut is off', () => {
+    const source = join(column(0), disc(0));
+    const triangles = source.indices.length / 3;
+    const { mesh, report } = normaliseAvatar(source, { ...DEFAULT_NORMALISE, cutGround: false });
+    expect(report.groundTrianglesRemoved).toBe(0);
+    expect(mesh.indices.length / 3).toBe(triangles);
+    expect(axisRange(mesh.positions, 1)[0]).toBeCloseTo(0);
+  });
+});
+
+describe('placeOnFloor', () => {
+  /** Three points: two feet at the bottom, and a head high up and far behind them. */
+  const deepFigure: MeshArrays = {
+    positions: Float32Array.from([0.3, 0, 0.2, 0.5, 0, 0.2, 0.4, 1, -1.5]),
+    normals: null,
+    uvs: null,
+    indices: Uint32Array.from([0, 1, 2]),
+  };
+
+  it('centres the feet, not the bounds, so the floor ring sits under the feet', () => {
+    expect(feetCentre(deepFigure.positions)).toEqual([expect.closeTo(0.4), expect.closeTo(0.2)]);
+    const placed = placeOnFloor(deepFigure).positions;
+    expect(placed[0]).toBeCloseTo(-0.1);
+    expect(placed[3]).toBeCloseTo(0.1);
+    expect(placed[2]).toBeCloseTo(0);
+    expect(placed[7]).toBeCloseTo(1);
+    expect(placed[8]).toBeCloseTo(-1.7);
+  });
+
+  it('puts the lowest point on the floor', () => {
+    const lifted = { ...deepFigure, positions: Float32Array.from([0, 2, 0, 1, 2, 0, 0, 3, 0]) };
+    expect(axisRange(placeOnFloor(lifted).positions, 1)[0]).toBeCloseTo(0);
+  });
+});
+
+describe('optionsFor', () => {
+  it('keeps the legs of Maya Behen, whose low flat hem is not a ground disc', () => {
+    expect(optionsFor('maya').cutGround).toBe(false);
+    expect(optionsFor('maya').groundBand).toBe(DEFAULT_NORMALISE.groundBand);
+  });
+
+  it.each(['mody', 'tez', 'toString', 'custom-1'])('uses the defaults for %s', (id) => {
+    expect(optionsFor(id)).toEqual(DEFAULT_NORMALISE);
   });
 });

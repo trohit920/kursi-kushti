@@ -85,3 +85,12 @@ export function depthCentreNear(
   }
   return (low + high) / 2;
 }
+
+/**
+ * Least pelvis height for a model tipped by a body pitch: half its depth when lying flat, so a thick body
+ * does not sink into the floor at a knockdown, and nothing when upright. A fixed half-depth floor lifted
+ * deep models off the floor in the fighting stance, where the bent legs put the pelvis lower than that.
+ */
+export function lyingClearance(depth: number, bodyPitch: number): number {
+  return depth * 0.5 * Math.abs(Math.sin(bodyPitch));
+}

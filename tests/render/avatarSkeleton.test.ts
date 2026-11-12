@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { avatarOf, CARICATURE_LANDMARKS } from '../../src/render/avatarCatalog';
-import { boundsOf, depthCentreNear, fitToHeight } from '../../src/render/avatarGeometry';
+import {
+  boundsOf,
+  depthCentreNear,
+  fitToHeight,
+  lyingClearance,
+} from '../../src/render/avatarGeometry';
 import {
   BONE_NAMES,
   BONE_PARENT,
@@ -54,6 +59,7 @@ describe('avatarOf', () => {
     'kejri',
     'tez',
     'palti',
+    'maya',
     'cyber',
     'camera',
     'anna',
@@ -61,7 +67,7 @@ describe('avatarOf', () => {
     expect(avatarOf(id)?.path).toBe(`models/${id}.glb`);
   });
 
-  it.each(['ribbon', 'cockroach', 'maya', 'toString', 'custom-1'])('has none for %s', (id) => {
+  it.each(['ribbon', 'cockroach', 'toString', 'custom-1'])('has none for %s', (id) => {
     expect(avatarOf(id)).toBeNull();
   });
 });
@@ -189,5 +195,22 @@ describe('depthCentreNear', () => {
 
   it('falls back to the whole model when nothing is near', () => {
     expect(depthCentreNear(positions, -9, -9, 0.5)).toBeCloseTo(1.45);
+  });
+});
+
+describe('lyingClearance', () => {
+  it('lifts nothing while upright, so a deep model keeps its feet on the floor in the stance', () => {
+    expect(lyingClearance(1.2, 0)).toBe(0);
+  });
+
+  it.each([Math.PI / 2, -Math.PI / 2])(
+    'gives half the depth when lying flat (pitch %f)',
+    (pitch) => {
+      expect(lyingClearance(1.2, pitch)).toBeCloseTo(0.6);
+    },
+  );
+
+  it('grows with the tilt in between', () => {
+    expect(lyingClearance(1.2, Math.PI / 6)).toBeCloseTo(0.3);
   });
 });

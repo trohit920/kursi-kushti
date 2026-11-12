@@ -10,7 +10,7 @@ import type { FighterVisual } from '../core/types';
 import type { AnimationFrame } from './animations';
 import { type AvatarBones, buildAvatarBones } from './avatarBones';
 import type { AvatarEntry } from './avatarCatalog';
-import { boundsOf, depthCentreNear, fitToHeight } from './avatarGeometry';
+import { boundsOf, depthCentreNear, fitToHeight, lyingClearance } from './avatarGeometry';
 import type { AvatarAsset } from './avatarLoader';
 import {
   type AvatarJoints,
@@ -172,11 +172,11 @@ function poseApplier(
   const poseJoints = poseJointsOf(rig);
   const { pelvis } = rig.bones;
   const sole = (joints.leftLeg.end[1] + joints.rightLeg.end[1]) * HALF;
-  const clearance = depth * HALF;
   const posed: JointAngles = { ...GUARD };
   return (pose) => {
     Object.assign(posed, pose);
     posed.torsoTwist = pose.torsoTwist * TWIST_SHARE;
+    const clearance = lyingClearance(depth, posed.bodyPitch);
     pelvis.position.y = pelvisHeight(posed, rig.lengths.thigh, rig.lengths.shin, clearance) + sole;
     applyJointAngles(poseJoints, posed, entry.landmarks.armSpreadExtra);
     return posed;

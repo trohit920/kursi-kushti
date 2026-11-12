@@ -31,6 +31,8 @@ export interface NormaliseReport {
 
 /** How the ground disc is found and cut. */
 export interface NormaliseOptions {
+  /** Whether to look for and cut a ground disc at all; a model made without one keeps its feet intact. */
+  cutGround: boolean;
   /** Share of the height, from the lowest point, searched for the ground disc. */
   groundBand: number;
   /** A vertex whose normal's y is beyond this is flat enough to belong to the disc. */
@@ -46,6 +48,7 @@ export interface NormaliseOptions {
 
 /** Defaults measured on SF3D output: a thin disc in the lowest 8%, the legs at 8-16%, the head above 60%. */
 export const DEFAULT_NORMALISE: NormaliseOptions = {
+  cutGround: true,
   groundBand: 0.08,
   flatNormalY: 0.85,
   groundThickness: 0.02,
@@ -297,12 +300,34 @@ export function rotate(mesh: MeshArrays, aboutX: number, aboutZ: number): MeshAr
   };
 }
 
-/** Moves a mesh so its lowest point is on y = 0 and its bounds are centred on x and z. */
+/** Share of the height, from the lowest point, whose vertices count as the feet when centring. */
+export const FEET_BAND = 0.04;
+
+/**
+ * The x and z of the feet: the mean of the vertices in the lowest FEET_BAND of the height. The game
+ * draws a fighter's floor ring under this point, so a deep model (long robe, big hair, depth boost)
+ * centred on its bounds would stand off its ring; centring on the feet keeps them on it.
+ */
+export function feetCentre(positions: Float32Array): [number, number] {
+  const [low, high] = axisRange(positions, 1);
+  const top = low + (high - low) * FEET_BAND;
+  let sumX = 0;
+  let sumZ = 0;
+  let count = 0;
+  for (let i = 0; i < positions.length; i += AXES) {
+    if ((positions[i + 1] ?? Number.POSITIVE_INFINITY) > top) continue;
+    sumX += positions[i] ?? 0;
+    sumZ += positions[i + 2] ?? 0;
+    count += 1;
+  }
+  return count === 0 ? [0, 0] : [sumX / count, sumZ / count];
+}
+
+/** Moves a mesh so its lowest point is on y = 0 and its feet are centred on x and z. */
 export function placeOnFloor(mesh: MeshArrays): MeshArrays {
-  const [xLow, xHigh] = axisRange(mesh.positions, 0);
   const [yLow] = axisRange(mesh.positions, 1);
-  const [zLow, zHigh] = axisRange(mesh.positions, 2);
-  const shift = [-(xLow + xHigh) / 2, -yLow, -(zLow + zHigh) / 2];
+  const [feetX, feetZ] = feetCentre(mesh.positions);
+  const shift = [-feetX, -yLow, -feetZ];
   const positions = Float32Array.from(mesh.positions);
   for (let i = 0; i < positions.length; i += 1) {
     positions[i] = (positions[i] ?? 0) + (shift[i % AXES] ?? 0);
@@ -319,7 +344,22 @@ function sizeOf(positions: Float32Array): [number, number, number] {
   return [span(0), span(1), span(2)];
 }
 
-/** Runs every step: turn to +Z, cut the ground disc, stand upright, put the feet on the floor. */
+/**
+ * Per-fighter changes to the defaults. Maya Behen's long kameez ends in a flat hem low on the body, which
+ * the disc search took for the ground, cutting away her legs and sandals; her model (made on a white
+ * background) has no disc, so nothing is cut.
+ */
+const FIGHTER_OPTIONS: Readonly<Record<string, Partial<NormaliseOptions>>> = {
+  maya: { cutGround: false },
+};
+
+/** The normalising options for a fighter: the defaults plus any override of its own. */
+export function optionsFor(fighterId: string): NormaliseOptions {
+  const own = Object.hasOwn(FIGHTER_OPTIONS, fighterId) ? FIGHTER_OPTIONS[fighterId] : undefined;
+  return { ...DEFAULT_NORMALISE, ...own };
+}
+
+/** Runs every step: turn to +Z, cut the ground disc, stand upright, put the feet on the floor and centre them. */
 export function normaliseAvatar(
   source: MeshArrays,
   options: NormaliseOptions = DEFAULT_NORMALISE,
@@ -327,7 +367,7 @@ export function normaliseAvatar(
   if (source.indices.length === 0) throw new EmptyMeshError('to start with');
   let mesh = turnAround(source);
   const [low, high] = axisRange(mesh.positions, 1);
-  const plane = fitGround(mesh, options);
+  const plane = options.cutGround ? fitGround(mesh, options) : null;
   let removed = 0;
   if (plane !== null) {
     const cut = cutGround(mesh, plane, (high - low) * options.groundThickness);
