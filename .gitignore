@@ -6,3 +6,7 @@ dist/
 CLAUDE.md
 AGENTS.md
 .env*
+
+# Screenshots, videos and social posts stay local (code only on GitHub)
+docs/screenshots/
+docs/launch/
