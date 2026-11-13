@@ -1,0 +1,54 @@
+# Deploys the game to Cloudflare Pages (project kursikushti, https://kursikushti.pages.dev) on every
+# push to main. The deploy runs only after typecheck, lint, tests and the build pass, so a broken build
+# never goes live. Needs the repository secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and
+# CLOUDFLARE_ACCOUNT_ID.
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits for the running deploy instead of cancelling it mid-upload.
+concurrency:
+  group: cloudflare-pages-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck, lint and test
+        run: npm run check
+
+      - name: Build
+        run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # 4.160.0 is the version verified against this Pages project; change it deliberately.
+          wranglerVersion: "4.160.0"
+          command: pages deploy dist --project-name=kursikushti --branch=main --commit-hash=${{ github.sha }}
+
+      - name: Show the deployment address
+        run: |
+          echo "Deployment: ${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Live site: https://kursikushti.pages.dev" >> "$GITHUB_STEP_SUMMARY"
