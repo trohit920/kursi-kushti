@@ -22,6 +22,37 @@ const LOG_PATH = join(HERE, 'log.json');
 /** Spare local port for the build; 4300-4310 are taken on the owner's machine. */
 const PORT = Number(process.env.CAPTURE_PORT ?? 4417);
 const DESKTOP_VIEW = { width: 1920, height: 1080, scale: 2 };
+/** The six featured fighters; each must be drawn from its 3D model in every clip it appears in. */
+const MODELLED = ['mody', 'rahool', 'shaw', 'kejri', 'akhil', 'maya'];
+/** The game's warnings when a fighter falls back to its built figure (src/render/avatarLoader.ts, fighterRigs.ts). */
+const FALLBACK_WARNING = /built figure stands in/;
+
+/** Raised when a featured fighter's 3D model did not load, so the clip would show the old figure. */
+class ModelMissingError extends Error {
+  constructor(clip, ids) {
+    super(`${clip}: the 3D model of ${ids.join(', ')} did not load`);
+    this.name = 'ModelMissingError';
+  }
+}
+
+/**
+ * Loads the clip's models on real time before any menu or match, so the select screen and the match
+ * both find them already there. Returns a check that throws if the game fell back to a built figure.
+ */
+async function loadModels(page, shot) {
+  const ids = [...new Set([...(shot.featured ?? []), ...(shot.pair ?? [])])];
+  const arrived = await page.evaluate((list) => window.__neta.loadModels(list), ids);
+  const missing = ids.filter((id, i) => MODELLED.includes(id) && !arrived[i]);
+  if (missing.length > 0) throw new ModelMissingError(shot.name, missing);
+  console.log(`${shot.name}: models ${ids.map((id, i) => `${id}=${arrived[i] ? 'yes' : 'no'}`).join(' ')}`);
+  const fallbacks = [];
+  page.on('console', (message) => {
+    if (FALLBACK_WARNING.test(message.text())) fallbacks.push(message.text());
+  });
+  return () => {
+    if (fallbacks.length > 0) throw new ModelMissingError(shot.name, fallbacks);
+  };
+}
 
 /** Builds the game with the test hooks and the event log on, into a folder outside its source. */
 function buildGame() {
@@ -46,7 +77,9 @@ async function captureShot(browser, url, shot) {
   const started = Date.now();
   try {
     const dir = join(FRAMES, shot.name);
+    const checkModels = await loadModels(page, shot);
     const { records, summary } = await shot.run(page, dir);
+    checkModels();
     const seconds = ((Date.now() - started) / 1000).toFixed(0);
     console.log(`${shot.name}: ${records.length} frames in ${seconds} s`);
     return {

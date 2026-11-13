@@ -4,7 +4,7 @@
  */
 
 import { getFighterDef } from '../core/data/fighters';
-import { requestAvatars } from '../render/avatarLoader';
+import { pendingAvatar, requestAvatars } from '../render/avatarLoader';
 import { nextIdleTurn } from '../render/idleTurns';
 import { paintWeave } from '../render/mapCache';
 import {
@@ -18,7 +18,7 @@ import { type ContextWatcher, rendererHost, watchContext } from '../render/rende
 import { prepareMatch } from './matchSession';
 
 export type { ContextWatcher };
-export { prepareMatch, requestAvatars, startPrewarm, watchContext };
+export { pendingAvatar, prepareMatch, requestAvatars, startPrewarm, watchContext };
 
 /** A menu stage on the page's renderer, once its map, reflections and programs are ready. */
 export async function createStage(): Promise<PortraitStage> {

@@ -21,6 +21,7 @@ import './ui/duoKeys.css';
 import type { WebGLRenderer } from 'three';
 import { failureSentence } from './app/failure';
 import { AppFlow } from './app/flow';
+import { loadRuntime } from './app/lazyRuntime';
 import { startWorker } from './app/registerSw';
 import type { AudioManager } from './audio/audioManager';
 import { provideFact, reportFailure, reportStage } from './bootReport';
@@ -69,6 +70,8 @@ declare global {
       setQuality(tier: QualityTier): void;
       /** Starts a match in any arena, including the ones whose match types are not open yet. */
       startIn(arena: ArenaId, fighterIds: [string, string]): void;
+      /** Asks for these fighters' 3D models, as the pre-match screen does; true for each that arrived. */
+      loadModels(fighterIds: readonly string[]): Promise<boolean[]>;
     };
   }
 }
@@ -114,6 +117,12 @@ function exposeDevHooks(flow: AppFlow): void {
     silhouettes: (enabled) => flow.liveSession()?.matchView.debugSilhouettes(enabled),
     setQuality: setActiveQuality,
     startIn: (arena, fighterIds) => flow.debugStartIn(arena, fighterIds),
+    loadModels: async (fighterIds) => {
+      const runtime = await loadRuntime();
+      runtime.requestAvatars(fighterIds);
+      const assets = await Promise.all(fighterIds.map((id) => runtime.pendingAvatar(id)));
+      return assets.map((asset) => asset !== null);
+    },
   };
 }
 

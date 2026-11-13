@@ -13,8 +13,10 @@ const MAX_ZOOM = 2.6;
 const MIN_ZOOM = 1.15;
 /** Horizontal room kept around the pair, as a fraction of the frame width. */
 const SIDE_MARGIN = 0.2;
-/** Close-up portraits: tighter zoom on the fixed portrait position. */
-const PORTRAIT_ZOOM = 2.6;
+/** Close-up portraits: zoom on the fixed portrait position, so the model's big head fills most of the crop. */
+const PORTRAIT_ZOOM = 2.1;
+/** The crop centre sits this far below the logged face, in image heights, to keep the head top in. */
+const PORTRAIT_FACE_TO_CENTRE = 0.01;
 /** Moving-average half width in frames, to keep the crop steady. */
 const SMOOTH_HALF = 7;
 
@@ -32,7 +34,7 @@ function fightFocus(frame) {
 /** Raw crop for a close-up portrait frame. */
 function portraitFocus(frame) {
   const p = frame.portrait;
-  return [p.x, p.faceY + 0.06, PORTRAIT_ZOOM];
+  return [p.x, p.faceY + PORTRAIT_FACE_TO_CENTRE, PORTRAIT_ZOOM];
 }
 
 /** Centred moving average over each of the three columns. */

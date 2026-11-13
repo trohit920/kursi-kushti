@@ -51,3 +51,9 @@ No person has listened to any clip. Measured with `scripts/voice.mjs` on a 52-ch
 - Outputs: `out/kursi-kushti-intro-en.mp4`, `out/kursi-kushti-intro-hi.mp4` (2700 frames, 1080p30), plus `-share.mp4` copies at about 24 MB. Approx loudness -18 dB, peak -1.5 dBFS.
 - The final card's line starts 30 frames early (voDelay -30) so the spoken name fits; `voOverlapProblems` guards against it overlapping the previous line.
 - Hosting: the owner will publish from a personal laptop via the Cloudflare dashboard (Pages, upload assets, project `kursikushti`). A CLI attempt from the office PC was redirected to Workers and failed; its Worker was deleted, local edits reverted, and the PC logged out.
+
+## Checkpoint 2026-11-13: gameplay recaptured with the 3D fighters
+- All 14 clips recaptured from the game with the 3D models of the six featured fighters. `capture/run.mjs` now asks the game for each clip's models through the new `window.__neta.loadModels` hook (dev and hook builds only) on real time, before any menu or match, and stops if any of the six did not arrive or the game logs a fall-back to a built figure. The select-screen portraits then show the models too.
+- Fight choreography is unchanged: every hit, block and super lands on the same frame as before, and the fairness test passes.
+- Crops: the fight face estimates still match the models within about 0.01 of the frame height, so `scripts/focus.mjs` keeps its fight constants. Close-ups use each model's measured face position (`FACES` in `capture/shots/closeups.mjs`) and a portrait zoom of 2.1, so the bigger heads stay whole.
+- Known look of the models, from the game itself: the block pose tucks the head forward (about 1 s per fight hides a face), and the hit flash turns a model pale and see-through for a few frames.
