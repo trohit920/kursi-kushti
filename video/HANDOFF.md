@@ -17,7 +17,7 @@ Start here on a new machine or in a fresh session. This file is the current stat
   - **Pipeline:** `tools/avatar-pipeline/`, with art-to-mesh steps in `generate/README.md`.
   - **Approval:** awaiting the owner's go-ahead before converting the other fighters.
   - **Known weak points:** thin bodies, kicks stretching the clothing, a grey back, and mixed matches (model next to a built figure) look inconsistent.
-  - **Art:** 12 of 13 drawings are prepared. Ribbon Bhau still needs his own drawing: short beard, stocky, no forehead mark.
+  - **Art:** 12 leaders have models. Ribbon Bhau and Cockroach Convenor stay as built figures by owner decision (2026-11-13).
   - **Credit:** "Powered by Stability AI" is on the About screen, and `NOTICE` covers the SF3D licence.
 
 ## Working rules the owner set (binding)
@@ -65,7 +65,7 @@ Shot timing lives in `src/timeline/shots.ts` and `cues.ts`. The scenes are in `s
 - A permanent address replaces the old quick-tunnel sharing setup, which is stopped.
 
 ## Open items and owner gates
-1. No person has listened to either video. Ask the owner to listen.
+1. No person has listened to either video. Ask the owner to listen. (The live game itself is confirmed working on the owner's iPhone, 2026-11-13.)
 2. The Hindi script, including the tagline "इकलौता चुनाव, जो आप सच में जीत सकते हैं।", has not been checked by a native speaker.
 3. **Voice licences:**
    - The Hindi voice pratham is CC BY-NC-SA, non-commercial only.
@@ -79,7 +79,7 @@ Shot timing lives in `src/timeline/shots.ts` and `cues.ts`. The scenes are in `s
    - The corner logo covers the game's Random button in the roster shot.
    - No independent whole-video review has been done yet.
 6. **Game owner gates, still open:**
-   - Real iPhone acceptance testing.
+   - Real iPhone acceptance testing: closed, the owner confirmed the game works on their iPhone (2026-11-13).
    - Face re-tune, done only through a human caricature artist.
    - A lawyer's read before wide release.
 

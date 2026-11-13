@@ -326,3 +326,8 @@
 - Maya Behen's model had lost its legs: the ground-disc search took her low, flat kameez hem for the floor. The pipeline now has per-fighter options (`optionsFor`), and Maya's model skips the cut (it has no disc).
 - Models are now centred on their feet rather than their bounds (`placeOnFloor`), so a deep model stands on its floor ring.
 - Floor contact bug, every model: the mesh rig floored the pelvis at half the model's depth in every pose, meant only for lying down. The rounder (deeper) models were lifted 0.26-0.55 units off the floor in the fighting stance. The clearance now scales with the body's tilt (`lyingClearance`): zero upright, half the depth when flat. Measured lowest points in the stance are now 0 to -0.12 (toes dipping), Scarf Anna -0.22.
+
+## Checkpoint 2026-11-13: owner decisions
+- iPhone: the owner confirmed the live game works properly on their iPhone. The real-device acceptance gate is closed.
+- Ribbon Bhau and Cockroach Convenor stay as built (procedural) figures by owner decision; no 3D models are planned for them.
+- Next: polish the 3D fighters (block pose hiding the face, hit flash washing models out, small and stretchy limbs, select screen showing built figures until a fighter is chosen).
