@@ -1,7 +1,7 @@
 /**
  * Drawing-only adjustments of a pose for fighters drawn from 3D models, whose heads are most of their
- * height and whose limbs are short. The head may not tuck down out of view, so a block keeps the face
- * to the camera, and a limb thrown out straight reaches further, so punches and kicks read from the
+ * height and whose limbs are short. The head may not tuck down out of view and a guard lifts the fists,
+ * so a block reads while the face stays to the camera, and a limb thrown out straight reaches further, so punches and kicks read from the
  * match camera. Pure angles and shares; the fight's own timing and hit boxes never see these.
  */
 
@@ -29,6 +29,17 @@ const OVERHEAD_SWING_END = 2.3;
 const STRAIGHT_BEND = 0.35;
 const BENT_BEND = 1.2;
 
+/** Most extra forward swing of both upper arms in a guard, in radians, lifting the fists to the face. */
+export const GUARD_RAISE = 0.45;
+/** Extra outward spread of both arms in a guard, so the fists rise beside the face, not over it. */
+const GUARD_SPREAD = 0.15;
+/** Elbow bend, in radians, from which arms count as folded into a guard, and fully folded. */
+const GUARD_ELBOW_START = 1.9;
+const GUARD_ELBOW_FULL = 2.3;
+/** Shoulder swing from which folded arms count as held up, and fully up; the stance's lead arm is 0.85. */
+const GUARD_SHOULDER_START = 0.95;
+const GUARD_SHOULDER_FULL = 1.15;
+
 /** How far a pose pitches the head down, net of the neck taking back part of the lean. */
 export function headDownOf(pose: JointAngles): number {
   const lean = pose.bodyPitch + pose.spineBend;
@@ -48,6 +59,32 @@ export function limitForwardTuck(pose: JointAngles): JointAngles {
 function smoothBetween(start: number, end: number, value: number): number {
   const share = Math.min(1, Math.max(0, (value - start) / (end - start)));
   return share * share * (3 - 2 * share);
+}
+
+/**
+ * How much a pose holds both arms folded up in a guard, 0 to 1: the block and its impact do, while the
+ * stance, walking and attacks keep at least one arm low or straight.
+ */
+export function guardHeld(pose: JointAngles): number {
+  const folded = Math.min(pose.leftElbow, pose.rightElbow);
+  const raised = Math.min(pose.leftShoulder, pose.rightShoulder);
+  return (
+    smoothBetween(GUARD_ELBOW_START, GUARD_ELBOW_FULL, folded) *
+    smoothBetween(GUARD_SHOULDER_START, GUARD_SHOULDER_FULL, raised)
+  );
+}
+
+/** A pose whose guard, if it holds one, lifts the fists up beside the face so the block reads. */
+export function raiseGuard(pose: JointAngles): JointAngles {
+  const held = guardHeld(pose);
+  if (held === 0) return pose;
+  return {
+    ...pose,
+    leftShoulder: pose.leftShoulder + GUARD_RAISE * held,
+    rightShoulder: pose.rightShoulder + GUARD_RAISE * held,
+    leftArmSpread: pose.leftArmSpread + GUARD_SPREAD * held,
+    rightArmSpread: pose.rightArmSpread + GUARD_SPREAD * held,
+  };
 }
 
 /**

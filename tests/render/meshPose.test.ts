@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARM_REACH_GAIN,
+  GUARD_RAISE,
+  guardHeld,
   headDownOf,
   limbReach,
   limitForwardTuck,
   MESH_HEAD_DOWN_LIMIT,
   MESH_SPINE_BEND_LIMIT,
+  raiseGuard,
 } from '../../src/render/meshPose';
 import { GUARD, type JointAngles } from '../../src/render/poses';
 
@@ -55,6 +58,38 @@ describe('limitForwardTuck', () => {
     const copy = { ...BLOCK_LIKE };
     limitForwardTuck(BLOCK_LIKE);
     expect(BLOCK_LIKE).toEqual(copy);
+  });
+});
+
+describe('raiseGuard', () => {
+  const BLOCK: JointAngles = { ...BLOCK_LIKE, leftElbow: 2.35, rightElbow: 2.35 };
+  const BLOCK_IMPACT: JointAngles = {
+    ...BLOCK,
+    leftShoulder: 1.4,
+    rightShoulder: 1.4,
+    leftElbow: 2.1,
+    rightElbow: 2.1,
+  };
+
+  it('lifts both arms of a block by the full raise', () => {
+    expect(guardHeld(BLOCK)).toBe(1);
+    const raised = raiseGuard(BLOCK);
+    expect(raised.leftShoulder).toBeCloseTo(BLOCK.leftShoulder + GUARD_RAISE);
+    expect(raised.rightShoulder).toBeCloseTo(BLOCK.rightShoulder + GUARD_RAISE);
+    expect(raised.leftArmSpread).toBeGreaterThan(BLOCK.leftArmSpread);
+  });
+
+  it('lifts the arms of a block taking a hit part of the way', () => {
+    expect(guardHeld(BLOCK_IMPACT)).toBeGreaterThan(0.3);
+    expect(guardHeld(BLOCK_IMPACT)).toBeLessThan(1);
+  });
+
+  it.each([
+    ['the stance', GUARD],
+    ['a punch', { ...GUARD, rightShoulder: 1.62, rightElbow: 0.04, leftShoulder: -0.25 }],
+    ['a walk at full swing', { ...GUARD, leftShoulder: 1.55, rightShoulder: -0.15 }],
+  ])('leaves %s alone', (_name, pose) => {
+    expect(raiseGuard(pose)).toBe(pose);
   });
 });
 
