@@ -350,7 +350,7 @@ export class AppFlow {
       save: this.save,
       storageAvailable: this.keeper.storageAvailable,
       firstCursor: this.startCursor(focusId),
-      preview: (side, fighterId) => this.stage.show(side, this.defOf(fighterId)),
+      preview: (side, fighterId) => this.stage.browse(side, this.defOf(fighterId)),
       buy: (fighterId) => this.buy(fighterId),
       onCreate: () => this.creator.show(mode, null),
       onEdit: (fighterId) => this.creator.show(mode, fighterId),

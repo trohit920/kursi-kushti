@@ -6,10 +6,12 @@
 
 import { reportFailure } from '../bootReport';
 import type { FighterDef } from '../core/types';
+import { avatarOf } from '../render/avatarCatalog';
 import type { PortraitStage, StageAnchors, StageMood } from '../render/portrait';
 import { WebGlUnavailableError } from '../render/webglError';
 import { plainCause } from './failure';
 import { loadRuntime } from './lazyRuntime';
+import { ModelDwell, WINDOW_CLOCK } from './modelDwell';
 
 const SIDES = [0, 1] as const;
 const CUE_CLASS = 'podium-cue';
@@ -38,6 +40,11 @@ export interface StageView {
   show(side: 0 | 1, def: FighterDef | null, mood?: StageMood): void;
 }
 
+/** Whether a fighter id names a fighter drawn from a 3D model. */
+function hasModel(fighterId: string): boolean {
+  return avatarOf(fighterId) !== null;
+}
+
 /** The stage of the current screen, real as soon as it can be. */
 export class StageSlot implements StageView {
   private real: PortraitStage | null = null;
@@ -50,6 +57,9 @@ export class StageSlot implements StageView {
     { def: null, mood: 'ready' },
     { def: null, mood: 'ready' },
   ];
+  private readonly dwells = SIDES.map(
+    () => new ModelDwell({ hasModel, request: (id) => this.requestModel(id), clock: WINDOW_CLOCK }),
+  );
 
   /** A screen with a stage is about to show. */
   acquire(anchors: StageAnchors): void {
@@ -73,8 +83,18 @@ export class StageSlot implements StageView {
     this.refreshCues();
   }
 
+  /**
+   * Shows the fighter under a side's cursor on the roster. Once the cursor rests on a fighter with a
+   * model, the model is fetched and replaces the built figure when it arrives.
+   */
+  browse(side: 0 | 1, def: FighterDef | null): void {
+    this.show(side, def);
+    this.dwells[side]?.point(def?.id ?? null);
+  }
+
   /** Takes the stage down. */
   release(): void {
+    for (const dwell of this.dwells) dwell.cancel();
     this.open = false;
     this.parent = null;
     this.wanted[0] = { def: null, mood: 'ready' };
@@ -100,6 +120,19 @@ export class StageSlot implements StageView {
       parent.append(cue);
       this.cues.push(cue);
     }
+  }
+
+  /** Asks for a fighter's model, then has the stage swap it in if that fighter is still shown. */
+  private requestModel(fighterId: string): void {
+    loadRuntime()
+      .then((runtime) => {
+        if (!this.open) return;
+        runtime.requestAvatars([fighterId]);
+        this.real?.watchModel(fighterId);
+      })
+      .catch(() => {
+        // The stage reports a runtime that cannot load; without it the built figure stays.
+      });
   }
 
   /** Makes the real stage as soon as it can; only one try runs at a time. */

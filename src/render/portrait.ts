@@ -97,6 +97,8 @@ interface StageFighter {
   mood: StageMood;
   /** Stage time at which the slot was filled, in ticks; null until the first frame draws it. */
   shownAtTick: number | null;
+  /** Whether the slot already waits for this fighter's model, to swap it in once. */
+  awaitingModel: boolean;
 }
 
 /** Animation context of a mood some ticks after the fighter appeared. */
@@ -217,26 +219,36 @@ export class PortraitStage {
     if (def !== null) {
       buildHeadsAhead(def.id);
       const rig = createFighterRig(def.id, def.visual);
-      this.upgradeWhenModelArrives(side, def, mood);
       const state = createFighter(def, WORLD_X, side === 0 ? 1 : -1);
       if (mood === 'knockedOut') state.action = 'ko';
       this.scene.add(rig.root);
-      this.fighters[side] = { rig, state, def, mood, shownAtTick: null };
+      this.fighters[side] = { rig, state, def, mood, shownAtTick: null, awaitingModel: false };
+      this.upgradeWhenModelArrives(side);
     }
     this.placeSlots();
     this.scheduleFrame();
   }
 
+  /** A fighter's model has just been asked for; a slot showing its built figure swaps once it arrives. */
+  watchModel(fighterId: string): void {
+    for (const side of SIDES) {
+      if (this.fighters[side]?.def.id === fighterId) this.upgradeWhenModelArrives(side);
+    }
+  }
+
   /**
    * Swaps a built figure for the fighter's model when a model asked for elsewhere arrives, if the slot
-   * still shows that fighter. The stage never asks for a model itself, so browsing fetches nothing.
+   * still shows that fighter. The stage never asks for a model itself; select asks after a dwell.
    */
-  private upgradeWhenModelArrives(side: 0 | 1, def: FighterDef, mood: StageMood): void {
-    if (loadedAvatar(def.id) !== null) return;
-    pendingAvatar(def.id)?.then((asset) => {
-      const current = this.fighters[side];
-      if (this.disposed || asset === null) return;
-      if (current?.def === def && current.mood === mood) this.show(side, def, mood);
+  private upgradeWhenModelArrives(side: 0 | 1): void {
+    const fighter = this.fighters[side];
+    if (fighter === null || fighter.awaitingModel || loadedAvatar(fighter.def.id) !== null) return;
+    const pending = pendingAvatar(fighter.def.id);
+    if (pending === null) return;
+    fighter.awaitingModel = true;
+    pending.then((asset) => {
+      if (this.disposed || asset === null || this.fighters[side] !== fighter) return;
+      this.show(side, fighter.def, fighter.mood);
     });
   }
 
