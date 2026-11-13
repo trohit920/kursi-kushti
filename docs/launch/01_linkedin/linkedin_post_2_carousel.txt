@@ -1,0 +1,17 @@
+PLATFORM: LinkedIn
+POST ID: linkedin_post_2_carousel
+WHEN: Day 8 (one week after post 1), Tuesday to Thursday, 9-11 am IST
+ATTACH: media/images/linkedin-carousel.pdf (upload as a "document" post; give it the title "How I turned drawings into 3D fighters")
+FIRST COMMENT: Play it here: https://kursikushti.pages.dev
+GOAL: second wave; the step-by-step engineering story in 5 slides
+----- POST TEXT BELOW THIS LINE -----
+Five slides on how a drawing becomes a 3D fighter in my browser game, Kursi Kushti.
+
+The short version:
+- Pick the model your hardware and licences allow, not the one with the best demo.
+- When outputs look wrong, change one input variable at a time. A white background instead of a transparent one turned flat cut-outs into round 3D bodies.
+- When something looks off, measure it. "The fighters float" became "the pelvis clearance ignores body tilt", which became a one-line fix with a test.
+
+Swipe through, then try it: https://kursikushti.pages.dev
+
+#MachineLearning #GenerativeAI #ComputerVision #ThreeJS #GameDev

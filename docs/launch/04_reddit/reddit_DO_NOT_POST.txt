@@ -1,0 +1,13 @@
+PLATFORM: Reddit
+POST ID: reddit_DO_NOT_POST
+PURPOSE: subreddits checked on 2026-11-13 where posting would break the rules or backfire. Do not post to these.
+
+r/india          - rule 10 "Generative AI Content is Prohibited"; rule 9 bans self-promotion.
+r/indiasocial    - rule 1 "No Politics"; rule 8 bans promotion.
+r/bangalore      - rule 5 "Promotional & classified posts are not allowed".
+r/IndianGaming   - rule 7.5 "No Referrals or Self Promotion".
+r/StableDiffusion - rule 5 "No Politics" (the models depict politicians).
+r/LocalLLaMA     - off-topic (there is no language model in the game).
+r/IndianDankMemes - memes only; "No Political Propaganda"; karma and account-age minimums.
+r/developersIndia main feed - "No Political Discussions" and "No Self-Promotion". Use only the Showcase Sunday thread (see its file).
+r/IndiaSpeaks    - optional at most: memes only on Friday and the weekend, at mod discretion; politically charged audience.

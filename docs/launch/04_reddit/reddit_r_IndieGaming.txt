@@ -1,0 +1,13 @@
+PLATFORM: Reddit
+POST ID: reddit_r_IndieGaming
+SUBREDDIT: r/IndieGaming
+WHEN: Day 4
+POST TYPE: video post
+ATTACH: media/video/clip-12s-classic-fight-16x9-en.mp4 (or media/gif/fight-loop-classic-640.gif)
+RULES (read 2026-11-13): self-promotion at most one submission every two weeks; no repeated content. GenAI rule 6: "If your game heavily utilizes or relies on GenAI, please do not post it here. If GenAI was involved in any aspect of your game's development or promotion, you MUST declare its usage and what it was used for in your submission." The first comment below is the required declaration; post it immediately.
+----- TITLE -----
+My parody fighting game where Indian politicians battle for the chair - fighters are 3D models I generated from commissioned caricatures
+----- FIRST COMMENT (required GenAI declaration) -----
+Play free in the browser: https://kursikushti.pages.dev
+
+GenAI disclosure (rule 6): the 3D fighter models were generated from commissioned caricature drawings with Stability AI's SF3D (image-to-3D). The code, gameplay, animation rig, original synthesised music and trailer edit are my own. The trailer voiceover uses a local text-to-speech voice.

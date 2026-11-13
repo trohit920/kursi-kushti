@@ -1,0 +1,40 @@
+PLATFORM: X (Twitter)
+POST ID: x_thread
+WHEN: Day 1, same day as LinkedIn post 1, evening IST
+FORMAT: a thread of 5 tweets. Post tweet 1, then reply to it with tweet 2, and so on.
+DO NOT TAG: politicians, parties, news anchors, journalists (risk of mass reports and an India geo-block)
+TAG: @StabilityAI in tweet 2 only (handle verified). Optional: three.js's creator in tweet 5; the handle is commonly @mrdoob, so check it on X first.
+
+===== TWEET 1 =====
+ATTACH: media/video/kursi-kushti-vertical-en-9x16.mp4
+I made a free 3D fighting game where Indian politicians from every party fight for the chair.
+
+Kursi Kushti. Runs in your browser, no login:
+https://kursikushti.pages.dev
+
+Equal-opportunity satire. Pick your neta. Thread: how I built the fighters
+
+===== TWEET 2 =====
+ATTACH: media/images/linkedin-carousel-slide-2.png
+Every fighter started as a commissioned caricature drawing.
+
+Image-to-3D with @StabilityAI's SF3D, run locally on a 6 GB laptop GPU, then auto-skinned onto the game's existing skeleton so every punch, kick and KO still works.
+
+===== TWEET 3 =====
+ATTACH: media/images/linkedin-carousel-slide-3.png
+Biggest surprise: SF3D built flat cardboard cut-outs from transparent PNGs, but proper round heads from the same drawing on a white background.
+
+Same model, same art, different input distribution.
+
+===== TWEET 4 =====
+ATTACH: media/images/linkedin-carousel-slide-4.png
+Bug of the week: the 3D fighters were floating.
+
+A floor clearance meant for knocked-down bodies was applied while standing. Deeper models = higher float. Found by measuring the skinned mesh per pose, fixed by scaling it with the body's tilt.
+
+===== TWEET 5 =====
+ATTACH: media/video/kursi-kushti-vertical-hi-9x16.mp4
+Stack: TypeScript, three.js, a deterministic 60 Hz core with ~3.8k tests, Cloudflare Pages. ~1.5 MB total.
+
+Hindi trailer here. Play and tell me who you picked.
+#gamedev #threejs

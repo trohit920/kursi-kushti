@@ -1,0 +1,19 @@
+PLATFORM: Reddit
+POST ID: reddit_r_playmygame
+SUBREDDIT: r/playmygame
+WHEN: Day 2
+POST TYPE: text post (or a video post with this text in the body)
+OPTIONAL ATTACH: media/video/clip-12s-classic-fight-16x9-en.mp4
+RULES (read 2026-11-13): free and playable; include a brief description and your part in development; a direct link; be truthful; 1 post per month. "No AI culture wars" (comments attacking AI use are removed).
+----- TITLE -----
+Kursi Kushti - a free 3D satirical fighting game in your browser
+----- BODY -----
+What it is: a parody brawler with 13 leaders from every major Indian party, 6 match types (Classic, TLC, No Man Standing, Rally Rumble, Last Man Standing, Tournament), keyboard, gamepad or touch, plays on phones.
+
+My part: I built it solo: game code, simulation, rendering, and the pipeline that turned commissioned caricature drawings into 3D fighters.
+
+AI disclosure: the 3D models were generated from the drawings with an image-to-3D model (Stability AI SF3D); gameplay and code are hand-built.
+
+Link: https://kursikushti.pages.dev
+
+Feedback on controls and difficulty welcome.

@@ -1,0 +1,18 @@
+PLATFORM: Instagram (Reels)
+POST ID: instagram_reels
+WHEN: Day 1 (Hindi reel), Day 3 (English reel). Evenings IST, 7-10 pm.
+ATTACH: Day 1: media/video/kursi-kushti-vertical-hi-9x16.mp4 ; Day 3: media/video/kursi-kushti-vertical-en-9x16.mp4
+COVER IMAGE: pick a frame where both fighters' faces are visible (in the app's "Edit cover" step)
+BIO LINK: set the profile link to https://kursikushti.pages.dev before posting
+DO NOT TAG: politicians, parties, or their pages.
+
+===== HINDI REEL CAPTION =====
+नेता लड़ेंगे, कुर्सी के लिए!
+Kursi Kushti - free 3D fighting game, browser mein. Link in bio.
+Sab party barabar. Parody for fun.
+#KursiKushti #IndianGamer #GameDev #Satire #MadeInIndia #BrowserGame
+
+===== ENGLISH REEL CAPTION =====
+Every party, one ring. Who are you picking?
+Kursi Kushti - a free 3D parody fighting game in your browser. Link in bio.
+#KursiKushti #GameDev #IndieGame #ThreeJS #BrowserGame #Satire

@@ -1,0 +1,24 @@
+PLATFORM: LinkedIn
+POST ID: linkedin_post_1_launch
+WHEN: Day 1, Tuesday to Thursday, 9-11 am IST
+ATTACH: media/video/kursi-kushti-intro-en-16x9.mp4 (upload natively; no YouTube link)
+FIRST COMMENT (post it yourself right after publishing): Play it here: https://kursikushti.pages.dev
+GOAL: recruiters and engineering managers; show AI/ML engineering judgement
+----- POST TEXT BELOW THIS LINE -----
+I built a satirical 3D fighting game about Indian politics, and the most interesting part was the AI pipeline behind the fighters.
+
+Play it free in your browser: https://kursikushti.pages.dev
+
+Kursi Kushti ("chair wrestling") puts caricatures of leaders from every major party in the same ring, with equal treatment for all. Underneath the comedy is a project I used to stretch my AI/ML engineering:
+
+1. Model selection under real constraints. I needed image-to-3D that runs locally on a 6 GB laptop GPU, with a licence that works where I live. Hunyuan3D was out (its licence excludes South Korea), TRELLIS was out (16+ GB and a non-commercial rasteriser). I chose Stability AI's SF3D and tested SPAR3D against it.
+
+2. Debugging the data, not just the model. The first meshes were flat cut-outs. A controlled experiment showed SF3D builds far rounder bodies from cut-outs on a white background than on a transparent one, a small change in the input distribution with a big effect.
+
+3. Measuring instead of eyeballing. Some fighters "floated" in matches. Measuring the skinned meshes per pose traced it to a floor clearance meant for knocked-down fighters that was being applied in every pose. One-line idea, real fix, test added.
+
+4. Production basics. Deterministic 60 Hz simulation core with ~3,800 tests; 12 fighters at 150-260 KB each; the whole site is ~1.5 MB on Cloudflare Pages; English and Hindi trailers made with Remotion and local TTS.
+
+What I'd love feedback on: the pipeline, the game feel, and which leader you picked first.
+
+#MachineLearning #GenerativeAI #ComputerVision #ThreeJS #GameDev
