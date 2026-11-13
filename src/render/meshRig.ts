@@ -24,6 +24,7 @@ import { FLASH_COLOR } from './figureMaterial';
 import { bodyTurnToViewer } from './headAim';
 import { aimHead, applyJointAngles, type PoseJoints } from './jointPose';
 import { disposeTree } from './materials';
+import { limitForwardTuck } from './meshPose';
 import { GUARD, type JointAngles, pelvisHeight } from './poses';
 import type { FighterRig } from './rig';
 import { buildShield, showShield } from './rigShield';
@@ -183,7 +184,7 @@ function poseApplier(
   const sole = (joints.leftLeg.end[1] + joints.rightLeg.end[1]) * HALF;
   const posed: JointAngles = { ...GUARD };
   return (pose) => {
-    Object.assign(posed, pose);
+    Object.assign(posed, limitForwardTuck(pose));
     posed.torsoTwist = pose.torsoTwist * TWIST_SHARE;
     const clearance = lyingClearance(depth, posed.bodyPitch);
     pelvis.position.y = pelvisHeight(posed, rig.lengths.thigh, rig.lengths.shin, clearance) + sole;
