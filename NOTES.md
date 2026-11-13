@@ -331,3 +331,12 @@
 - iPhone: the owner confirmed the live game works properly on their iPhone. The real-device acceptance gate is closed.
 - Ribbon Bhau and Cockroach Convenor stay as built (procedural) figures by owner decision; no 3D models are planned for them.
 - Next: polish the 3D fighters (block pose hiding the face, hit flash washing models out, small and stretchy limbs, select screen showing built figures until a fighter is chosen).
+
+## Checkpoint 2026-11-13: 3D fighter polish
+- Block keeps the face visible (c70744a, f8b2fe1): `src/render/meshPose.ts` caps a model fighter's spine bend at 0.12 rad and the head's net downward pitch at 0.05 rad, and when both arms are folded up (block, blockstun) lifts them 0.45 rad forward and 0.15 rad out so the fists come up by the chin. Built figures unchanged.
+- Hit flash (17a6427): the uniform cream emissive (0.42 x 0xffe9c2) swamped the dark textures into a pale ghost; it was never actually transparent. The emissive now glows through the model's own colour map (`emissiveMap = map`, `MESH_FLASH_GAIN` 2), material pinned opaque with depth writes.
+- Attacks and cloth (8932be2): a straight limb swung out roughly level stretches along its bone (arms +30%, legs +60%; bent, hanging or overhead limbs keep their length). The kick "blade" came from the torso's thick bone line holding the cloth below the hips to the spine almost to the ankles; `hipCloth` in `avatarSkeleton.ts` hands that weight to the pelvis and both legs (evenly at the hips, own side toward the knees). Simulation, hit boxes and timing untouched.
+- Select screen (a8f89da): `src/app/modelDwell.ts` asks for a fighter's model after the cursor rests 300 ms on it, once per fighter; `StageSlot.browse` and `PortraitStage.watchModel` swap the podium to the model on arrival. Quick cursor runs fetch nothing; Ribbon, Cockroach and custom fighters stay built.
+- Floor contact in the stance (measure.html): -0.107..0.003 for 11 models; Scarf Anna -0.221 as before this work (her deep model's forward toe dips), outside the -0.15 band.
+- Open: from the match camera the big heads still hide most of the torso, so the longer punch shows as a fist reaching out low; a torso-side "wing" pulls out with a raised or punching arm on models whose sleeves merge into the body (Palti, Maya, Anna, Shaw); Anna's floor dip. A playwright window that is occluded throttles the game to 1 fps; call bringToFront before timing anything.
+- Evidence: docs/screenshots/polish-*.png.
