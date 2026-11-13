@@ -7,7 +7,7 @@ import type { AvatarAsset } from '../../src/render/avatarLoader';
 import { FIGHTER_TOP } from '../../src/render/cameraFraming';
 import { createFighterRig } from '../../src/render/fighterRigs';
 import { standingHeight } from '../../src/render/figureHeight';
-import { AVATAR_BODY_TURN, createMeshRig } from '../../src/render/meshRig';
+import { AVATAR_BODY_TURN, createMeshRig, MESH_FLASH_GAIN } from '../../src/render/meshRig';
 import type { JointAngles } from '../../src/render/poses';
 import { createRig } from '../../src/render/rig';
 import { SHARED_TEXTURE_KEY } from '../../src/render/surfaceTextures';
@@ -155,11 +155,18 @@ describe('createMeshRig', () => {
     rig.dispose();
   });
 
-  it('flashes when hit', () => {
-    const rig = meshRigOf('mody');
+  it('flashes when hit, glowing through its own colours and staying opaque', () => {
+    const asset = fakeAsset();
+    const rig = meshRigOf('mody', asset);
     rig.setFlash(0.7);
     const material = skinnedOf(rig.root).material as THREE.MeshStandardMaterial;
-    expect(material.emissiveIntensity).toBeCloseTo(0.7);
+    expect(material.emissiveIntensity).toBeCloseTo(0.7 * MESH_FLASH_GAIN);
+    expect(material.emissiveMap).toBe(asset.material.map);
+    expect(material.transparent).toBe(false);
+    expect(material.opacity).toBe(1);
+    expect(material.depthWrite).toBe(true);
+    rig.setFlash(0);
+    expect(material.emissiveIntensity).toBe(0);
     rig.dispose();
   });
 

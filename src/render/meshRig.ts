@@ -44,6 +44,11 @@ const NECK_BAND_SHARE = 0.03;
 const SOFTNESS_SHARE = 0.012;
 const ROUGHNESS = 0.72;
 const SILHOUETTE_FATTEN = 1.15;
+/**
+ * Flash brightness per unit of flash strength. The flash glows through the model's own colours, so a
+ * hit brightens the figure by about this share of its colour at full strength and keeps its contrast.
+ */
+export const MESH_FLASH_GAIN = 2;
 const HALF = 0.5;
 
 /** Raised when a model cannot be made into a fighter. */
@@ -101,7 +106,11 @@ function rigMaterial(asset: AvatarAsset): THREE.MeshStandardMaterial {
   material.metalnessMap = null;
   material.roughnessMap = null;
   material.emissive.setHex(FLASH_COLOR);
+  material.emissiveMap = material.map;
   material.emissiveIntensity = 0;
+  material.transparent = false;
+  material.opacity = 1;
+  material.depthWrite = true;
   tagAsFighter(material);
   return material;
 }
@@ -228,7 +237,7 @@ export function createMeshRig(
       }
     },
     setFlash(strength: number): void {
-      material.emissiveIntensity = strength;
+      material.emissiveIntensity = strength * MESH_FLASH_GAIN;
     },
     setShield(fraction: number, tick: number): void {
       showShield(shield, fraction, tick);
