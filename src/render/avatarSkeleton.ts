@@ -189,6 +189,24 @@ export interface SkinBlend {
   neckBand: number;
   /** Distance over which one part's weight fades into its neighbour's. */
   softness: number;
+  /** How the body below the hips follows the legs; without it, the spine holds it as it does the chest. */
+  hipCloth?: HipCloth;
+}
+
+/**
+ * Cloth below the hips, as a kurta or long coat hangs. The torso's thick bone line would otherwise hold
+ * it to the spine almost down to the ankles, so a kick swung only the shin and tore a blade out of the
+ * hem. Below the hips the spine's weight goes to the pelvis and both legs: evenly at the hips, so a kick
+ * lifts the hem like a skirt, and more to the vertex's own side toward the knees.
+ */
+export interface HipCloth {
+  /** Height of the hip joints. */
+  hipY: number;
+  /** Height of the knees; from here down each side follows its own leg. */
+  kneeY: number;
+  /** Middle of the hips, and half the distance between the hip joints. */
+  centreX: number;
+  halfWidth: number;
 }
 
 /** Up to four bones per vertex and their weights, as a skinned mesh reads them. */
@@ -201,6 +219,12 @@ export interface SkinWeights {
 export const INFLUENCES = 4;
 
 const HEAD_BONE = boneIndex('head');
+const PELVIS_BONE = boneIndex('pelvis');
+const LEFT_THIGH = boneIndex('leftHip');
+const RIGHT_THIGH = boneIndex('rightHip');
+const SPINE_BONE = boneIndex('spine');
+/** Share of the cloth's weight the pelvis keeps at the hips; it falls to none at the knees. */
+const PELVIS_AT_HIPS = 0.5;
 const ARM_BONES = new Set(
   (['leftShoulder', 'leftElbow', 'rightShoulder', 'rightElbow'] as const).map(boneIndex),
 );
@@ -209,6 +233,21 @@ const ARM_BONES = new Set(
 function smoothStep(value: number): number {
   const share = Math.min(1, Math.max(0, (value + 1) * HALF));
   return share * share * (3 - 2 * share);
+}
+
+/** Moves the spine's weight of a vertex below the hips onto the pelvis and legs, in place. */
+function hangFromHips(weights: number[], point: Vec3, cloth: HipCloth): void {
+  if (point[1] >= cloth.hipY) return;
+  const spine = weights[SPINE_BONE] ?? 0;
+  const towardKnee = smoothStep(((cloth.hipY - point[1]) / (cloth.hipY - cloth.kneeY)) * 2 - 1);
+  const side = smoothStep((point[0] - cloth.centreX) / cloth.halfWidth);
+  const leftShare = HALF + (side - HALF) * towardKnee;
+  const pelvis = PELVIS_AT_HIPS * (1 - towardKnee);
+  const legs = spine * (1 - pelvis);
+  weights[SPINE_BONE] = 0;
+  weights[PELVIS_BONE] = (weights[PELVIS_BONE] ?? 0) + spine * pelvis;
+  weights[LEFT_THIGH] = (weights[LEFT_THIGH] ?? 0) + legs * leftShare;
+  weights[RIGHT_THIGH] = (weights[RIGHT_THIGH] ?? 0) + legs * (1 - leftShare);
 }
 
 /** Weights of one vertex for every bone, before keeping the strongest few. */
@@ -232,6 +271,7 @@ export function vertexWeights(
   for (let bone = 0; bone < weights.length; bone += 1) {
     weights[bone] = ((weights[bone] ?? 0) / total) * (1 - head);
   }
+  if (blend.hipCloth !== undefined) hangFromHips(weights, point, blend.hipCloth);
   weights[HEAD_BONE] = head;
   return weights;
 }

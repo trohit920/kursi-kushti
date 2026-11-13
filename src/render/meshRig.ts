@@ -24,7 +24,7 @@ import { FLASH_COLOR } from './figureMaterial';
 import { bodyTurnToViewer } from './headAim';
 import { aimHead, applyJointAngles, type PoseJoints } from './jointPose';
 import { disposeTree } from './materials';
-import { limitForwardTuck } from './meshPose';
+import { ARM_REACH_GAIN, LEG_REACH_GAIN, limbReach, limitForwardTuck } from './meshPose';
 import { GUARD, type JointAngles, pelvisHeight } from './poses';
 import type { FighterRig } from './rig';
 import { buildShield, showShield } from './rigShield';
@@ -85,6 +85,12 @@ function skinnedGeometry(
     neckY: joints.neck[1],
     neckBand: height * NECK_BAND_SHARE,
     softness: height * SOFTNESS_SHARE,
+    hipCloth: {
+      hipY: joints.pelvis[1],
+      kneeY: (joints.leftLeg.bend[1] + joints.rightLeg.bend[1]) * HALF,
+      centreX: joints.pelvis[0],
+      halfWidth: Math.abs(joints.leftLeg.root[0] - joints.rightLeg.root[0]) * HALF,
+    },
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(fitted.positions, 3));
@@ -170,6 +176,18 @@ function silhouetteOf(
 }
 
 /**
+ * Lengthens each limb thrown out straight, along its own bone, so a punch or kick reaches further on
+ * screen. The hand anchor is scaled back, so a held prop keeps its size.
+ */
+function stretchLimbs({ bones, rightHand }: AvatarBones, pose: JointAngles): void {
+  bones.leftShoulder.scale.y = limbReach(pose.leftShoulder, pose.leftElbow, ARM_REACH_GAIN);
+  bones.rightShoulder.scale.y = limbReach(pose.rightShoulder, pose.rightElbow, ARM_REACH_GAIN);
+  bones.leftHip.scale.y = limbReach(pose.leftHip, pose.leftKnee, LEG_REACH_GAIN);
+  bones.rightHip.scale.y = limbReach(pose.rightHip, pose.rightKnee, LEG_REACH_GAIN);
+  rightHand.scale.y = 1 / bones.rightShoulder.scale.y;
+}
+
+/**
  * Makes the function that poses the bones, standing the model on its feet. The torso twists less than
  * the built figure's, since a model made from one front drawing has little to show from behind.
  */
@@ -189,6 +207,7 @@ function poseApplier(
     const clearance = lyingClearance(depth, posed.bodyPitch);
     pelvis.position.y = pelvisHeight(posed, rig.lengths.thigh, rig.lengths.shin, clearance) + sole;
     applyJointAngles(poseJoints, posed, entry.landmarks.armSpreadExtra);
+    stretchLimbs(rig, posed);
     return posed;
   };
 }

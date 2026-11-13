@@ -170,6 +170,29 @@ describe('createMeshRig', () => {
     rig.dispose();
   });
 
+  it('throws the punching arm out further than its own length', () => {
+    const rig = meshRigOf('mody');
+    const attack = {
+      moveId: 'punch',
+      frame: 6,
+      hasHit: false,
+      brokeGuard: false,
+      connected: false,
+      dirX: 1000,
+      dirZ: 0,
+    };
+    rig.applyFrame(animate({ ...fighterOf('mody', 800, 1), action: 'attack', attack }, 0), 0);
+    rig.root.updateMatrixWorld(true);
+    const elbow = rig.rightHand.parent as THREE.Object3D;
+    const shoulder = elbow.parent as THREE.Object3D;
+    const reach = rig.rightHand
+      .getWorldPosition(new THREE.Vector3())
+      .distanceTo(shoulder.getWorldPosition(new THREE.Vector3()));
+    const restLength = elbow.position.length() + Math.abs(rig.rightHand.position.y);
+    expect(reach).toBeGreaterThan(restLength * 1.15);
+    rig.dispose();
+  });
+
   it('frees its own parts but keeps the shared texture for the next match', () => {
     const asset = fakeAsset();
     let mapDisposed = false;

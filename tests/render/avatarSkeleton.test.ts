@@ -139,6 +139,59 @@ describe('vertexWeights', () => {
   });
 });
 
+describe('vertexWeights with cloth below the hips', () => {
+  const joints = fitJoints(CARICATURE_LANDMARKS, BOUNDS, FLAT_DEPTH);
+  const segments = skinSegments(joints, CARICATURE_LANDMARKS, HEIGHT);
+  const hipY = joints.pelvis[1];
+  const kneeY = joints.rightLeg.bend[1];
+  const hipX = joints.rightLeg.root[0];
+  const CLOTH: SkinBlend = {
+    ...BLEND,
+    hipCloth: { hipY, kneeY, centreX: joints.pelvis[0], halfWidth: Math.abs(hipX) },
+  };
+  const at = (point: Vec3, blend: SkinBlend) => vertexWeights(point, segments, blend);
+  const below = (share: number): number => hipY - (hipY - kneeY) * share;
+  const bone = (weights: number[], name: (typeof BONE_NAMES)[number]) =>
+    weights[boneIndex(name)] ?? 0;
+
+  it('holds cloth below the hips to the spine without it, the fault behind the kick blade', () => {
+    expect(bone(at([hipX, below(0.5), 0.15], BLEND), 'spine')).toBeGreaterThan(0.5);
+  });
+
+  it('takes cloth below the hips off the spine', () => {
+    expect(bone(at([hipX, below(0.5), 0.15], CLOTH), 'spine')).toBe(0);
+  });
+
+  it('shares cloth just under the hips between the pelvis and both legs', () => {
+    const weights = at([hipX, below(0.1), 0.15], CLOTH);
+    expect(bone(weights, 'pelvis')).toBeGreaterThan(0.3);
+    expect(bone(weights, 'leftHip')).toBeGreaterThan(0.15);
+    expect(bone(weights, 'rightHip')).toBeGreaterThan(0.15);
+  });
+
+  it('hands cloth to its own leg toward the knee', () => {
+    const near = at([hipX, below(0.95), 0.15], CLOTH);
+    expect(bone(near, 'rightHip') + bone(near, 'rightKnee')).toBeGreaterThan(0.8);
+    expect(bone(near, 'leftHip')).toBeLessThan(0.1);
+  });
+
+  it.each([
+    ['on the chest', [0, 1.4, 0.1] as Vec3],
+    ['on an arm', [0.84, 1.04, 0] as Vec3],
+    ['at the hip line', [0.1, 0.69, 0.1] as Vec3],
+  ])('changes nothing %s', (_name, point) => {
+    const plain = at(point, BLEND);
+    at(point, CLOTH).forEach((weight, index) => {
+      expect(weight).toBeCloseTo(plain[index] ?? 0, 9);
+    });
+  });
+
+  it.each([0.1, 0.5, 0.9, 1.5])('keeps the weights summing to one at %f of the thigh', (share) => {
+    const weights = at([-0.1, below(share), 0.1], CLOTH);
+    expect(weights.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 9);
+  });
+});
+
 describe('strongest', () => {
   it('keeps four influences that sum to one', () => {
     const { bones, shares } = strongest([0.1, 0.4, 0.05, 0.2, 0.15, 0.1]);
