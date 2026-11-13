@@ -1,4 +1,5 @@
 // Pure helpers behind the scenes: music ducking under speech and the zoom crop clamp.
+import {segmentStarts, VERTICAL_SEGMENTS, verticalFrames} from '../src/Vertical.tsx';
 import {describe, expect, it} from 'vitest';
 import {framePath, placeImage} from '../src/scenes/FrameClip.tsx';
 import {musicVolume, speechWindows} from '../src/scenes/Soundtrack.tsx';
@@ -51,5 +52,17 @@ describe('framePath', () => {
   it('is 1-based, padded and clamped to the capture', () => {
     expect(framePath('fight-tlc', 0, 10)).toBe('frames/fight-tlc/0001.jpg');
     expect(framePath('fight-tlc', 25.7, 10)).toBe('frames/fight-tlc/0010.jpg');
+  });
+});
+
+describe('vertical cut', () => {
+  it('keeps whole shots and runs about 44 seconds', () => {
+    expect(verticalFrames()).toBe(1320);
+    expect(segmentStarts()).toEqual([0, 90, 450, 810, 1170]);
+  });
+
+  it('ends on the final card, including its early-starting line', () => {
+    const last = VERTICAL_SEGMENTS[VERTICAL_SEGMENTS.length - 1];
+    expect(last).toEqual({from: 2550, to: 2700});
   });
 });
