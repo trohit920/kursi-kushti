@@ -22,6 +22,10 @@ npm run check      # typecheck (app and core), Biome, Vitest
 
 Open the page with `?diag=1` to show the on-screen diagnostic panel (graphics, sizes, boot stage, offline cache status). It also opens by itself if the game fails to start.
 
+### Deploy
+
+Every push to `main` deploys the game to Cloudflare Pages (project `kursikushti`, https://kursikushti.pages.dev) through `.github/workflows/deploy.yml`. The workflow runs `npm run check` and `npm run build` first, so a failing check or build never goes live. It needs the repository secrets `CLOUDFLARE_API_TOKEN` (a token with Cloudflare Pages: Edit only) and `CLOUDFLARE_ACCOUNT_ID`. To redeploy without a code change, use "Run workflow" on the workflow's page under Actions.
+
 ### Offline and install
 
 The production build registers a service worker. After one visit the game starts without a network, and it can be added to a home screen (standalone, either orientation). The page itself is always fetched from the network first, so a new build shows up on the next load; the cache is only the fallback. Old caches are deleted when a new build takes over. The worker is off in `npm run dev`.
