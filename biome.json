@@ -7,7 +7,6 @@
       "!dist",
       "!node_modules",
       "!.npm-cache",
-      "!.superpowers",
       "!docs",
       "!**/*.md",
       "!index.html",
