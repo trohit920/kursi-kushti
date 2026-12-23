@@ -19,7 +19,7 @@ const GAME_ROOT = resolve(VIDEO_ROOT, '..');
 const DIST = join(VIDEO_ROOT, '.tmp', 'game-dist');
 const FRAMES = join(HERE, 'frames');
 const LOG_PATH = join(HERE, 'log.json');
-/** Spare local port for the build; 4300-4310 are taken on the owner's machine. */
+/** Spare local port for the build; 4300-4310 were busy on the dev machine. */
 const PORT = Number(process.env.CAPTURE_PORT ?? 4417);
 const DESKTOP_VIEW = { width: 1920, height: 1080, scale: 2 };
 /** The six featured fighters; each must be drawn from its 3D model in every clip it appears in. */

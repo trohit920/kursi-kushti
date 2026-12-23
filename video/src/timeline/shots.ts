@@ -1,5 +1,5 @@
 /**
- * The 90-second shot list from SCRIPT.md as data, shared by both language versions.
+ * The 90-second shot list as data, shared by both language versions.
  * Each shot has its frame range, on-screen text and voiceover per language, and the logo it shows.
  * Scenes, voiceover builds and tests all read from here, so timing lives in one place.
  */

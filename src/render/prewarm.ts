@@ -1,10 +1,10 @@
 /**
  * Prepares the game while the player leaves the page alone, so the first match finds everything ready:
- * reflection maps filtered, programs linked and a first arena built. The menu stage is not part of this
- * (ruling R47): it is prepared as soon as the player leaves the title. Ruling R46:
- * anything that could be felt runs only after two seconds with no input, and the next input stops it
- * between steps until the page is quiet again. It rehearses with real objects, so nothing has to be
- * listed by hand; a player who hurries finds the remaining work done behind the loading screen.
+ * reflection maps filtered, programs linked and a first arena built. The menu stage is not part of this:
+ * it is prepared as soon as the player leaves the title. Anything that could be felt runs only after
+ * two seconds with no input, and the next input stops it between steps until the page is quiet again.
+ * It rehearses with real objects, so nothing has to be listed by hand; a player who hurries finds the
+ * remaining work done behind the loading screen.
  */
 
 import { FIGHTERS, getFighterDef } from '../core/data/fighters';

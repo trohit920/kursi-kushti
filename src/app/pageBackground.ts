@@ -1,7 +1,7 @@
 /**
  * What goes on behind the menus. The 3D half and the menu stage start when the player leaves the title,
- * sliced on idle turns, or sooner if the title sits quiet (ruling R47). Maps, rehearsal and arena builds
- * run only while the page is quiet (ruling R46). It also answers the browser taking the graphics away.
+ * sliced on idle turns, or sooner if the title sits quiet. Maps, rehearsal and arena builds
+ * run only while the page is quiet. It also answers the browser taking the graphics away.
  * The flow only says what the player did and what state the game is in.
  */
 

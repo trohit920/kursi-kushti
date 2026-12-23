@@ -1,4 +1,4 @@
-/** Last Man Standing: the reaction window after getting up (R43), and the clocks that run through a count. */
+/** Last Man Standing: the reaction window after getting up, and the clocks that run through a count. */
 
 import { describe, expect, it } from 'vitest';
 import { getMove } from '../../src/core/data/moves';

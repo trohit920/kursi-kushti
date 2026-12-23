@@ -68,7 +68,7 @@ function listFiles(dir: string, extensions: readonly string[]): string[] {
 const PAGE_FILES = [...listFiles(SRC_DIR, ['.ts', '.css']), join(ROOT, 'index.html')];
 
 describe('disclaimer', () => {
-  it('is the exact owner-approved text', () => {
+  it('is the exact approved text', () => {
     expect(DISCLAIMER).toBe(EXACT_DISCLAIMER);
   });
 

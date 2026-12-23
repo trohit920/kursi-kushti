@@ -1,4 +1,4 @@
-// Timeline rules from SCRIPT.md: coverage, logo moments, verbatim final copy, and voiceover fit.
+// Timeline rules: coverage, logo moments, verbatim final copy, and voiceover fit.
 import {existsSync, readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {coverageProblems, voFitProblems, voOverlapProblems} from '../src/timeline/check';

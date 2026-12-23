@@ -28,7 +28,7 @@ export const LASTMAN_RISE_TICKS = 40;
 
 /**
  * Ticks after getting up in which a fighter cannot be hit, though it may act. A blow timed for the
- * first free tick would otherwise land before anyone could react (ruling R43); attacking ends it.
+ * first free tick would otherwise land before anyone could react; attacking ends it.
  */
 export const WAKEUP_GRACE_TICKS = 12;
 

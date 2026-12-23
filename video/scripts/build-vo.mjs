@@ -11,7 +11,7 @@ import {analyseWav, speechEndSec} from './wav.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** Piper unpacked into tools/piper (git-ignored); override with PIPER_EXE. */
 const DEFAULT_PIPER_EXE = resolve(ROOT, 'tools', 'piper', process.platform === 'win32' ? 'piper.exe' : 'piper');
-/** Voice per language; see NOTES.md for licences. */
+/** Voice per language; licences are listed in the root README. */
 const VOICES = {en: 'en_US-lessac-medium', hi: 'hi_IN-pratham-medium'};
 /** Slightly slower than Piper's default for a deadpan keynote read. */
 const LENGTH_SCALE = {en: '1.05', hi: '1.0'};

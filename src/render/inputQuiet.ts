@@ -3,7 +3,7 @@
  * waits for quiet here, so it never lands under a player who is moving through the menus.
  */
 
-/** Ruling R46: work that could be felt waits for this long with no input, in ms. */
+/** Work that could be felt waits for this long with no input, in ms. */
 export const PREWARM_QUIET_MS = 2000;
 /** How often a wait looks again, in ms. */
 const QUIET_POLL_MS = 100;

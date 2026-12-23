@@ -1,4 +1,4 @@
-/** How late a walker can still step out of each attacker's special sideways (rulings R35, R40). */
+/** How late a walker can still step out of each attacker's special sideways. */
 
 import { describe, expect, it } from 'vitest';
 import { SPECIAL_MAX, SUPER_MAX } from '../../src/core/constants';
@@ -88,7 +88,7 @@ describe('walking out of a special sideways', () => {
     });
   });
 
-  it('lets a normal walker react to any special of startup 28 or more (R40)', () => {
+  it('lets a normal walker react to any special of startup 28 or more', () => {
     for (const attacker of ROSTER_IDS) {
       if (getMove(`${attacker}_special`).startup < REACTABLE_STARTUP) continue;
       expect(latestEscape(attacker, NORMAL_WALK)).toBeGreaterThanOrEqual(REACTION_TICKS);
